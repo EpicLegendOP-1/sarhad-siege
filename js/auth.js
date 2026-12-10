@@ -39,6 +39,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
   if(/email address .* is invalid|email_address_invalid/i.test(m))return 'The game server refused the sign-in address. Please tell the game owner.';
   if(/database error saving new user/i.test(m))return 'That username is already taken or not allowed.';
   if(/email not confirmed/i.test(m))return 'This account is waiting for email confirmation. The game owner needs to turn off "Confirm email" in Supabase.';
+  if(/email rate limit|over_email_send_rate_limit/i.test(m))return 'Supabase tried to send a confirmation email. The game owner needs to turn off "Confirm email" in Supabase (Authentication > Sign In / Providers > Email).';
   if(/rate limit|too many/i.test(m))return 'Too many tries. Wait a minute and try again.';
   if(/password/i.test(m)&&/(least|short|weak|characters)/i.test(m))return 'That password is too weak. Use at least 6 characters.';
   if(/fetch|network|too long/i.test(m))return 'Could not reach the game server. Check your internet and try again.';
@@ -92,8 +93,20 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
   if(this.banned){await this.sb.auth.signOut().catch(()=>{});this.uid=null;this.isOwner=false;throw new Error('This account is banned from Sarhad Siege.')}
   const isAdminAcct=p.data.username.toLowerCase()==='admin';let save=p.data.save||{};
   if(isAdminAcct){save=Object.assign(NEW_SAVE(),save);save.owned=ALL_WEAPONS.slice();save.cash=Math.max(+save.cash||0,999999)}
-  this._enter('online',uid,{name:p.data.username,save,admin:isAdminAcct});this.loadMotd();if(isAdminAcct)this.persist();
+  this._enter('online',uid,{name:p.data.username,save,admin:isAdminAcct});this.loadMotd();await this.syncGifts(true);if(isAdminAcct)this.persist();
  },
+ /* weapons the owner gave this player: add new ones, take back ones the owner removed */
+ async syncGifts(quiet){if(this.kind!=='online'||!this.uid)return;
+  try{const r=await this.sb.from('grants').select('weapon').eq('user_id',this.uid);if(r.error)return;
+   const now=r.data.map(x=>x.weapon).filter(id=>ALL_WEAPONS.includes(id)),s=this.save,had=s.gifted||[];let changed=false;const got=[];
+   for(const id of now)if(!s.owned.includes(id)){s.owned.push(id);got.push(id);changed=true}
+   const gifted=had.filter(id=>s.owned.includes(id)).concat(got);
+   for(const id of had)if(!now.includes(id)&&s.owned.includes(id)&&!(this.rec&&this.rec.admin)){s.owned=s.owned.filter(x=>x!==id);gifted.splice(gifted.indexOf(id),1);changed=true}
+   s.gifted=[...new Set(gifted)];
+   if(!WEAPONS.some(w=>w.id===s.pri&&w.slot==='pri'&&s.owned.includes(w.id)))s.pri='ar';if(!WEAPONS.some(w=>w.id===s.sec&&w.slot==='sec'&&s.owned.includes(w.id)))s.sec='pistol';
+   if(got.length)this.giftNote='The owner gave you: '+got.map(id=>W(id).name).join(', ');
+   if(changed){this.persist();if(got.length&&!quiet)feed('New weapon from the owner: '+got.map(id=>W(id).name).join(', '));if(MODE.cur==='menu')renderMenu()}
+  }catch(e){console.warn(e)}},
  loadMotd(){if(!this.online)return Promise.resolve();return this.sb.from('config').select('text').eq('key','motd').maybeSingle().then(r=>{if(!r.error){this.motd=r.data?String(r.data.text||''):'';if(MODE.cur==='menu')renderMenu()}},()=>{})},
  async _adminOnline(pass){ // the owner's Admin login is a real online account, so the database can give it the control panel
   const email=this._email('Admin');let r;
@@ -114,7 +127,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
    if(s.kind==='online'){if(!this.online||!this._session)return false;await this._enterOnline(this._session.user);return true}
    if(s.kind==='local'&&this.online)return false; // offline accounts are not used while the server is reachable
    const rec=this._lget(s.key);if(!rec)return false;this._enter(s.kind,s.key,rec);return true}catch(e){console.warn(e);return false}},
- logout(){if(this.kind==='online'&&this.sb)this.sb.auth.signOut().catch(()=>{});this.kind=null;this.key=null;this.rec=null;this.uid=null;this.isOwner=false;this.save=NEW_SAVE();try{localStorage.removeItem('ss_session')}catch(e){}},
+ logout(){this.giftNote='';if(this.kind==='online'&&this.sb)this.sb.auth.signOut().catch(()=>{});this.kind=null;this.key=null;this.rec=null;this.uid=null;this.isOwner=false;this.save=NEW_SAVE();try{localStorage.removeItem('ss_session')}catch(e){}},
  _put(key,fn){ // one write at a time per account
   const prev=this._q[key]||Promise.resolve();const p=prev.then(fn,fn);this._q[key]=p.catch(()=>{});return p;
  },
@@ -153,6 +166,12 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
  async adminBan(id,r){const a=await this.sb.from('bans').insert({user_id:id,name:r.name||'Player',best:+r.best||0});if(a.error&&a.error.code!=='23505')throw a.error;const d=await this.sb.from('leaderboard').delete().eq('id',id);if(d.error)throw d.error},
  async adminUnban(id){const r=await this.sb.from('bans').delete().eq('user_id',id);if(r.error)throw r.error},
  async adminDelScore(id){const r=await this.sb.from('leaderboard').delete().eq('id',id);if(r.error)throw r.error},
+ async adminFind(name){name=String(name||'').trim();if(!this.validName(name))throw new Error('Type a username: 3 to 16 letters, numbers or _.');
+  const r=await this.sb.from('profiles').select('id,username').ilike('username',name.replace(/_/g,'\\_'));if(r.error)throw r.error;
+  const p=(r.data||[]).find(x=>x.username.toLowerCase()===name.toLowerCase());if(!p)throw new Error('No player called '+name+'.');
+  const g=await this.sb.from('grants').select('weapon').eq('user_id',p.id);if(g.error)throw g.error;return{id:p.id,name:p.username,gifts:g.data.map(x=>x.weapon)}},
+ async adminGive(id,w){const r=await this.sb.from('grants').insert({user_id:id,weapon:w});if(r.error&&r.error.code!=='23505')throw r.error},
+ async adminTake(id,w){const r=await this.sb.from('grants').delete().eq('user_id',id).eq('weapon',w);if(r.error)throw r.error},
  async adminMotd(text){const r=await this.sb.from('config').upsert({key:'motd',text,updated_at:new Date().toISOString()});if(r.error)throw r.error}
 };
 let LB_ROWS=null;
