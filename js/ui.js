@@ -46,7 +46,7 @@ $('gClaude').onclick=async()=>{initAudio();$('lMsg').textContent='Checking your 
 $('csGo').onclick=()=>busy($('csGo'),()=>AUTH.loginClaude($('csName').value));
 
 /* ---------- menus ---------- */
-function renderMenu(){const s=AUTH.save;$('bAdmin').hidden=!AUTH.isOwner;$('motd').hidden=!AUTH.motd;$('motd').textContent=AUTH.motd||'';$('mWho').innerHTML='Signed in as <b>'+esc(AUTH.name)+'</b> · '+(AUTH.rec&&AUTH.rec.admin?'admin test account · this browser':AUTH.kind==='online'?'online account':'local account · this browser');
+function renderMenu(){const s=AUTH.save;$('bAdmin').hidden=!AUTH.isOwner;$('motd').hidden=!AUTH.motd;$('motd').textContent=AUTH.motd||'';$('mWho').innerHTML='Signed in as <b>'+esc(AUTH.name)+'</b> · '+(AUTH.rec&&AUTH.rec.admin?(AUTH.kind==='online'?'owner account · online':'admin test account · this browser'):AUTH.kind==='online'?'online account':'local account · this browser');
  $('mCash').textContent='Cash $'+s.cash+' · Best '+s.best;$('mProg').textContent='Borders secured: '+s.cleared.length+' of '+MAPS.length+' · Kills: '+s.kills;
  $('mCtl').textContent=SETTINGS.touch?'Touch: left side moves, right side looks.':'WASD move · Ctrl toggle sprint · Shift sprint · C slide · Space jump · R reload · F drone strike · B buy ammo · 1/2 swap · Right click aim'}
 function renderArmory(){

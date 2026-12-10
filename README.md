@@ -16,8 +16,8 @@ Setup, once:
 1. In Supabase, open **SQL Editor**, paste all of `supabase/setup.sql`, and press **Run**.
 2. In **Authentication > Sign In / Providers > Email**, turn **Confirm email** off and save.
    (Usernames are turned into made-up sign-in emails, so no confirmation email could ever arrive.)
-3. Create your own account in the game, then run this in the SQL Editor with your username to unlock the control panel:
-   `insert into public.admins (user_id) select id from public.profiles where lower(username) = lower('YOUR_USERNAME') on conflict do nothing;`
+3. Sign in to the game as **Admin** (the owner login; it becomes a real online account the first time), then run this in the SQL Editor to unlock the control panel (use another username instead of Admin to make that account an owner):
+   `insert into public.admins (user_id) select id from public.profiles where lower(username) = lower('Admin') on conflict do nothing;`
 
 How scores are protected: players cannot write the leaderboard directly. When a match starts the server notes the time,
 and when it ends the result is only accepted if it fits the time the match really took. This stops obviously fake scores,
