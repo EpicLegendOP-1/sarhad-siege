@@ -66,7 +66,8 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
  },
  async login(name,pass){
   name=name.trim();
-  if(name.toLowerCase()==='admin'){if(await sha256hex('sarhad-siege/admin:'+pass)!==ADMIN_HASH)throw new Error('Wrong username or password.');let rec=this._lget('local_admin');if(!rec){rec={name:'Admin',admin:true,save:NEW_SAVE(),created:Date.now()}}
+  if(name.toLowerCase()==='admin'){if(await sha256hex('sarhad-siege/admin:'+pass)!==ADMIN_HASH)throw new Error('Wrong username or password.');
+   if(this.online)return this._adminOnline(pass);let rec=this._lget('local_admin');if(!rec){rec={name:'Admin',admin:true,save:NEW_SAVE(),created:Date.now()}}
    rec.admin=true;rec.save=Object.assign(NEW_SAVE(),rec.save||{});rec.save.owned=ALL_WEAPONS.slice();rec.save.cash=Math.max(rec.save.cash,999999);this._lput('local_admin',rec);this._enter('test','local_admin',rec);return}
   if(this.online){
    if(!this.validName(name))throw new Error('Wrong username or password.');
@@ -88,9 +89,21 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
   if(!p.data)throw new Error('Your profile is missing. Ask the game owner to check the database setup.');
   this.banned=!!(b.data);this.isOwner=!!(a.data);this.uid=uid;
   if(this.banned){await this.sb.auth.signOut().catch(()=>{});this.uid=null;this.isOwner=false;throw new Error('This account is banned from Sarhad Siege.')}
-  this._enter('online',uid,{name:p.data.username,save:p.data.save||{}});this.loadMotd();
+  const isAdminAcct=p.data.username.toLowerCase()==='admin';let save=p.data.save||{};
+  if(isAdminAcct){save=Object.assign(NEW_SAVE(),save);save.owned=ALL_WEAPONS.slice();save.cash=Math.max(+save.cash||0,999999)}
+  this._enter('online',uid,{name:p.data.username,save,admin:isAdminAcct});this.loadMotd();if(isAdminAcct)this.persist();
  },
  loadMotd(){if(!this.online)return Promise.resolve();return this.sb.from('config').select('text').eq('key','motd').maybeSingle().then(r=>{if(!r.error){this.motd=r.data?String(r.data.text||''):'';if(MODE.cur==='menu')renderMenu()}},()=>{})},
+ async _adminOnline(pass){ // the owner's Admin login is a real online account, so the database can give it the control panel
+  const email=this._email('Admin');let r;
+  try{r=await withTimeout(this.sb.auth.signInWithPassword({email,password:pass}),15000)}catch(e){throw new Error(this._authMsg(e))}
+  if(r.error&&/invalid login credentials/i.test(r.error.message)){
+   try{r=await withTimeout(this.sb.auth.signUp({email,password:pass,options:{data:{username:'Admin'}}}),15000)}catch(e){throw new Error(this._authMsg(e,true))}
+   if(r.error)throw new Error(/database error/i.test(r.error.message)?'The online Admin account could not be made. Run the Admin setup SQL in Supabase first.':this._authMsg(r.error,true));
+   if(!r.data.session)throw new Error('The online Admin account needs "Confirm email" turned off in Supabase.');
+  }else if(r.error)throw new Error(this._authMsg(r.error));
+  return this._enterOnline(r.data.user);
+ },
  claudeProfile(){return Promise.resolve(null)},
  loginClaude(){return Promise.reject(new Error('Claude sign-in is only in the Claude version of the game.'))},
  _enter(kind,key,rec){this.kind=kind;this.key=key;this.rec=rec;this.name=rec.name;this.save=Object.assign(NEW_SAVE(),rec.save||{});const s=this.save;s.owned=s.owned.filter(id=>ALL_WEAPONS.includes(id));for(const d of['ar','pistol'])if(!s.owned.includes(d))s.owned.push(d);
@@ -115,7 +128,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
   if(m.score>s.best){s.best=m.score;newBest=true}
   if(m.won){s.maps++;if(!s.cleared.includes(m.map))s.cleared.push(m.map)}
   this.persist();
-  if(this.kind==='online'){const args={p_score:Math.round(m.score),p_kills:Math.round(m.kills),p_dmg:Math.round(m.dmg||0),p_cash:Math.round(m.cash),p_won:!!m.won};
+  if(this.kind==='online'&&!(this.rec&&this.rec.admin)){const args={p_score:Math.round(m.score),p_kills:Math.round(m.kills),p_dmg:Math.round(m.dmg||0),p_cash:Math.round(m.cash),p_won:!!m.won};
    (this._matchP||Promise.resolve()).then(()=>this.sb.rpc('record_match',args)).then(r=>{if(r.error)console.warn('record_match',r.error.message);LB_ROWS=null},e=>console.warn(e))}
   else this.submitScore();
   return{newBest};

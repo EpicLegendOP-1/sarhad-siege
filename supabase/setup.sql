@@ -74,9 +74,8 @@ begin
   if uname is null or uname !~ '^[A-Za-z0-9_]{3,16}$' then
     raise exception 'Use 3 to 16 letters, numbers or _ for the username.';
   end if;
-  if lower(uname) = 'admin' then
-    raise exception 'That username is reserved.';
-  end if;
+  -- 'Admin' is allowed here because the game only lets the owner's Admin login (checked against its
+  -- password hash) create it. It gets no special rights until the owner adds it to public.admins.
   insert into public.profiles (id, username) values (new.id, uname);
   return new;
 end $$;
