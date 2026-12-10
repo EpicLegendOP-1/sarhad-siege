@@ -36,6 +36,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
  _authMsg(e,signup){const m=String(e&&e.message||e||'');
   if(/invalid login credentials/i.test(m))return 'Wrong username or password.';
   if(/already registered|already exists/i.test(m))return 'That username is already taken.';
+  if(/email address .* is invalid|email_address_invalid/i.test(m))return 'The game server refused the sign-in address. Please tell the game owner.';
   if(/database error saving new user/i.test(m))return 'That username is already taken or not allowed.';
   if(/email not confirmed/i.test(m))return 'This account is waiting for email confirmation. The game owner needs to turn off "Confirm email" in Supabase.';
   if(/rate limit|too many/i.test(m))return 'Too many tries. Wait a minute and try again.';
