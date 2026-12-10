@@ -2,7 +2,7 @@
 const WAVES=4;
 const MATCH={mode:'waves',map:null,wave:0,score:0,cash:0,kills:0,state:'idle',queue:[],spawnT:0,breakT:0,total:0,spawned:0,mid:false,finale:false,
  start(m){Object.assign(this,{map:m,wave:0,score:0,cash:0,kills:0,dmg:0,state:'break',breakT:1.2,queue:[],mid:false,finale:false});
-  const back=m.id==='wagah'||m.id==='torkham';resetPlayer(0,back?-m.bz+5:-12,true);},
+  const back=m.id==='wagah'||m.id==='torkham';resetPlayer(0,back?-m.bz+5:-12,true);AUTH.startMatch();},
  nextWave(){
   this.wave++;const t=Math.min(2,AUTH.save.cleared.length),w=this.wave,q=[],add=(type,n)=>{for(let i=0;i<n;i++)q.push(type)};
   if(w===1){add('brawler',3+t);add('shooter',2+t);add('drone',2)}

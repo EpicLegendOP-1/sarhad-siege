@@ -1,18 +1,14 @@
-/* Sarhad Siege · owner control panel. Only shows for the artifact's owner (checked by Claude's user service, not a password).
-   Bans, score removal and the menu announcement live in the shared database; the database rules only let the owner write them. */
-const ADMIN={unsubLb:null,unsubBans:null,rows:[],bans:[],arm:null,
- open(){if(!AUTH.isOwner)return;show('admin');this.render();this.listen()},
- listen(){
-  if(!AUTH.online||this.unsubLb)return;
-  try{this.unsubLb=AUTH.db.collection('leaderboard').orderBy('best','desc').limit(100).onSnapshot(s=>{this.rows=s.docs.map(d=>Object.assign({id:d.id},d.data()));this.render()},()=>this.msg('Could not load players.'))}catch(e){this.msg('Could not load players.')}
-  try{this.unsubBans=AUTH.db.collection('bans').onSnapshot(s=>{this.bans=s.docs.map(d=>Object.assign({id:d.id},d.data()));this.render()},()=>{})}catch(e){}
- },
+/* Sarhad Siege · owner control panel. Only shows for accounts listed in the database's admins table (not a password).
+   Bans, score removal and the menu announcement live in Supabase; its security rules only let admins change them. */
+const ADMIN={timer:null,rows:[],bans:[],arm:null,
+ open(){if(!AUTH.isOwner||!AUTH.online)return;show('admin');this.render();this.refresh();clearInterval(this.timer);this.timer=setInterval(()=>{if(!$('admin').classList.contains('on')){clearInterval(this.timer);return}this.refresh()},10000)},
+ async refresh(){try{const d=await AUTH.adminData();this.rows=d.rows;this.bans=d.bans;this.render()}catch(e){console.warn(e);this.msg('Could not load players.')}},
  msg(t){$('adMsg').textContent=t},
  confirmFirst(key,btn){if(this.arm===key){this.arm=null;return true}this.arm=key;btn.textContent='Sure?';btn.classList.add('warn');setTimeout(()=>{if(this.arm===key){this.arm=null;this.render()}},3000);return false},
- async ban(id){const r=this.rows.find(x=>x.id===id)||{};try{await AUTH.db.doc('bans/'+id).set({name:r.name||'Player',best:+r.best||0,t:Date.now()});await AUTH.db.doc('leaderboard/'+id).delete();this.msg((r.name||'Player')+' is banned.')}catch(e){this.msg('Ban failed: '+(e.message||e))}},
- async unban(id){try{await AUTH.db.doc('bans/'+id).delete();this.msg('Player unbanned.')}catch(e){this.msg('Unban failed.')}},
- async del(id){try{await AUTH.db.doc('leaderboard/'+id).delete();this.msg('Score removed.')}catch(e){this.msg('Could not remove the score.')}},
- async saveMotd(clear){const text=clear?'':$('adMotd').value.trim().slice(0,200);const prev=AUTH.motd;AUTH.motd=text;try{await AUTH.db.doc('config/motd').set({text,t:Date.now()});if(clear)$('adMotd').value='';this.msg(text?'Announcement saved. Players see it on the main menu.':'Announcement cleared.')}catch(e){AUTH.motd=prev;this.msg('Could not save the announcement.')}},
+ async ban(id){const r=this.rows.find(x=>x.id===id)||{};try{await AUTH.adminBan(id,r);this.msg((r.name||'Player')+' is banned.')}catch(e){this.msg('Ban failed: '+(e.message||e))}this.refresh()},
+ async unban(id){try{await AUTH.adminUnban(id);this.msg('Player unbanned.')}catch(e){this.msg('Unban failed.')}this.refresh()},
+ async del(id){try{await AUTH.adminDelScore(id);this.msg('Score removed.')}catch(e){this.msg('Could not remove the score.')}this.refresh()},
+ async saveMotd(clear){const text=clear?'':$('adMotd').value.trim().slice(0,200);const prev=AUTH.motd;AUTH.motd=text;try{await AUTH.adminMotd(text);if(clear)$('adMotd').value='';this.msg(text?'Announcement saved. Players see it on the main menu.':'Announcement cleared.')}catch(e){AUTH.motd=prev;this.msg('Could not save the announcement.')}},
  render(){
   if(!$('admin').classList.contains('on'))return;
   const rows=this.rows,banned=new Set(this.bans.map(b=>b.id));
