@@ -222,3 +222,4 @@ body.hudedit .edt.sel{outline:3px solid var(--go)}
 /* GUI size setting */
 .scr:not(#tc){zoom:var(--gui,1)}#edBar{zoom:var(--gui,1)}
 #dnums{zoom:calc(1 / var(--gui,1))}
+a.btn{display:block;text-decoration:none;color:#fff}a.btn[hidden]{display:none!important}
