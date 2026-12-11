@@ -63,12 +63,12 @@ $('arm').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(b.dataset.eq){const w=W(b.dataset.eq);s[w.slot]=w.id;AUTH.persist()}renderArmory()});
 function renderLB(rows,err){
  const body=$('lbBody');if(!rows){$('lbNote').textContent=err||'Loading…';if(err)body.innerHTML='';return}
- const by=LB_BY,names={best:'best score',dmg:'total damage',kills:'total kills',maps:'wins (maps cleared)',earned:'total money earned'};
+ const by=LB_BY,names={best:'best score',dmg:'total damage',kills:'total kills',maps:'wins (maps cleared)',cash:'money in the bank right now'};
  $('lbNote').textContent=(AUTH.online?'Live: top 10 by ':'Players on this device: top 10 by ')+names[by]+'.';
  document.querySelectorAll('#lbTable th[data-c]').forEach(th=>th.classList.toggle('hl',th.dataset.c===by));
  if(!rows.length){body.innerHTML='<tr><td colspan="7">No players yet. Finish a match to get on the board.</td></tr>';return}
  const me=AUTH.kind==='online'?AUTH.uid:AUTH.key;
- body.innerHTML=rows.map((r,i)=>'<tr'+(r.id===me?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+esc(r.name||'Player')+'</td>'+['best','dmg','kills','maps','earned'].map(k=>'<td'+(k===by?' class="hl"':'')+'>'+(k==='earned'?'$':'')+(Math.round(+r[k]||0)).toLocaleString()+'</td>').join('')+'</tr>').join('');
+ body.innerHTML=rows.map((r,i)=>'<tr'+(r.id===me?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+esc(r.name||'Player')+'</td>'+['best','dmg','kills','maps','cash'].map(k=>'<td'+(k===by?' class="hl"':'')+'>'+(k==='cash'?'$':'')+(Math.round(+r[k]||0)).toLocaleString()+'</td>').join('')+'</tr>').join('');
 }
 const SETS=[['sSens','oSens','sens',v=>v.toFixed(1)+'×'],['sFov','oFov','fov',v=>v+'°'],['sVol','oVol','vol',v=>Math.round(v*100)+'%']];
 /* GUI size: scales every menu and the HUD (not the touch buttons, which have their own layout editor) */
