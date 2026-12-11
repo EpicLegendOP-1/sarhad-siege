@@ -21,17 +21,18 @@ function groundAt(x,z,feet){let g=0;for(const s of solids)if(s.y1<=feet+.6&&s.y1
 const K={};let spaceHeld=false;let mouseL=false,mouseR=false,locked=false;
 const TOUCH={on:!!SETTINGS.touch,mx:0,my:0,fire:false,aim:false,crouch:false,sprint:false};
 addEventListener('keydown',e=>{
- if(e.code==='Space'){e.preventDefault();if(spaceHeld)return;spaceHeld=MODE.cur==='play'}
- if(e.repeat)return;K[e.code]=true;
+ const B=BINDS,c=e.code;
+ if(c===B.jump){if(MODE.cur==='play'||c==='Space')e.preventDefault();if(spaceHeld)return;spaceHeld=MODE.cur==='play'}
+ if(e.repeat)return;K[c]=true;
  if(MODE.cur!=='play')return;
- if(e.code==='Space'){e.preventDefault();doJump()}
- if(e.code==='KeyC'){crouchPress()}
- if(e.code==='ControlLeft'||e.code==='ControlRight'){e.preventDefault();P.sprintOn=!P.sprintOn;feed(P.sprintOn?'Sprint on':'Sprint off')}
- if(e.code==='KeyR')startReload();if(e.code==='KeyB')buyAmmo();if(e.code==='KeyF')droneStrike();
- if(e.code==='Digit1')swapTo('pri');if(e.code==='Digit2')swapTo('sec');if(e.code==='KeyQ')swapTo(P.cur==='pri'?'sec':'pri');
- if((e.code==='Escape'||e.code==='KeyP')&&!locked)pauseGame();
+ if(c===B.jump)doJump();
+ if(c===B.crouch)crouchPress();
+ if(c===B.sprintToggle){e.preventDefault();P.sprintOn=!P.sprintOn;feed(P.sprintOn?'Sprint on':'Sprint off')}
+ if(c===B.reload)startReload();if(c===B.ammo)buyAmmo();if(c===B.strike)droneStrike();
+ if(c===B.pri)swapTo('pri');if(c===B.sec)swapTo('sec');if(c===B.swap)swapTo(P.cur==='pri'?'sec':'pri');
+ if((c==='Escape'||c===B.pause)&&!locked)pauseGame();
 });
-addEventListener('keyup',e=>{K[e.code]=false;if(e.code==='Space')spaceHeld=false});
+addEventListener('keyup',e=>{K[e.code]=false;if(e.code===BINDS.jump)spaceHeld=false});
 addEventListener('blur',()=>{for(const k in K)K[k]=false;spaceHeld=false;mouseL=mouseR=false});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('mousedown',e=>{if(MODE.cur!=='play'||TOUCH.on)return;if(!locked&&e.target===renderer.domElement)tryLock();if(e.button===0)mouseL=true;if(e.button===2)mouseR=true});
@@ -68,10 +69,10 @@ function tryFire(){
 
 /* ---------- per-frame update ---------- */
 function updatePlayer(dt){
- const w=cw(),crouchHold=!!(K.KeyC||TOUCH.crouch);
- let ix=(K.KeyD?1:0)-(K.KeyA?1:0)+TOUCH.mx,iz=(K.KeyW?1:0)-(K.KeyS?1:0)+TOUCH.my;const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
+ const w=cw(),crouchHold=!!(K[BINDS.crouch]||TOUCH.crouch);
+ let ix=(K[BINDS.right]?1:0)-(K[BINDS.left]?1:0)+TOUCH.mx,iz=(K[BINDS.fwd]?1:0)-(K[BINDS.back]?1:0)+TOUCH.my;const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
  const y=rig.rotation.y,fx=-Math.sin(y),fz=-Math.cos(y),rx=-fz,rz=fx,wx=fx*iz+rx*ix,wz=fz*iz+rz*ix;
- const sprint=(K.ShiftLeft||K.ShiftRight||TOUCH.sprint)&&iz>0||P.sprintOn&&il>.1;
+ const sprint=(K[BINDS.sprint]||TOUCH.sprint)&&iz>0||P.sprintOn&&il>.1;
  const speed=(crouchHold&&P.ground&&P.slide<=0?SPEED.crouch:sprint?SPEED.sprint:SPEED.walk)*w.speed*(P.adsK>.5?.7:1);
  P.slideCd-=dt;
  if(P.slide>0){P.slide-=dt;const k=Math.max(0,1-1.1*dt);P.vel.x*=k;P.vel.z*=k;P.vel.x+=wx*3*dt;P.vel.z+=wz*3*dt}

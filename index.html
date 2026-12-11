@@ -82,13 +82,27 @@
   <label class="row">Look sensitivity <output id="oSens"></output><input type="range" id="sSens" min="0.2" max="3" step="0.1"></label>
   <label class="row">Field of view <output id="oFov"></output><input type="range" id="sFov" min="60" max="110" step="1"></label>
   <label class="row">Sound volume <output id="oVol"></output><input type="range" id="sVol" min="0" max="1" step="0.05"></label>
+  <label class="row">GUI size <select id="sGui"><option value="auto">Auto</option><option value="0.8">Small</option><option value="1">Normal</option><option value="1.25">Large</option><option value="1.5">Extra large</option></select></label>
   <label class="row">Graphics quality <select id="sQ"><option value="0.6">Low</option><option value="1">Medium</option><option value="1.5">High</option><option value="2">Ultra</option></select></label>
   <label class="chk"><input type="checkbox" id="sShadow"> Shadows</label>
   <label class="chk"><input type="checkbox" id="sTouch"> Touch controls</label>
   <label class="chk"><input type="checkbox" id="sAA"> Aim assist on touch screens</label>
   <p class="note">Ctrl toggles sprint on and off. Holding Shift also sprints.</p>
+  <button class="btn" id="sCtl">Controls &amp; HUD layout</button>
   <button class="btn" id="sBack">Back</button>
 </div></div>
+<div id="ctl" class="scr"><div class="col wide">
+  <h2 class="tt">Controls</h2>
+  <p class="note">Click a key, then press the new key you want. Esc cancels. If the key is already used, the two actions swap.</p>
+  <div class="wlist" id="ctlList"></div>
+  <button class="btn sm" id="ctlReset">Reset keys to default</button>
+  <div class="tag">HUD layout</div>
+  <p class="note">Move and resize health, ammo, score, wave and the touch buttons. Works with mouse or finger.</p>
+  <div class="two"><button class="btn sm pri" id="ctlEdit">Edit HUD layout</button><button class="btn sm" id="ctlLayReset">Reset layout</button></div>
+  <p class="msg" id="ctlMsg" role="status"></p>
+  <button class="btn" id="ctlBack">Back</button>
+</div></div>
+<div id="edBar"><b>Edit HUD</b><span>Drag anything to move it. Tap one, then use the slider to resize it.</span><label>Size <input type="range" id="edSize" min="0.6" max="1.8" step="0.05" value="1"></label><button class="btn sm pri" id="edSave">Save</button><button class="btn sm" id="edReset">Reset</button><button class="btn sm" id="edCancel">Cancel</button></div>
 <div id="pause" class="scr"><div class="col">
   <h2 class="tt">Paused</h2><div class="cash" id="pInfo"></div>
   <button class="btn pri" id="pRes">Resume</button><button class="btn" id="pAmmo">Buy spare ammo</button><button class="btn" id="pSet">Settings</button><button class="btn" id="pQuit">Quit to menu</button>
@@ -123,6 +137,7 @@
 <script src="js/waves.js"></script>
 <script src="js/visuals.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/controls.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/main.js"></script>
 </body></html>
