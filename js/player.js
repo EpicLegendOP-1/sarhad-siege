@@ -6,7 +6,7 @@ let loadout={pri:'ar',sec:'pistol'};
 const cw=()=>W(P.cur==='pri'?loadout.pri:loadout.sec);
 function resetPlayer(x,z,faceAway){
  Object.assign(P,{vy:0,hp:P.maxHp,regen:rand(3,5),slide:0,cur:'pri',rl:0,sw:0,cool:0,camY:0,kick:0,kickYaw:0,shake:0,burstLeft:0,sprintOn:false,ff:false});
- P.pos.set(x,0,z);P.vel.set(0,0,0);rig.rotation.set(0,faceAway?Math.PI:0,0);pitchO.rotation.set(0,0,0);
+ if(MAP)[x,z]=freeSpot(x,z,0,1.75);P.pos.set(x,0,z);P.vel.set(0,0,0);rig.rotation.set(0,faceAway?Math.PI:0,0);pitchO.rotation.set(0,0,0);
  for(const id of[loadout.pri,loadout.sec]){const w=W(id);P.ammo[id]={mag:w.mag,res:resMax(w)}}
  P.airJumps=[loadout.pri,loadout.sec].filter(id=>W(id).airJump).length;P.airLeft=P.airJumps;
 }
@@ -55,7 +55,7 @@ const slideMin=()=>P.adsK>.3?3.2:6; // aiming/scoped slows you, so the slide thr
 function crouchPress(){if(!P.ground){P.ff=true;return}if(Math.hypot(P.vel.x,P.vel.z)>slideMin()&&P.slideCd<=0)startSlide()}
 function startSlide(){const sp=Math.hypot(P.vel.x,P.vel.z);if(sp<.1)return;const n=Math.max(sp+4,12.5);P.vel.multiplyScalar(n/sp);P.slide=SLIDE_DUR;P.slideCd=.35;SFX.slide()}
 function swapTo(slot){if(P.cur===slot||P.sw>0)return;P.cur=slot;P.rl=0;P.burstLeft=0;P.fanLeft=0;P.sw=cw().equip||.55;hudAmmo()}
-function startReload(){const w=cw(),a=P.ammo[w.id];if(P.rl>0||a.mag>=w.mag||a.res<=0||P.sw>0)return;P.rl=w.reload;P.burstLeft=0;SFX.reload();hudAmmo()}
+function startReload(){const w=cw(),a=P.ammo[w.id];if(P.rl>0||a.mag>=w.mag||a.res<=0||P.sw>0)return;P.rl=w.reload;P.burstLeft=0;if(w.mag===1)tone(260,.14,'sine',.025,420);else SFX.reload();hudAmmo()}
 let semiReady=true;
 function tryFire(){
  const w=cw(),a=P.ammo[w.id];
@@ -83,6 +83,7 @@ function updatePlayer(dt){
  const nx=p.x+P.vel.x*dt;if(!pBlocked(nx,p.z,p.y,h))p.x=nx;else{P.vel.x*=.2;if(P.slide>0)P.slide=Math.min(P.slide,.1)}
  const nz=p.z+P.vel.z*dt;if(!pBlocked(p.x,nz,p.y,h))p.z=nz;else{P.vel.z*=.2;if(P.slide>0)P.slide=Math.min(P.slide,.1)}
  P.vy-=GRAV*(P.ff?3.2:1)*dt;p.y+=P.vy*dt;
+ if(P.vy>0)for(const s of solids)if(s.y0>=feet0+h-.05&&s.y0<p.y+h&&overlap(s,p.x,p.z,RAD-.05)){p.y=s.y0-h;P.vy=0;break}
  const gh=groundAt(p.x,p.z,Math.max(p.y,feet0));
  if(p.y<=gh&&P.vy<=0){p.y=gh;P.vy=0;P.ground=true;P.ff=false;P.airLeft=P.airJumps}else P.ground=p.y-gh<.001&&P.vy<=0;
  if(P.ground&&!P.wasGround&&crouchHold&&Math.hypot(P.vel.x,P.vel.z)>slideMin()&&P.slideCd<=0)startSlide();
@@ -120,12 +121,20 @@ function updatePlayer(dt){
  const vm=VM[w.id];P.bob+=dt*Math.hypot(P.vel.x,P.vel.z)*(P.ground&&P.slide<=0?1.1:0);
  const bx=Math.sin(P.bob)*.012*(1-P.adsK),by=Math.abs(Math.cos(P.bob))*.012*(1-P.adsK);
  vm.position.set(lerp(.22,0,P.adsK)+bx,lerp(-.21,w.sight?-(w.sight.ay||w.sight.y)*.62:-.105,P.adsK)+by-P.sw*.5-(P.slide>0?.03:0),lerp(-.5,-.42,P.adsK)+P.recoil*.05);
- vm.rotation.set(P.recoil*.14-(P.rl>0?Math.sin(Math.PI*P.rl/w.reload)*.7:0),0,P.slide>0?.25:0);
+ vm.rotation.set(P.recoil*.14-(P.rl>0?Math.sin(Math.PI*P.rl/w.reload)*(w.mag===1?.18:.7):0),0,P.slide>0?.25:0);
  P.recoil=Math.max(0,P.recoil-dt*7);
  const fl=vm.userData.flash;if(fl.visible){P.flashT+=dt;fl.material.rotation=Math.random()*6;if(P.flashT>.045)fl.visible=false}
  vmLight.intensity=Math.max(0,vmLight.intensity-dt*60);
  if(p.y<-20){p.set(0,0,0);P.vy=0}
+ unstick(dt,h);
 }
+/* safety net: if the body ends up inside a wall or crate for a moment, move it to the nearest free spot */
+function freeSpot(x,z,y,h){if(!pBlocked(x,z,y,h))return[x,z];
+ for(let r=.3;r<=10;r+=.3)for(let i=0;i<16;i++){const a=i/16*Math.PI*2,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;if(!pBlocked(nx,nz,y,h))return[nx,nz]}
+ return[0,0]}
+function unstick(dt,h){const p=P.pos;if(!pBlocked(p.x,p.z,p.y,Math.min(h,1.1))){P.stuckT=0;return}
+ P.stuckT=(P.stuckT||0)+dt;if(P.stuckT<.2)return;P.stuckT=0;
+ const[x,z]=freeSpot(p.x,p.z,p.y,1.75);p.x=x;p.z=z;p.y=groundAt(x,z,p.y);P.vel.set(0,0,0);rig.position.x=x;rig.position.z=z}
 function hurtPlayer(d,src){
  if(MODE.cur!=='play'||d<=0)return;
  P.hp=Math.max(0,P.hp-d);SFX.hurt();P.shake=Math.max(P.shake,.15);
