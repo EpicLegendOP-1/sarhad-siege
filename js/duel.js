@@ -131,7 +131,7 @@ const DUEL={
    case'v':if(this.voting&&MAPS.some(x=>x.id===m.m)){this.oppVote=m.m;this.renderVote();this.maybeResolve()}break;
    case'mp':if(this.voting&&this.role==='guest'&&MAPS.some(x=>x.id===m.m))this.reveal(m.m);break;
    case'to':if(this.role==='guest'&&m.r===this.round)this.timeUp(m.w==='draw'?'draw':m.w===this.role);break;
-   case's':this.rs=m;break;
+   case's':this.rs=m;if(this.state!=='round')this.syncHp();break;
    case'f':this.remoteShot(m);break;
    case'p':this.remoteProj(m);break;
    case'h':this.inHit(m);break;
@@ -187,13 +187,13 @@ const DUEL={
  startRound(){
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
   this.state='count';this.acc=null;this.bucket=170;mouseL=false;hudHp();hudAmmo();this.hud();
-  const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
+  const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
   bigMsg('Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
   let n=DUEL_COUNT;const tick=()=>{if(!this.active||this.state!=='count')return;if(n>0){$('hWave').textContent='Starting in '+n;SFX.click();n--;this.later(tick,1000)}else{this.state='fight';this.lockAt=null;this.roundEnd=performance.now()+DUEL_ROUND_TIME*1000;this.toSent=false;feed('Fight!');SFX.siren();this.hud()}};tick();
  },
  roundOver(iWon,head,why){
   if(this.state!=='fight')return;this.state='round';const tm=why==='time'?'Time up · ':'';
-  if(iWon){this.my++;if(!tm){MATCH.kills++;SFX.kill();hitmark(!!head,true);const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false}}else SFX.wave();
+  if(iWon){this.my++;if(!tm){MATCH.kills++;SFX.kill();hitmark(!!head,true);const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
    bigMsg(tm+'You took the round'+(head?' · headshot':''),'You '+this.my+' · '+this.opp.name+' '+this.their)}
   else{this.their++;this.lockAt=[P.pos.x,P.pos.z];bigMsg(tm+this.opp.name+' took the round','You '+this.my+' · '+this.opp.name+' '+this.their)}
   this.hud();
@@ -243,14 +243,16 @@ const DUEL={
   const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='600 34px Inter,sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.75)';x.strokeText(this.opp.name,128,44);x.fillStyle='#ffd27a';x.fillText(this.opp.name,128,44);
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));tag.scale.set(1.6,.4,1);tag.position.y=2.45;tag.renderOrder=5;e.g.add(tag);
   this.rival=e;return e},
+ /* the rival's health comes from their own updates; an update from an older round never counts */
+ syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;if(s.r===this.round)e.hp=s.hp;else if(s.r<this.round&&this.state!=='round')e.hp=150},
  lerpYaw(a,b,k){let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*k},
  updRival(e,dt){
-  const s=this.rs;if(!s)return;const g=e.g.position,k=Math.min(1,dt*14);
+  const s=this.rs;if(!s)return;this.syncHp();const g=e.g.position,k=Math.min(1,dt*14);
   if(!e.tgt||Math.hypot(s.x-g.x,s.z-g.z)>8){g.set(s.x,s.y,s.z)}else{g.x+=(s.x-g.x)*k;g.y+=(s.y-g.y)*k;g.z+=(s.z-g.z)*k}
   e.tgt=1;const sp=Math.hypot(s.vx||0,s.vz||0);e.walk=sp;
   e.yaw=this.lerpYaw(e.yaw,s.yw+Math.PI,k);e.g.rotation.y=e.yaw;e.body.scale.y=lerp(e.body.scale.y,s.c?.66:1,k);
   e.arms[1].rotation.x=-1.45-(s.pt||0)*.8;
-  animateLegs(e,dt);if(s.hp!==undefined)e.hp=s.hp;
+  animateLegs(e,dt);
   if(this.state==='fight'||this.state==='count'){const dead=s.r===this.round&&s.hp<=0;e.g.visible=!dead}
  },
  /* ---------- my side: send state, shots, hits ---------- */
