@@ -305,3 +305,57 @@ const LB_HEAD=$('lbTable').tHead.innerHTML;
   $('lbNote').textContent='Live: top 10 duelists by wins. A duel counts when both players finish it, or when one of them quits.';
   if(!rows.length){body.innerHTML='<tr><td colspan="6">No duels yet. Win one to get on the board.</td></tr>';return}
   body.innerHTML=rows.map((r,i)=>'<tr'+(r.id===AUTH.uid?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+esc(r.name||'Player')+'</td><td class="hl">'+(+r.wins||0)+'</td><td>'+(+r.losses||0)+'</td><td>'+(+r.kills||0)+'</td><td>'+(+r.deaths||0)+'</td></tr>').join('')}}
+
+/* ---------- who is online + challenges ----------
+   Every signed-in online player joins one presence channel. Presence only sends when someone joins,
+   leaves or changes what they are doing, so it stays far inside the free Supabase limits.
+   A challenge makes a private room and sends its code to that one player, who can accept or decline. */
+const ONLINE={ch:null,uid:null,st:'',list:[],inv:null,invT:null,out:null,
+ status(){return DUEL.active?'duel':(DUEL.lobby||DUEL.room)?'search':(MODE.cur==='play'||MODE.cur==='pause')?'play':'menu'},
+ tick(){
+  const want=AUTH.kind==='online'&&AUTH.sb&&AUTH.uid&&!AUTH.banned?AUTH.uid:null;
+  if(this.uid!==want){this.leave();if(want)this.join(want)}
+  if(this.ch&&this.ready){const st=this.status();if(st!==this.st){this.st=st;this.ch.track({uid:this.uid,name:AUTH.name,st,t:this.t0})}}
+ },
+ join(uid){this.uid=uid;this.t0=Date.now();this.st='';this.ready=false;
+  const ch=AUTH.sb.channel('ss-online',{config:{presence:{key:uid},broadcast:{self:false}}});this.ch=ch;
+  ch.on('presence',{event:'sync'},()=>this.sync());
+  ch.on('broadcast',{event:'inv'},({payload})=>this.onMsg(payload));
+  ch.subscribe(s=>{if(s==='SUBSCRIBED'){this.ready=true;this.tick()}})},
+ leave(){if(this.ch){const c=this.ch;this.ch=null;try{c.untrack()}catch(e){}try{AUTH.sb&&AUTH.sb.removeChannel(c)}catch(e){}}this.uid=null;this.ready=false;this.list=[];this.hideInv();this.render()},
+ sync(){if(!this.ch)return;const st=this.ch.presenceState(),L=[];
+  for(const k in st){const m=(st[k]||[]).find(x=>x&&x.uid===k);if(!m)continue;
+   const busy=st[k].some(x=>x.st==='duel')?'duel':st[k].some(x=>x.st==='play')?'play':st[k].some(x=>x.st==='search')?'search':'menu';
+   L.push({uid:k,name:String(m.name||'Player').slice(0,16),st:busy})}
+  L.sort((a,b)=>(a.uid===this.uid?-1:b.uid===this.uid?1:a.name.localeCompare(b.name)));this.list=L;this.render()},
+ label:{menu:'In the menus',play:'Playing waves',duel:'In a duel',search:'Looking for a duel'},
+ render(){
+  const n=this.list.length,el=$('mOnline');el.hidden=!n;el.textContent=n===1?'Only you are online right now':n+' players online · see who and challenge them';
+  $('dOnTag').textContent='Online now ('+n+')';
+  const busy=!!(DUEL.lobby||DUEL.room||DUEL.active);
+  $('dOnline').innerHTML=this.list.filter(p=>p.uid!==this.uid).length?this.list.map(p=>{const me=p.uid===this.uid;
+   return '<div class="w'+(me?' me':'')+'"><b class="pl-on">'+esc(p.name)+(me?' (you)':'')+'</b><div class="act">'+(me?'':'<button class="btn sm'+(p.st==='duel'||busy?'':' pri')+'" data-ch="'+esc(p.uid)+'"'+(p.st==='duel'||busy||AUTH.kind!=='online'?' disabled':'')+'>Challenge</button>')+'</div><span class="st">'+this.label[p.st]+'</span></div>'}).join(''):'';
+ },
+ send(m){if(this.ch)this.ch.send({type:'broadcast',event:'inv',payload:Object.assign({from:this.uid,name:AUTH.name},m)})},
+ challenge(uid){const p=this.list.find(x=>x.uid===uid);if(!p||DUEL.active)return;
+  DUEL.host();this.out={to:uid,name:p.name,code:DUEL.code};this.send({k:'inv',to:uid,code:DUEL.code,map:DUEL.me.map});
+  DUEL.status('Challenge sent to '+p.name+'. Waiting for them to accept…');this.render();
+  DUEL.later(()=>{if(this.out&&this.out.code===DUEL.code&&!DUEL.opp){this.send({k:'cancel',to:uid,code:DUEL.code});this.out=null;DUEL.cancel(true);DUEL.status(p.name+' did not answer.');this.render()}},30000)},
+ onMsg(m){if(!m||m.to!==this.uid||m.from===this.uid)return;
+  if(m.k==='inv'){if(DUEL.active){this.send({k:'busy',to:m.from,code:m.code});return}this.showInv(m)}
+  if(m.k==='cancel'&&this.inv&&this.inv.code===m.code)this.hideInv();
+  if((m.k==='dec'||m.k==='busy')&&this.out&&this.out.code===m.code){const nm=this.out.name;this.out=null;DUEL.cancel(true);DUEL.status(nm+(m.k==='busy'?' is in a duel right now.':' declined your challenge.'));this.render()}},
+ showInv(m){this.inv=m;const map=MAPS.find(x=>x.id===m.map);$('invT').textContent=String(m.name||'A player').slice(0,16)+' challenges you to a duel'+(map?' on '+map.name:'')+'. First to 5.';$('inv').hidden=false;SFX.siren();
+  clearTimeout(this.invT);this.invT=setTimeout(()=>this.hideInv(),30000)},
+ hideInv(){this.inv=null;clearTimeout(this.invT);$('inv').hidden=true},
+ accept(){const m=this.inv;if(!m)return;this.hideInv();initAudio();
+  if(MODE.cur==='play'||MODE.cur==='pause'||MODE.cur==='over')toMenu();
+  DUEL.open();if(AUTH.kind!=='online')return;$('dCode').value=m.code;DUEL.join()},
+ decline(){const m=this.inv;if(!m)return;this.send({k:'dec',to:m.from,code:m.code});this.hideInv()}
+};
+setInterval(()=>{try{ONLINE.tick()}catch(e){console.warn(e)}},1500);
+$('invYes').onclick=()=>ONLINE.accept();$('invNo').onclick=()=>ONLINE.decline();
+$('mOnline').onclick=()=>{initAudio();SFX.click();DUEL.open()};
+$('dOnline').addEventListener('click',e=>{const b=e.target.closest('button[data-ch]');if(b&&!b.disabled)ONLINE.challenge(b.dataset.ch)});
+/* challenge buttons follow my own state */
+{const _s=DUEL.searching.bind(DUEL);DUEL.searching=function(on){_s(on);if(!on)ONLINE.out=null;ONLINE.render()}}
