@@ -148,7 +148,7 @@ const DUEL={
    this.makeRival();MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();this.startRound();
   });
  },
- spawnFor(role){const m=MAP,z=(role==='host'?-1:1)*Math.min(m.bz-5,22);for(const dx of[0,3,-3,6,-6,9,-9])for(const dz of[0,2,-2,4,-4])if(!inSolid(dx,z+dz*(role==='host'?1:-1),.9))return[dx,z+dz*(role==='host'?1:-1)];return[0,z]},
+ spawnFor(role){const m=MAP,z=(role==='host'?-1:1)*Math.min(m.bz-5,22),[x,fz]=freeSpot(0,z,0,1.75);return pBlocked(x,fz,0,2.4)?freeSpot(x,fz,0,2.4):[x,fz]},
  startRound(){
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
   this.state='count';this.acc=null;this.bucket=170;mouseL=false;hudHp();hudAmmo();this.hud();
