@@ -41,3 +41,5 @@ setTimeout(()=>{if(introSkip)return;$('logo').classList.add('open');$('intro').c
 setTimeout(()=>$('logo').classList.add('glint'),3700);
 setTimeout(()=>{animDone=true;maybeFinishIntro()},5200);
 boot();loop();
+/* installable app: register the service worker (only on the real website, not inside other pages) */
+if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window)navigator.serviceWorker.register('/sw.js').catch(()=>{});
