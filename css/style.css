@@ -205,3 +205,20 @@ td.acts{white-space:nowrap;text-align:right}td.acts .btn{margin-left:6px;font-si
 .bar{border-radius:5px}
 .bb .bar.sh{height:6px;margin-bottom:3px}.bb .bar.sh i{background:linear-gradient(90deg,#2a9df4,#8fe3ff);box-shadow:0 0 10px rgba(110,210,255,.6)}
 #onlineBox[hidden]{display:none!important}
+
+/* controls + HUD layout editor */
+#ctlList .w{padding:6px 12px}#ctlList .w b{font-size:21px}
+#ctlList .btn.wait{background:var(--sand);color:#111}
+#edBar{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:60;display:none;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;max-width:calc(100vw - 16px);box-sizing:border-box;background:rgba(8,11,14,.92);border:1px solid var(--sand);border-radius:8px;padding:8px 12px;font-size:13px;color:#dfe6ec}
+#edBar b{font:600 22px/1 Teko,sans-serif;color:var(--sand);letter-spacing:.05em}
+#edBar label{display:flex;gap:6px;align-items:center}#edBar .btn{font-size:18px;min-height:36px;padding:6px 12px 3px}
+body.hudedit #edBar{display:flex}
+body.hudedit #hud{display:block;pointer-events:none}
+body.hudedit #tc{display:block;pointer-events:none}
+body.hudedit #tc .tb{display:grid!important}
+body.hudedit .edt{pointer-events:auto;cursor:move;outline:2px dashed rgba(232,201,138,.75);outline-offset:3px;touch-action:none}
+body.hudedit .edt.sel{outline:3px solid var(--go)}
+
+/* GUI size setting */
+.scr:not(#tc){zoom:var(--gui,1)}#edBar{zoom:var(--gui,1)}
+#dnums{zoom:calc(1 / var(--gui,1))}

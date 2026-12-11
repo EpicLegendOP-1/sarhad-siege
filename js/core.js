@@ -6,6 +6,11 @@ const COARSE=matchMedia('(pointer:coarse)').matches;
 
 /* settings live on the device; progress lives in the player's account (see auth.js) */
 const SETTINGS=Object.assign({sens:1,fov:80,vol:.7,q:1,shadow:!COARSE,touch:COARSE,sprintToggle:true,aimAssist:true},(()=>{try{return JSON.parse(localStorage.getItem('ss_settings')||'{}')}catch(e){return{}}})());
+/* keyboard controls: one key per action, changeable in Settings > Controls */
+const BIND_DEFAULTS={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',crouch:'KeyC',sprint:'ShiftLeft',sprintToggle:'ControlLeft',reload:'KeyR',strike:'KeyF',ammo:'KeyB',pri:'Digit1',sec:'Digit2',swap:'KeyQ',pause:'KeyP'};
+const BINDS=Object.assign({},BIND_DEFAULTS,(()=>{try{return JSON.parse(localStorage.getItem('ss_binds')||'{}')}catch(e){return{}}})());
+const saveBinds=()=>{try{localStorage.setItem('ss_binds',JSON.stringify(BINDS))}catch(e){}};
+const keyName=c=>!c?'None':c.startsWith('Key')?c.slice(3):c.startsWith('Digit')?c.slice(5):c.startsWith('Numpad')?'Num '+c.slice(6):({Space:'Space',ShiftLeft:'Shift',ShiftRight:'Right Shift',ControlLeft:'Ctrl',ControlRight:'Right Ctrl',AltLeft:'Alt',AltRight:'Right Alt',Tab:'Tab',CapsLock:'Caps Lock',Enter:'Enter',Backspace:'Backspace',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\'}[c]||c);
 const saveSettings=()=>{try{localStorage.setItem('ss_settings',JSON.stringify(SETTINGS))}catch(e){}};
 const ALL_WEAPONS=['ar','carbine','shotgun','crossbow','sniper','gl','pistol','revolver','smg','spray','flare','daggers'];
 const NEW_SAVE=()=>({cash:0,owned:['ar','pistol'],pri:'ar',sec:'pistol',cleared:[],best:0,kills:0,games:0,maps:0,dmg:0,earned:0});
