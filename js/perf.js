@@ -102,25 +102,30 @@ const _aq=applyQuality;applyQuality=function(){_aq();if(MODE.cur==='load')warmUp
 
 /* ---------- 4. FPS counter + auto resolution ---------- */
 if(SETTINGS.fps===undefined)SETTINGS.fps=false;
-if(SETTINGS.autoRes===undefined)SETTINGS.autoRes=true;
+if(SETTINGS.sharp===undefined)SETTINGS.sharp=SETTINGS.autoRes===false?'full':'auto';
 const st=document.createElement('style');
 st.textContent='#fps{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:60;font:700 13px/1 system-ui,sans-serif;color:#7dff9a;background:rgba(8,10,12,.55);padding:4px 7px;border-radius:6px;pointer-events:none;display:none;letter-spacing:.3px}#fps.mid{color:#ffd24a}#fps.low{color:#ff6a5a}#fps small{color:#cfd6dc;font-weight:500;margin-left:5px}';
 document.head.appendChild(st);
 const el=document.createElement('div');el.id='fps';document.body.appendChild(el);
 function showFps(){el.style.display=SETTINGS.fps?'block':'none'}showFps();
-const sF=$('sFps'),sR=$('sAutoRes');
+const sF=$('sFps'),sR=$('sSharp');
 if(sF){sF.checked=!!SETTINGS.fps;sF.onchange=()=>{SETTINGS.fps=sF.checked;saveSettings();showFps()}}
-if(sR){sR.checked=!!SETTINGS.autoRes;sR.onchange=()=>{SETTINGS.autoRes=sR.checked;saveSettings();if(!sR.checked&&RES.scale!==1){RES.scale=1;applyRes()}}}
-const _rs=renderSettings;renderSettings=function(){_rs();if(sF)sF.checked=!!SETTINGS.fps;if(sR)sR.checked=!!SETTINGS.autoRes};
-let frames=0,last=performance.now(),slow=0,fast=0;
+if(sR){sR.value=SETTINGS.sharp;sR.onchange=()=>{SETTINGS.sharp=sR.value;saveSettings();RES.scale=1;applyRes()}}
+const _rs=renderSettings;renderSettings=function(){_rs();if(sF)sF.checked=!!SETTINGS.fps;if(sR)sR.value=SETTINGS.sharp};
+let frames=0,last=performance.now(),slow=0,fast=0,hold=0,lastUp=0,wasPlay=false;
 function tick(now){requestAnimationFrame(tick);frames++;const dt=now-last;if(dt<500)return;
  const fps=frames*1000/dt;frames=0;last=now;
  if(SETTINGS.fps){el.innerHTML=Math.round(fps)+' FPS'+(RES.scale<1?'<small>'+Math.round(RES.scale*100)+'% res</small>':'');el.className=fps>=50?'':fps>=30?'mid':'low'}
- if(!SETTINGS.autoRes||MODE.cur!=='play'||document.hidden){slow=fast=0;return}
- /* two seconds under 48 FPS: render 10% fewer pixels (never below 60%); five seconds at 57+: go back up */
- if(fps<48){slow++;fast=0}else if(fps>=57){fast++;slow=0}else{slow=0;fast=0}
- if(slow>=4&&RES.scale>.6){RES.scale=Math.max(.6,Math.round((RES.scale-.1)*10)/10);applyRes();slow=0}
- else if(fast>=10&&RES.scale<1){RES.scale=Math.min(1,Math.round((RES.scale+.1)*10)/10);applyRes();fast=0}
+ const play=MODE.cur==='play';
+ /* every match starts at full sharpness */
+ if(play&&!wasPlay&&RES.scale<1){RES.scale=1;applyRes()}wasPlay=play;
+ if(SETTINGS.sharp==='full'||!play||document.hidden){slow=fast=0;if(SETTINGS.sharp==='full'&&RES.scale<1){RES.scale=1;applyRes()}return}
+ /* three seconds under 42 FPS: render 10% fewer pixels (auto: never below 75%, fast: 60%);
+    two seconds at 52+: go back up. If it has to drop again right after going up, stay put for 30 s instead of flickering. */
+ const minS=SETTINGS.sharp==='fast'?.6:.75;
+ if(fps<42){slow++;fast=0}else if(fps>=52){fast++;slow=0}else{slow=Math.max(0,slow-1);fast=0}
+ if(slow>=6&&RES.scale>minS){RES.scale=Math.max(minS,Math.round((RES.scale-.1)*10)/10);applyRes();slow=0;if(now-lastUp<8000)hold=now+30000}
+ else if(fast>=4&&RES.scale<1&&now>hold){RES.scale=Math.min(1,Math.round((RES.scale+.1)*10)/10);applyRes();fast=0;lastUp=now}
 }
 requestAnimationFrame(tick);
 })();

@@ -26,7 +26,7 @@ function fbm(N,base,oct,seed,pers=.5){const rnd=gRand(seed),o=new Float32Array(N
  for(let i=0;i<oct;i++){const c=base<<i;if(c>N)break;const n=vnoise(N,c,rnd);for(let j=0;j<o.length;j++)o[j]+=n[j]*amp;tot+=amp;amp*=pers}
  for(let j=0;j<o.length;j++)o[j]/=tot;return o}
 function texFrom(N,fill){const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N);fill(im.data);x.putImageData(im,0,0);
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());return t}
 function albedoTex(N,a){return texFrom(N,d=>{for(let i=0;i<N*N;i++){const v=clamp(a[i],0,1)*255;d[i*4]=d[i*4+1]=d[i*4+2]=v;d[i*4+3]=255}})}
 function normalTex(N,h,str){return texFrom(N,d=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){
  const dx=(h[y*N+(x+1)%N]-h[y*N+(x-1+N)%N])*str,dy=(h[((y+1)%N)*N+x]-h[((y-1+N)%N)*N+x])*str,l=Math.hypot(dx,dy,1),i=(y*N+x)*4;
@@ -213,11 +213,15 @@ renderer.render=function(s,c){if(composer&&s===scene&&c===camera&&!inComposer){i
 /* ---------- applying a level ---------- */
 /* auto resolution (perf.js) can lower the render scale a little when the frame rate drops */
 const RES={scale:1};
-function applyRes(){const q=gq();renderer.setPixelRatio(Math.min(devicePixelRatio,q.pr)*RES.scale);renderer.setSize(innerWidth,innerHeight);
+/* Sharpness setting: auto = the screen's own resolution (capped per level) and auto resolution only steps in when FPS really falls;
+   full = always the screen's resolution; fast = the older lower caps (softer, fastest). */
+const SHARP_CAP={low:1,medium:1.5,high:1.5,epic:1.5,ultra:2};
+function basePR(){const q=gq(),d=devicePixelRatio||1,m=SETTINGS.sharp||'auto';if(m==='fast')return Math.min(d,q.pr);return Math.min(d,m==='full'?(SETTINGS.gfx==='low'?1.5:2):(SHARP_CAP[SETTINGS.gfx]||1.5))}
+function applyRes(){const q=gq();renderer.setPixelRatio(basePR()*RES.scale);renderer.setSize(innerWidth,innerHeight);
  if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight)}}
 function applyGfx(){
  const q=gq();
- renderer.setPixelRatio(Math.min(devicePixelRatio,q.pr)*RES.scale);renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(basePR()*RES.scale);renderer.setSize(innerWidth,innerHeight);
  const on=q.shadow>0;renderer.shadowMap.enabled=sun.castShadow=on;
  if(on){renderer.shadowMap.type=q.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
   if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}

@@ -65,3 +65,5 @@
  const _hm=hitmark;hitmark=function(h,k){_hm(h,k);re($('hm'),'pop')};
  let lastWave='';const _top=hudTop;hudTop=function(){_top();const w=$('hWave').textContent.split(' · ')[0];if(w!==lastWave){if(lastWave)re($('hWave'),'pulse');lastWave=w}};
 })();
+/* scrollbars light up while a panel is being scrolled */
+(()=>{const T=new WeakMap();document.addEventListener('scroll',e=>{const el=e.target;if(!el||!el.classList)return;el.classList.add('scrolling');clearTimeout(T.get(el));T.set(el,setTimeout(()=>el.classList.remove('scrolling'),500))},true)})();
