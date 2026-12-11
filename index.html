@@ -39,6 +39,7 @@
   <div class="who" id="mWho"></div>
   <div class="cash" id="mCash"></div>
   <button class="btn pri" id="bPlay">Play</button>
+  <button class="btn" id="bDuel">Duel 1v1</button>
   <button class="btn" id="bArm">Armory</button>
   <button class="btn" id="bLb">Leaderboard</button>
   <button class="btn" id="bSet">Settings</button>
@@ -59,7 +60,7 @@
   <button class="btn" id="aBack">Back</button>
 </div></div>
 <div id="lb" class="scr"><div class="col wide">
-  <h2 class="tt">Leaderboard</h2><div class="tabs" id="lbTabs"><button data-by="best" class="on">Best score</button><button data-by="dmg">Damage</button><button data-by="kills">Kills</button><button data-by="maps">Wins</button><button data-by="cash">Money</button></div><div class="note" id="lbNote"></div>
+  <h2 class="tt">Leaderboard</h2><div class="tabs" id="lbTabs"><button data-by="best" class="on">Best score</button><button data-by="dmg">Damage</button><button data-by="kills">Kills</button><button data-by="maps">Wins</button><button data-by="cash">Money</button><button data-by="duel">Duels</button></div><div class="note" id="lbNote"></div>
   <div class="scroll"><table class="lbt" id="lbTable"><thead><tr><th>#</th><th>Player</th><th data-c="best">Best</th><th data-c="dmg">Damage</th><th data-c="kills">Kills</th><th data-c="maps">Wins</th><th data-c="cash">Money</th></tr></thead><tbody id="lbBody"></tbody></table></div>
   <button class="btn" id="lbBack">Back</button>
 </div></div>
@@ -77,6 +78,22 @@
   <textarea id="adMotd" maxlength="200" rows="2" placeholder="e.g. Double cash weekend!"></textarea>
   <div class="two"><button class="btn sm pri" id="adSave">Save announcement</button><button class="btn sm" id="adClear">Clear</button></div>
   <button class="btn" id="adBack">Back</button>
+</div></div>
+<div id="duel" class="scr"><div class="col wide">
+  <h2 class="tt">Duel 1v1</h2>
+  <p class="note">Fight one real player online. First to 5 kills wins. Pick the map and the guns you want to bring.</p>
+  <label class="row">Map <select id="dMap"></select></label>
+  <label class="row">Primary <select id="dPri"></select></label>
+  <label class="row">Secondary <select id="dSec"></select></label>
+  <p class="note">"Any map" matches you faster. If you both pick a map, you only meet players who picked the same one.</p>
+  <button class="btn pri" id="dFind">Find opponent</button>
+  <div class="tag">Play a friend</div>
+  <button class="btn" id="dHost">Make a private room</button>
+  <div id="dRoom" class="tt"></div>
+  <form id="dJoinF" class="two" onsubmit="return false"><label class="fld" style="margin:0"><input id="dCode" maxlength="5" placeholder="Room code" autocomplete="off" style="text-transform:uppercase"></label><button class="btn sm" id="dJoin" type="button">Join room</button></form>
+  <p class="msg" id="dMsg" role="status"></p>
+  <button class="btn" id="dCancel" hidden>Stop searching</button>
+  <button class="btn" id="dBack">Back</button>
 </div></div>
 <div id="set" class="scr"><div class="col">
   <h2 class="tt">Settings</h2>
@@ -144,5 +161,6 @@
 <script src="js/controls.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/perf.js"></script>
+<script src="js/duel.js"></script>
 <script src="js/main.js"></script>
 </body></html>
