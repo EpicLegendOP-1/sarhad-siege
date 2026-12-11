@@ -21,7 +21,7 @@ const ENV=studioEnv();G.ENV=ENV;
 
 /* ---------- small textures ---------- */
 const nrm=(N,base,oct,seed,str,rep)=>{const t=normalTex(N,fbm(N,base,oct,seed),str);t.repeat.set(rep,rep);return t};
-const polyN=nrm(128,32,2,301,1.6,7),gripN=nrm(128,48,2,302,4,9),fabN=nrm(128,40,3,303,2.2,6);
+const polyN=nrm(128,48,2,301,1.2,16),gripN=nrm(128,48,2,302,3,13),fabN=nrm(128,40,3,303,2.2,6);
 const woodT=(()=>{const N=256,f=fbm(N,4,4,304),g=fbm(N,32,2,305),a=new Float32Array(N*N);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,r=.5+.5*Math.sin((y/N*26+f[i]*7)*Math.PI);a[i]=.72+r*.2+(g[i]-.5)*.12}
  const t=albedoTex(N,a);t.repeat.set(3,3);return t})();
@@ -34,7 +34,7 @@ const camoT=canvasTex(256,(c,s)=>{c.fillStyle='#8b7d5e';c.fillRect(0,0,s,s);cons
 const sm=(color,metal,rough,x={},ei=1)=>new THREE.MeshStandardMaterial(Object.assign({color,metalness:metal,roughness:rough,envMap:ENV,envMapIntensity:ei},x));
 const MT=G.MT={
  blk:sm(0x2a2d31,.8,.38),alu:sm(0x33363b,.7,.44),poly:sm(0x222427,0,.66,{normalMap:polyN}),grip:sm(0x1e2022,0,.8,{normalMap:gripN}),
- tan:sm(0x8e7b5b,0,.66,{normalMap:polyN}),od:sm(0x535a43,0,.64,{normalMap:polyN}),brown:sm(0x5d4834,0,.62,{normalMap:polyN}),orange:sm(0xe0661c,0,.48,{normalMap:polyN}),
+ tan:sm(0x8e7b5b,0,.66,{normalMap:polyN}),tanG:sm(0x86745a,0,.82,{normalMap:gripN}),od:sm(0x535a43,0,.64,{normalMap:polyN}),brown:sm(0x5d4834,0,.62,{normalMap:polyN}),orange:sm(0xe0661c,0,.48,{normalMap:polyN}),
  steel:sm(0xa3abb3,.95,.26),chrome:sm(0xc5ccd2,1,.17),dark:sm(0x0c0d0f,.2,.85),brass:sm(0xd2a54c,1,.28),red:sm(0xa8261c,0,.42),
  wood:sm(0x5a3520,0,.5,{map:woodT}),woodD:sm(0x3a1d10,0,.45,{map:woodT}),rubber:sm(0x18191a,0,.92),
  lens:sm(0x17394c,.3,.06,{},2.6),blade:sm(0xc9d0d6,1,.2,{},1.2),cord:sm(0x2c2a26,0,.9,{normalMap:fabN}),
@@ -43,6 +43,7 @@ const MT=G.MT={
  dot:new THREE.MeshBasicMaterial({color:0xff2414}),glass:new THREE.MeshStandardMaterial({color:0x9ad4ff,transparent:true,opacity:.16,roughness:.05,metalness:.2,envMap:ENV,depthWrite:false,side:THREE.DoubleSide}),
 };
 
+for(const k of['poly','tan','od','brown','orange'])MT[k].normalScale.set(.25,.25);MT.grip.normalScale.set(.6,.6);MT.tanG.normalScale.set(.6,.6);MT.glove.normalScale.set(.8,.8);
 /* ---------- shape helpers ---------- */
 function shape(pts,holes){
  const mk=(P,path)=>{const n=P.length;for(let i=0;i<n;i++){const[x,y,r=0]=P[i];if(!r){i?path.lineTo(x,y):path.moveTo(x,y);continue}
@@ -83,14 +84,21 @@ function pgrip(p,u,v,h,rake,w,m,fat=1){const t=Math.tan(rake),f=.032*fat,b=.036*
 function vgrip(p,u,v,h,m){A(p,ext([[u-.028,v],[u+.028,v],[u+.024,v-h,.014],[u-.024,v-h,.014]],.046),m);A(p,box(.05,.012,.07,0,v-.002,u,.003),MT.blk)}
 function tguard(p,u0,u1,v,dep,m,t=.016){A(p,ext([[u0,v],[u1,v],[u1+.004,v-dep,.012],[u0,v-dep,.01]],t,{holes:[[[u0+.008,v-.006],[u1-.008,v-.006],[u1-.006,v-dep+.008,.006],[u0+.008,v-dep+.008,.006]]]}),m)}
 /* holo sight: the red dot sits exactly where the old sight's dot was (0, cy, z-.006), so aiming lines up */
-function holo(p,cy,z,base){const u=-z,D=MT.alu;
- A(p,box(.05,Math.max(.006,cy-.05-base),.072,0,(cy-.05+base)/2,u,.004),D);
- A(p,box(.062,.014,.08,0,cy-.046,u,.004),D);
- for(const sx of[-1,1])A(p,box(.012,.088,.074,sx*.049,cy-.002,u,.005),D);
- A(p,ext([[u-.037,cy+.036,.01],[u+.037,cy+.036,.01],[u+.03,cy+.05,.008],[u-.03,cy+.05,.008]],.11),D);
- A(p,box(.02,.034,.05,.064,cy-.02,u+.004,.004),MT.poly);for(const k of[-1,1])A(p,box(.004,.009,.009,.075,cy-.02,u+.004+k*.013),MT.rubber);
- A(p,box(.086,.003,.07,0,cy-.04,u),MT.dark);
- A(p,new THREE.PlaneGeometry(.088,.074).translate(0,cy-.002,z-.034),MT.glass);
+function holo(p,cy,z,base){const u=-z,D=MT.alu,hb=cy-.044;
+ /* hollow window with rounded corners, open front and back */
+ const fr=new THREE.ExtrudeGeometry(shape([[-.05,hb,.012],[.05,hb,.012],[.05,cy+.046,.018],[-.05,cy+.046,.018]],[[[-.039,cy-.033,.006],[.039,cy-.033,.006],[.039,cy+.036,.012],[-.039,cy+.036,.012]]]),
+  {depth:.058,bevelEnabled:true,bevelThickness:.004,bevelSize:.003,bevelSegments:2,curveSegments:5});fr.translate(0,0,-(u+.029));A(p,fr,D);
+ A(p,ext([[u-.036,cy+.046],[u+.026,cy+.046],[u+.036,cy+.04,.004],[u+.036,cy+.03],[u-.036,cy+.03]],.104,{b:.003}),D); /* hood lip */
+ A(p,box(.086,.02,.07,0,hb-.006,u,.005),D);A(p,box(.05,.004,.05,0,hb+.005,u-.004),MT.dark);
+ for(const k of[-1,1])A(p,box(.006,.012,.016,-.052,hb-.004,u+k*.014,.002),MT.rubber); /* brightness buttons */
+ A(p,new THREE.CylinderGeometry(.011,.011,.012,14).rotateZ(Math.PI/2).translate(.053,hb-.004,-u),MT.blk);A(p,new THREE.CylinderGeometry(.008,.008,.004,12).rotateZ(Math.PI/2).translate(.061,hb-.004,-u),MT.steel);
+ /* skeleton riser down to the rail */
+ const top=hb-.016,H=top-base;
+ if(H>.012){const hh=H>.05?[[[u-.012,base+H*.3,.006],[u+.012,base+H*.3,.006],[u+.01,top-H*.25,.005],[u-.01,top-H*.25,.005]]]:undefined;
+  A(p,ext([[u-.036,base],[u+.036,base],[u+.032,top,.004],[u-.032,top,.004]],.05,{b:.003,holes:hh}),D);A(p,box(.056,.008,.072,0,top-.004,u,.002),D)}
+ A(p,box(.062,.012,.076,0,base+.004,u,.003),D);A(p,new THREE.CylinderGeometry(.009,.009,.014,12).rotateZ(Math.PI/2).translate(-.037,base+.006,-u),MT.blk);
+ for(const k of[-1,1])A(p,new THREE.CylinderGeometry(.0045,.0045,.066,8).rotateZ(Math.PI/2).translate(0,base+.006,-(u+k*.022)),MT.steel);
+ A(p,new THREE.PlaneGeometry(.078,.069).translate(0,cy+.0015,z-.026),MT.glass);
  A(p,ring(.0135,.0165,0,cy,-(z-.006),28),MT.dot);A(p,disc(.0034,0,cy,-(z-.006),true,12),MT.dot)}
 function scopeOn(p,y,u0,u1,rb=.05,rt=.028){A(p,lathe([[0,u0],[.04,u0],[.043,u0+.02],[.043,u0+.07],[rt+.002,u0+.11],[rt,u0+.14],[rt,u1-.16],[rt+.004,u1-.13],[rb,u1-.06],[rb,u1],[rb-.006,u1+.004],[0,u1+.004]],24,y),MT.blk);
  A(p,disc(rb-.008,0,y,u1+.005,false,24),MT.lens);A(p,disc(.034,0,y,u0-.001,true,24),MT.lens);
@@ -157,18 +165,23 @@ B.ar=M=>{const S=M.S,m=MT;
  A(S,ext([[-.205,-.03],[.125,-.03],[.125,-.062,.008],[.118,-.1,.004],[.02,-.1,.004],[.014,-.072],[-.1,-.072],[-.17,-.068],[-.205,-.05]],.066),m.alu);
  A(S,ext([[.012,-.096],[.126,-.096],[.13,-.11,.003],[.008,-.11,.003]],.072),m.alu);
  tguard(S,-.098,.006,-.07,.044,m.alu);A(S,box(.006,.012,.026,-.035,-.045,-.095,.002),m.blk);A(S,tube(.006,.006,.06,.075,-.05,.036,10),m.blk);
- pgrip(S,-.13,-.07,.17,.28,.058,m.grip);
- A(S,tube(.024,.024,-.43,-.2,.005,0,18),m.alu);A(S,ext([[-.29,.032,.01],[-.475,.038,.012],[-.48,-.105,.012],[-.44,-.11],[-.37,-.042],[-.29,-.022,.01]],.062),m.poly);
+ pgrip(S,-.13,-.07,.17,.28,.058,m.tanG);
+ A(S,tube(.024,.024,-.43,-.2,.005,0,18),m.alu);A(S,ext([[-.29,.032,.01],[-.475,.038,.012],[-.48,-.105,.012],[-.44,-.11],[-.37,-.042],[-.29,-.022,.01]],.062),m.tan);
+  /* left side: selector, bolt catch, pins, seam, sling cup */
+  A(S,box(.004,.003,.39,-.0355,-.03,-.01),m.dark);A(S,ext([[-.112,-.012],[-.088,-.016,.003],[-.078,-.008,.004],[-.1,-.002,.003]],.006,{x:-.036,b:.001}),m.blk);A(S,disc(.007,-.0375,-.009,-.105,true,12).rotateY(-Math.PI/2).translate(0,0,0),m.steel);
+  A(S,box(.006,.03,.014,-.036,-.058,-.012,.002),m.blk);for(const uu of[-.19,.1])A(S,new THREE.CylinderGeometry(.006,.006,.074,10).rotateZ(Math.PI/2).translate(0,-.05,-uu),m.steel);
+  A(S,new THREE.CylinderGeometry(.012,.012,.008,14).rotateZ(Math.PI/2).translate(-.033,-.04,.4),m.blk);A(S,box(.012,.03,.1,-.0315,.012,.36,.004),m.dark);
  A(S,ext([[-.476,.04,.004],[-.5,.04,.004],[-.5,-.114,.004],[-.478,-.11,.004]],.066),m.rubber);A(S,box(.072,.012,.02,0,.036,-.216,.003),m.blk);
  A(S,ext([[.19,-.046,.014],[.56,-.046,.014],[.56,.046,.01],[.19,.046,.01]],.086),m.alu);
  for(const sx of[-1,1])for(let i=0;i<4;i++)A(S,box(.003,.014,.05,sx*.0435,-.012,.25+i*.075,.004),m.dark);
  rail(S,-.2,.555,.048,.05);A(S,tube(.0145,.0145,.555,.72,.008,0,14),m.blk);
  A(S,lathe([[0,.712],[.021,.712],[.022,.72],[.022,.795],[.017,.805],[0,.805]],16,.008),m.blk);for(const sx of[-1,1])A(S,box(.006,.009,.032,sx*.02,.008,.765),m.dark);
  A(S,disc(.009,0,.008,.806,false,12),m.dark);
- vgrip(S,.42,-.046,.12,m.poly);holo(S,.2,.02,.06);
+ vgrip(S,.42,-.046,.12,m.tan);holo(S,.2,.02,.06);
  const bolt=M.part('bolt',[0,0,0]);A(bolt,box(.004,.02,.06,.0374,.012,-.03),m.steel);
- const mag=M.part('mag',[0,-.1,.07]);A(mag,ext([[.022,-.086],[.118,-.086],[.124,-.16],[.142,-.26],[.155,-.312,.008],[.07,-.32,.008],[.058,-.27],[.04,-.16]],.054),m.poly);
- A(mag,ext([[.062,-.316],[.16,-.31],[.164,-.33,.004],[.058,-.336,.004]],.06),m.poly);for(const v of[-.15,-.22])A(mag,box(.058,.006,.07,0,v,.09+(-.15-v)*-.12),m.poly);
+ const mag=M.part('mag',[0,-.1,.07]);A(mag,ext([[.022,-.086],[.118,-.086],[.124,-.16],[.142,-.26],[.155,-.312,.008],[.07,-.32,.008],[.058,-.27],[.04,-.16]],.054),m.tan);
+ A(mag,ext([[.062,-.316],[.16,-.31],[.164,-.33,.004],[.058,-.336,.004]],.06),m.poly);for(const v of[-.15,-.22])A(mag,box(.058,.006,.07,0,v,.09+(-.15-v)*-.12),m.tan);
+ for(let i=0;i<5;i++)A(mag,box(.056,.003,.01,0,-.12-i*.032,.075+i*.0055),m.dark);A(mag,box(.002,.012,.03,-.0275,-.25,.11),m.dark);
  M.trig=[0,-.086,-.045];M.R.home=M.pose(0,-.11,-.142,-.28);M.L.home=M.pose(0,-.1,.42,0);M.L.mag=M.pose(.0,-.26,.1,.05,0,0);
  M.muz=[0,.008,-.81];M.port=[.045,.014,.03];M.casing='rifle';M.reload='rifle';M.grip='grip';M.lgrip='grip4';M.hip=[.22,-.21,-.5];M.tilt=[-.05,.03,0,.12,.25,.5];
 };
