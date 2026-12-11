@@ -19,6 +19,11 @@ Setup, once:
 3. Sign in to the game as **Admin** (the owner login; it becomes a real online account the first time), then run this in the SQL Editor to unlock the control panel (use another username instead of Admin to make that account an owner):
    `insert into public.admins (user_id) select id from public.profiles where lower(username) = lower('Admin') on conflict do nothing;`
 
+1v1 Duel: run `supabase/duel.sql` in the SQL Editor once for the Duels leaderboard. Players find each other through
+Supabase Realtime, then play over a direct browser-to-browser link (WebRTC), so a match uses almost no Supabase messages.
+If the direct link cannot open (some phone networks), the match goes through Supabase Realtime instead. A duel counts on
+the board when both players finish it, or when one quits.
+
 How scores are protected: players cannot write the leaderboard directly. When a match starts the server notes the time,
 and when it ends the result is only accepted if it fits the time the match really took. This stops obviously fake scores,
 but a determined cheater can still send believable fake results, because the game itself runs in the player's browser.
