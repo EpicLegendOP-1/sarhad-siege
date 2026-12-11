@@ -5,7 +5,7 @@
 const GFX_LEVELS=['low','medium','high','epic','ultra'];
 const GFX={
  low:   {pr:.75,shadow:0,   soft:0,ext:0, tex:0,   pbr:0,env:0,post:0,fogK:.85,clouds:0,grass:0,   rocks:0, hills:0},
- medium:{pr:1,  shadow:1024,soft:0,ext:42,tex:256, pbr:1,env:0,post:0,fogK:1,  clouds:0,grass:500, rocks:12,hills:1},
+ medium:{pr:1,  shadow:1024,soft:0,ext:42,tex:256, pbr:1,env:0,post:0,fogK:1,  clouds:0,grass:500, rocks:12,hills:1,lam:1}, /* lam: light worked out per corner, much cheaper for weaker PCs */
  high:  {pr:1.25,shadow:2048,soft:1,ext:40,tex:512, pbr:1,env:1,post:0,fogK:1.15,clouds:1,grass:1400,rocks:24,hills:1},
  epic:  {pr:1.5,shadow:2048,soft:1,ext:36,tex:1024,pbr:1,env:1,post:1,fogK:1.3, clouds:1,grass:2600,rocks:36,hills:1},
  ultra: {pr:2,  shadow:4096,soft:1,ext:44,tex:1024,pbr:1,env:1,post:2,fogK:1.5, clouds:1,grass:4200,rocks:48,hills:1},
@@ -74,8 +74,8 @@ const LINK_TEX=(()=>{const t=canvasTex(128,(c,s)=>{c.clearRect(0,0,s,s);c.stroke
 /* ---------- world materials ---------- */
 const GMC={},GEOC={};
 function surfMat(kind,color,o={}){const k=SETTINGS.gfx+kind+color+(o.flat?'f':'');if(GMC[k])return GMC[k];const S=surfaces()[kind];
- const m=new THREE.MeshStandardMaterial({color,map:S.map,normalMap:S.normal,roughness:S.rough,metalness:S.metal||0,flatShading:!!o.flat,envMapIntensity:.4});
- m.normalScale.set(1,1);return GMC[k]=m}
+ const m=gq().lam?new THREE.MeshLambertMaterial({color,map:S.map}):new THREE.MeshStandardMaterial({color,map:S.map,normalMap:S.normal,roughness:S.rough,metalness:S.metal||0,flatShading:!!o.flat,envMapIntensity:.4});
+ if(m.normalScale)m.normalScale.set(1,1);m.userData.surf=[kind,!!o.flat];return GMC[k]=m}
 /* box UVs sized in metres, so a big wall and a small crate show the same texture scale */
 function uvBox(sx,sy,sz,T){const k='b'+[sx,sy,sz,T].map(v=>v.toFixed(2)).join('|');if(GEOC[k])return GEOC[k];
  const g=BOXG.clone(),uv=g.attributes.uv,o=((sx*7.13+sy*3.7+sz*1.9)%1);
@@ -135,7 +135,7 @@ function buildDecor(){
  if(DECOR.g){scene.remove(DECOR.g);DECOR.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.own){o.geometry.dispose();if(o.material.map&&o.material.map!==LINK_TEX)o.material.map.dispose();o.material.dispose()}if(o.userData.ownMat)o.material.dispose()});DECOR.g=null}
  const q=gq();if(!q.pbr||!world)return;const g=new THREE.Group(),m=MAP,r=gRand(m.id.length*977+q.grass),S=MAP_SURF[m.id]||{};
  /* chain-link panels + top rail where the solid fence is */
- const lm=new THREE.MeshStandardMaterial({map:LINK_TEX,color:0xb8c0c8,metalness:.7,roughness:.45,alphaTest:.45,side:THREE.DoubleSide,transparent:false});
+ const lm=q.lam?new THREE.MeshLambertMaterial({map:LINK_TEX,color:0xb8c0c8,alphaTest:.45,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({map:LINK_TEX,color:0xb8c0c8,metalness:.7,roughness:.45,alphaTest:.45,side:THREE.DoubleSide,transparent:false});
  for(const s of solids.filter(s=>s.wall)){const w=s.x1-s.x0,d=s.z1-s.z0,h=s.y1-s.y0,len=Math.max(w,d),along=w>d;
   const t=LINK_TEX.clone();t.needsUpdate=true;t.repeat.set(len/1.1,h/1.1);const mm=lm.clone();mm.map=t;
   const p=new THREE.Mesh(new THREE.PlaneGeometry(len,h),mm);p.position.set((s.x0+s.x1)/2,s.y0+h/2,(s.z0+s.z1)/2);if(!along)p.rotation.y=Math.PI/2;p.castShadow=true;p.userData.own=1;g.add(p);
@@ -174,11 +174,11 @@ function buildEnv(){
 }
 
 /* ---------- sky clouds (High and up) ---------- */
-SKY_MAT.uniforms.uTime={value:0};SKY_MAT.uniforms.uClouds={value:0};SKY_MAT.uniforms.uCover={value:.5};
-SKY_MAT.fragmentShader='uniform vec3 top,mid,bot,sunCol,sunDir;uniform float uTime,uClouds,uCover;varying vec3 vP;'+
- 'float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+
- 'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}'+
- 'float fb(vec2 p){float v=0.0,a=0.5;for(int i=0;i<5;i++){v+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=0.5;}return v;}'+
+/* the cloud noise is worked out once into a tiling picture, so each sky pixel does 2 lookups instead of 10 noise sums */
+const CLOUD_TEX=albedoTex(256,fbm(256,8,5,91));CLOUD_TEX.anisotropy=1;
+SKY_MAT.uniforms.uTime={value:0};SKY_MAT.uniforms.uClouds={value:0};SKY_MAT.uniforms.uCover={value:.5};SKY_MAT.uniforms.tCloud={value:CLOUD_TEX};
+SKY_MAT.fragmentShader='uniform vec3 top,mid,bot,sunCol,sunDir;uniform float uTime,uClouds,uCover;uniform sampler2D tCloud;varying vec3 vP;'+
+ 'float fb(vec2 p){return texture2D(tCloud,p*0.125,-0.6).r*0.97;}'+
  'void main(){float h=vP.y;vec3 c=h>0.0?mix(mid,top,pow(clamp(h*1.6,0.0,1.0),0.7)):mix(mid,bot,clamp(-h*4.0,0.0,1.0));'+
  'float s=max(dot(vP,sunDir),0.0);'+
  'if(uClouds>0.5&&h>0.0){vec2 uv=vP.xz/(h+0.12)*1.6+vec2(uTime*0.012,uTime*0.004);float d=fb(uv);float cl=smoothstep(1.0-uCover,1.0-uCover+0.28,d)*smoothstep(0.0,0.18,h);'+
@@ -207,9 +207,13 @@ const _render=renderer.render.bind(renderer);
 renderer.render=function(s,c){if(composer&&s===scene&&c===camera&&!inComposer){inComposer=true;try{composer.render()}finally{inComposer=false}}else _render(s,c)};
 
 /* ---------- applying a level ---------- */
+/* auto resolution (perf.js) can lower the render scale a little when the frame rate drops */
+const RES={scale:1};
+function applyRes(){const q=gq();renderer.setPixelRatio(Math.min(devicePixelRatio,q.pr)*RES.scale);renderer.setSize(innerWidth,innerHeight);
+ if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight)}}
 function applyGfx(){
  const q=gq();
- renderer.setPixelRatio(Math.min(devicePixelRatio,q.pr));renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,q.pr)*RES.scale);renderer.setSize(innerWidth,innerHeight);
  const on=q.shadow>0;renderer.shadowMap.enabled=sun.castShadow=on;
  if(on){renderer.shadowMap.type=q.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
   if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
@@ -226,7 +230,7 @@ buildMap=function(m){
  _bm2(m);SKY_MAT.uniforms.uCover.value=CLOUD_COVER[m.id]??.4;
   upgradeWorld();buildDecor();buildEnv();
 };
-function setGfx(level){if(!GFX[level])return;SETTINGS.gfx=level;saveSettings();if(MAP){upgradeWorld();buildDecor()}applyQuality()}
+function setGfx(level){if(!GFX[level])return;SETTINGS.gfx=level;RES.scale=1;saveSettings();if(MAP){upgradeWorld();buildDecor()}applyQuality()}
 
 /* the sun's shadow box follows the player, so shadows stay sharp on every map size */
 const _sv=new V3();
