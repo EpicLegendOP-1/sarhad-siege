@@ -46,7 +46,7 @@ function applyQuality(){camera.aspect=innerWidth/innerHeight;camera.updateProjec
 addEventListener('resize',()=>applyQuality());
 
 /* ---------- textures made in code ---------- */
-function canvasTex(size,draw,rep){const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);const t=new THREE.CanvasTexture(c);if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep)}t.anisotropy=4;return t}
+function canvasTex(size,draw,rep){const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);const t=new THREE.CanvasTexture(c);if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep)}t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());return t}
 function grain(ctx,s,base,amt,blot){ctx.fillStyle=base;ctx.fillRect(0,0,s,s);const im=ctx.getImageData(0,0,s,s),d=im.data;for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*amt;d[i]+=n;d[i+1]+=n;d[i+2]+=n}ctx.putImageData(im,0,0);
  if(blot)for(let i=0;i<blot;i++){ctx.fillStyle='rgba(0,0,0,'+rand(.03,.08)+')';ctx.beginPath();ctx.arc(rand(0,s),rand(0,s),rand(4,s/6),0,7);ctx.fill()}}
 const TEX={
