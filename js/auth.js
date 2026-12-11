@@ -134,7 +134,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
  persist(){if(!this.key)return Promise.resolve();this.rec=Object.assign({},this.rec,{save:this.save,name:this.name});
   const key=this.key,kind=this.kind,save=JSON.parse(JSON.stringify(this.save)),rec=this.rec;
   if(kind==='online')return this._put(key,async()=>{const r=await this.sb.from('profiles').update({save}).eq('id',key);if(r.error)throw r.error}).catch(e=>{feed('Could not save to the server');console.warn(e)});
-  this._lput(key,rec);return Promise.resolve();
+  this._lput(key,rec);if(kind==='local')this.submitScore();return Promise.resolve();
  },
  startMatch(){if(this.kind==='online')this._matchP=this.sb.rpc('start_match').then(r=>{if(r.error)console.warn('start_match',r.error)},e=>console.warn(e))},
  recordMatch(m){
@@ -149,10 +149,10 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
  },
  submitScore(){ // offline only: the online leaderboard is updated by the server when a match ends
   const s=this.save;if(this.kind!=='local'||this.banned)return;
-  const row={name:this.name,best:s.best,kills:s.kills,maps:s.maps,dmg:s.dmg||0,earned:s.earned||0,t:Date.now()};
+  const row={name:this.name,best:s.best,kills:s.kills,maps:s.maps,dmg:s.dmg||0,earned:s.earned||0,cash:s.cash||0,t:Date.now()};
   try{const lb=JSON.parse(localStorage.getItem('ss_lb')||'{}');lb[this.key]=row;localStorage.setItem('ss_lb',JSON.stringify(lb))}catch(e){}
  },
- async topRows(by,n){const r=await withTimeout(this.sb.from('leaderboard').select('id,name,best,dmg,kills,maps,earned').order(by,{ascending:false}).limit(n),10000,'The leaderboard is taking too long to load.');if(r.error)throw r.error;return r.data||[]},
+ async topRows(by,n){const r=await withTimeout(this.sb.from('leaderboard').select('id,name,best,dmg,kills,maps,earned,cash').order(by,{ascending:false}).limit(n),10000,'The leaderboard is taking too long to load.');if(r.error)throw r.error;return r.data||[]},
  _lbTimer:null,
  watchLeaderboard(cb,by){by=by||'best';
   if(this.online){clearInterval(this._lbTimer);const load=()=>{if(!$('lb').classList.contains('on')){clearInterval(this._lbTimer);return}
