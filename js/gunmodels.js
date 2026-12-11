@@ -39,7 +39,7 @@ const MT=G.MT={
  wood:sm(0x5a3520,0,.5,{map:woodT}),woodD:sm(0x3a1d10,0,.45,{map:woodT}),rubber:sm(0x18191a,0,.92),
  lens:sm(0x17394c,.3,.06,{},2.6),blade:sm(0xc9d0d6,1,.2,{},1.2),cord:sm(0x2c2a26,0,.9,{normalMap:fabN}),
  glove:sm(0x6d604b,0,.86,{normalMap:fabN}),pad:sm(0x2a2b2c,.1,.55),sleeve:sm(0xa39f8c,0,.9,{map:camoT,normalMap:fabN}),cuff:sm(0x3a382f,0,.85,{normalMap:fabN}),
- string:sm(0x1c1c1c,0,.6),fletch:sm(0xc83a2a,0,.55),glow:new THREE.MeshBasicMaterial({color:0x5dff8a}),
+ string:sm(0x1c1c1c,0,.6),fletch:sm(0xc83a2a,0,.55),boltP:sm(0xffffff,.15,.42,{vertexColors:true}),glow:new THREE.MeshBasicMaterial({color:0x5dff8a}),
  dot:new THREE.MeshBasicMaterial({color:0xff2414}),glass:new THREE.MeshStandardMaterial({color:0x9ad4ff,transparent:true,opacity:.16,roughness:.05,metalness:.2,envMap:ENV,depthWrite:false,side:THREE.DoubleSide}),
 };
 
@@ -69,9 +69,9 @@ function bake(grp){
  grp.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
  const out=[];
  for(const[mat,list]of by){let n=0;const gs=list.map(o=>{const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(m4.multiplyMatrices(inv,o.matrixWorld));n+=g.attributes.position.count;return g});
-  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);let k=0;
-  for(const g of gs){const c=g.attributes.position.count;pos.set(g.attributes.position.array,k*3);nor.set(g.attributes.normal.array,k*3);if(g.attributes.uv)uv.set(g.attributes.uv.array,k*2);k+=c;g.dispose()}
-  const G2=new THREE.BufferGeometry();G2.setAttribute('position',new THREE.BufferAttribute(pos,3));G2.setAttribute('normal',new THREE.BufferAttribute(nor,3));G2.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),col=mat.vertexColors?new Float32Array(n*3).fill(1):null;let k=0;
+  for(const g of gs){const c=g.attributes.position.count;pos.set(g.attributes.position.array,k*3);nor.set(g.attributes.normal.array,k*3);if(g.attributes.uv)uv.set(g.attributes.uv.array,k*2);if(col&&g.attributes.color)col.set(g.attributes.color.array,k*3);k+=c;g.dispose()}
+  const G2=new THREE.BufferGeometry();G2.setAttribute('position',new THREE.BufferAttribute(pos,3));G2.setAttribute('normal',new THREE.BufferAttribute(nor,3));G2.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)G2.setAttribute('color',new THREE.BufferAttribute(col,3));
   G2.computeBoundingSphere();const me=new THREE.Mesh(G2,mat);me.renderOrder=mat.transparent?2:0;out.push(me)}
  for(const o of grp.children.slice())grp.remove(o);for(const me of out)grp.add(me);
  for(const list of by.values())for(const o of list)o.geometry.dispose();
@@ -156,6 +156,20 @@ function newModel(id){
   o.userData.home={p:o.position.clone(),r:o.rotation.clone()};o.userData.inner=inner;M.parts[name]=o;return inner};
  M.pose=(x,y,u,rx=0,ry=0,rz=0)=>[x,y,-u,rx,ry,rz];
  return M}
+
+/* ---------- crossbow bolt: orange nock, carbon shaft, white wrap, two red vanes and a white cock vane, steel three-blade head.
+   Built along -z with the nock at u0 and the shaft centre at x,y. Two materials only (coloured plastic + steel), so each bolt is two draws. */
+const tint=(g,c)=>{const col=new THREE.Color(c),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)col.toArray(a,i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g};
+function bolt(p,x,y,u0,spin=0){const P=[],S=[],put=(g,c)=>{P.push(tint(g,c))};
+ put(lathe([[0,-.001],[.0056,-.001],[.0063,.003],[.0063,.013],[.0054,.017]],12),0xf08a1a);
+ put(box(.0016,.004,.007,0,.0045,.0025),0x111214);
+ put(tube(.0051,.0051,.016,.398,0,0,10),0x24272b);
+ put(tube(.0055,.0055,.016,.112,0,0,10),0xe6e0d2);
+ for(let i=0;i<3;i++){const v=ext([[.022,0],[.098,0],[.094,.005,.003],[.07,.0128,.006],[.04,.0152,.006],[.027,.009]],.0013,{b:0});v.translate(0,.0055,0);v.rotateZ(i*2.0944+spin);put(v,i?0xc0322a:0xeeeae0)}
+ for(let i=0;i<3;i++){const c=tube(.0056,.0056,.112+i*.006,.114+i*.006,0,0,10);put(c,i===1?0xc0322a:0x24272b)}
+ S.push(lathe([[.0051,.396],[.0062,.399],[.0062,.41],[.0057,.413],[.0054,.44],[.0034,.466],[0,.483]],12));
+ for(let i=0;i<3;i++){const b=ext([[.412,0],[.47,0],[.467,.0014],[.436,.0158,.002],[.417,.0102]],.0011,{b:0});b.translate(0,.0048,0);b.rotateZ(i*2.0944+spin+1.0472);S.push(b)}
+ for(const g of P){g.translate(x,y,-u0);A(p,g,MT.boltP)}for(const g of S){g.translate(x,y,-u0);A(p,g,MT.steel)}}
 
 /* ---------- the twelve guns ---------- */
 const B={};
@@ -257,8 +271,18 @@ B.crossbow=M=>{const S=M.S,m=MT;
  for(const s of[-1,1]){const L=M.part(s>0?'limbR':'limbL',[s*.035,.04,.4]);
   const c=new THREE.CatmullRomCurve3([V(s*.03,.04,-.4),V(s*.13,.041,-.41),V(s*.23,.041,-.385),V(s*.31,.04,-.32)]);const lg=new THREE.TubeGeometry(c,16,.016,8);
   lg.translate(0,-.04,0);lg.scale(1,.55,1);lg.translate(0,.04,0);A(L,lg,m.blk);A(L,new THREE.CylinderGeometry(.022,.022,.02,16).translate(s*.31,.04,-.32),m.alu);}
- const arrow=M.part('arrow',[0,.062,.06]);A(arrow,tube(.0055,.0055,.06,.43,.062,0,8),m.blk);A(arrow,lathe([[0,.43],[.011,.432],[.012,.445],[0,.49]],10,.062),m.steel);
- for(let k=0;k<3;k++){const g=box(.0016,.017,.055,0,.0085,.095);g.rotateZ(k*2.094);g.translate(0,.062,0);A(arrow,g,m.fletch)}
+ const arrow=M.part('arrow',[0,.062,.06]);bolt(arrow,0,.062,.06);
+ /* side quiver on the left: two clamps on arms from the stock, three bolts nose forward with their vanes turned to nest */
+ const QX=[-.098,-.104,-.098],QY=[.03,-.004,-.038],QU=-.1;
+ for(const u of[.045,.27]){A(S,box(.07,.012,.018,-.064,-.004,u,.003),m.blk);A(S,box(.026,.1,.026,-.101,-.004,u,.006),m.rubber);
+  for(let i=0;i<3;i++)A(S,box(.03,.004,.03,-.101,QY[i]+.0125,u),m.blk)}
+ A(S,box(.006,.03,.05,-.033,-.004,.045,.002),m.blk);A(S,box(.006,.03,.05,-.033,-.004,.27,.002),m.blk);
+ for(const k of[-1,1])A(S,new THREE.CylinderGeometry(.0042,.0042,.008,10).rotateZ(Math.PI/2).translate(-.037,-.004,-(.045+k*.016)),m.steel);
+ bolt(M.part('qb0',[QX[0],QY[0],.15]),QX[0],QY[0],QU,0);const ql=M.part('qlow',[QX[1],QY[1],.15]);bolt(ql,QX[1],QY[1],QU,.5);bolt(ql,QX[2],QY[2],QU,1.05);
+ M.quiver={x:QX[0],y:QY[0],u:QU};
+ /* left hand closes into a fist round the string and the bolt while reloading; HB = where the fist holds the bolt (from the nock) */
+ M.fist=true;const HB=.215;M.HB=HB;
+ const hb=new THREE.Group();bolt(hb,0,.062,.06);M.fistBolt=hb;
  M.trig=[0,-.052,-.035];M.R.home=M.pose(0,-.072,-.122,-.3);M.L.home=M.pose(0,.0,.2,-Math.PI/2);
  M.muz=[0,.062,-.5];M.port=null;M.casing=null;M.reload='bow';M.grip='grip';M.lgrip='cup';M.hip=[.22,-.2,-.48];M.tilt=[0,-.02,0,-.08,0,.05];
  M.string=true;
@@ -363,6 +387,7 @@ function build(w){
  const rh=hand(M.grip,1,M.grip==='grip'?rTrig:null),lh=hand(M.lgrip,M.lgrip==='cup'?1:-1);
  M.root.add(rh,lh);M.rh=rh;M.lh=lh;
  for(const k in M.held){const h=M.held[k];bake(h);const a=M.heldAt[k];h.position.set(a[0],a[1],a[2]);h.visible=false;lh.add(h)}
+ if(M.fist){const f=hand('knife',-1);f.visible=false;M.root.add(f);M.lh2=f;bake(M.fistBolt);f.add(M.fistBolt)}
  M.arms=[{hand:rh,fa:forearm(),el:[.26,-.36,-.1]},{hand:lh,fa:forearm(),el:[-.16,-.38,-.4]}];for(const a of M.arms)M.root.add(a.fa);
  /* crossbow string: two thin cords from the limb tips to the nock */
  if(M.string){M.cords=[0,1].map(()=>{const me=new THREE.Mesh(new THREE.CylinderGeometry(.0028,.0028,1,5).translate(0,.5,0),MT.string);M.root.add(me);return me})}

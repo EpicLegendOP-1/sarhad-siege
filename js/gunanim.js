@@ -115,7 +115,7 @@ const RL_KEYS={ /* left-hand path for magazine guns */
  rifle:[[0,'home'],[.13,'mag'],[.2,'mag'],[.36,'low'],[.5,'magLow'],[.62,'mag'],[.7,'mag'],[.86,'home']],
  bolt:[[0,'home'],[.09,'mag'],[.14,'mag'],[.27,'low'],[.38,'magLow'],[.46,'mag'],[.52,'mag'],[.64,'home']]};
 const RL_SND={rifle:[[.02,'rattle'],[.17,'magOut'],[.64,'magIn']],bolt:[[.02,'rattle'],[.12,'magOut'],[.47,'magIn']],pistol:[[.02,'rattle'],[.15,'magOutP'],[.63,'magInP']],
- bow:[[.04,'bowDraw'],[.62,'bowClick']],revolver:[[.1,'cylOpen'],[.27,'eject'],[.6,'loaderIn'],[.84,'cylClose']],flare:[[.1,'breakOpen'],[.26,'flareOut'],[.55,'flareIn'],[.78,'breakClose']],knives:[[.05,'rattle'],[.7,'knifeDraw']]};
+ revolver:[[.1,'cylOpen'],[.27,'eject'],[.6,'loaderIn'],[.84,'cylClose']],flare:[[.1,'breakOpen'],[.26,'flareOut'],[.55,'flareIn'],[.78,'breakClose']],knives:[[.05,'rattle'],[.7,'knifeDraw']]};
 function reloadPose(M,w,k,o){const id=w.id,type=M.reload,L=M.LP,dur=w.reload;let B=0;
  const gun=(px,py,pz,rx,ry,rz,b)=>{o.gp.x+=px*b;o.gp.y+=py*b;o.gp.z+=pz*b;o.gr.x+=rx*b;o.gr.y+=ry*b;o.gr.z+=rz*b};
  const mag=M.parts.mag;
@@ -137,7 +137,6 @@ function reloadPose(M,w,k,o){const id=w.id,type=M.reload,L=M.LP,dur=w.reload;let
    if(k>=a&&k<a+.72*d){M.held.shell.visible=true}sndAt(k,a+.62*d,'shellIn');gun(0,0,.006,0,0,.04,bump(k,a+.58*d,a+.8*d))}
   if(A.rlEmpty){keys.push([.88,L.home]);track(keys,k,tmpL);const pd=.1*bump(k,.88,.98);if(M.parts.pump)M.parts.pump.position.z+=pd;tmpL.p.z+=pd;sndAt(k,.885,'pumpBack');sndAt(k,.935,'pumpFwd');gun(0,0,.01,.03,0,-.05,bump(k,.88,.98))}
   else{keys.push([.97,L.home]);track(keys,k,tmpL)}o.L=tmpL}
- else if(type==='bow'){gun(0,-.02,.02,.1,0,.05,bump(k,0,1));}
  else if(type==='drum'){const n=Math.max(1,A.rlN),w0=.14,w1=.84,d=(w1-w0)/n;B=seg(k,0,.12)*(1-seg(k,.86,1));gun(-.08,.07,.02,.16,.22,-.7,B);
   const keys=[[0,L.home],[.1,L.drum]];for(let i=0;i<n;i++){const a=w0+i*d;keys.push([a+.35*d,L.low],[a+.7*d,L.drum],[a+d,L.drum]);if(k>=a+.25*d&&k<a+.72*d)M.held.gren.visible=true;sndAt(k,a+.7*d,'grenIn');
    if(k>=a+.78*d&&A.dIns<=i){A.dIns=i+1;A.drumN++}}
@@ -163,22 +162,70 @@ function boltCycle(M,s,o){const b=M.parts.bolt;if(!b)return;
  if(!A.boltCas&&s>=.5){A.boltCas=true;M.root.updateMatrixWorld(true);if(M.portO)casing('sniper',M.portO.getWorldPosition(V(0,0,0)))}
  if(A.lastS<.32&&s>=.32)snd('boltUp');if(A.lastS<.42&&s>=.42)snd('boltBack');if(A.lastS<.6&&s>=.6)snd('boltFwd');if(A.lastS<.7&&s>=.7)snd('boltDown');A.lastS=s}
 
+/* ---------- crossbow: pull the string back to the latch, take a bolt from the side quiver, lay it in the groove,
+   slide it back onto the string, let go. One timeline T = 0..1: the first part (to XB.split) plays in the wait after a shot,
+   the rest in the game's own reload time, so the shot-to-shot time stays the same. ---------- */
+const XB={split:.36,pre:[.04,.25]};
+const qY=new THREE.Quaternion(),qX=new THREE.Quaternion(),qR=new THREE.Quaternion(),qB=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),-Math.PI/2),AX=V(1,0,0);
+/* a fist pose: bar (the thing held) along -z, turned by yaw (round up), pitch (nose up) and roll (round the bar) */
+function FP(x,y,u,yaw=0,pitch=0,roll=0,o=pose()){o.p.set(x,y,-u);qY.setFromAxisAngle(UP,yaw);qX.setFromAxisAngle(AX,pitch);qR.setFromAxisAngle(UP,roll);o.q.copy(qY).multiply(qX).multiply(qB).multiply(qR);return o}
+(function(){const M=G.models.crossbow;if(!M||!M.lh2)return;const H=M.HB,q=M.quiver,R=XB.roll=-.5;
+ XB.seat=FP(0,.062,.06+H,0,0,R);XB.lay=FP(0,.066,.2+H,-.04,-.07,R);XB.show=FP(-.13,.15,.31,-.85,-.12,R+.5);
+ XB.out=FP(q.x-.07,q.y+.08,q.u+H+.04,-.35,.05,R+.3);XB.grab=FP(q.x,q.y,q.u+H,0,0,R);XB.mid=FP(-.15,.08,.2,.2,.1,R+.4);
+ XB.rel=FP(-.03,.125,.08+H,.1,.15,R+.2);XB.cupA=P6(off(M.L.home,-.04,.05,.08,.35,0,.5));XB.cupB=P6(off(M.L.home,-.05,.06,.04,.3,0,.6));
+ /* the bolt in the fist sits exactly where the loaded bolt is when the fist is at the seat pose */
+ m4.compose(XB.seat.p,XB.seat.q,one).invert();m4.decompose(M.fistBolt.position,M.fistBolt.quaternion,tP)})();
+const xs=pose(),xs2=pose(),xt=pose(),tipL=V(0,0,0);
+/* fist on the left half of the string, x = SX, for a string drawn back by c (0..1) */
+function stringFist(M,c,o,lift=0){const nU=mix(.33,.065,c),l=M.parts.limbL;l.userData.inner.updateMatrix();l.updateMatrix();
+ tipL.set(-.31,.04,-.32).applyMatrix4(l.userData.inner.matrix).applyMatrix4(l.matrix);
+ const SX=-.09,t=(SX-tipL.x)/(0-tipL.x),px=tipL.x+t*(0-tipL.x),pz=tipL.z+t*(-nU-tipL.z),dx=-tipL.x,dz=-nU-tipL.z;
+ return FP(px,.05+lift,-pz+lift*.3,Math.atan2(-dx,-dz),.1,XB.rollS,o)}
+XB.rollS=.9;const ELB=[-.3,-.27,-.1],elb=[0,0,0];
+function xbow(M,w,a,O){
+ const rl=P.rl>0,sp=XB.split;let T=-1;
+ if(rl){const k=1-P.rl/w.reload;T=A.xbFull?k:sp+(1-sp)*k}
+ else if(a.mag===0&&a.res>0&&A.shotN>0&&P.sw<=0&&M.lh2)T=sp*cl((A.shotT-XB.pre[0])/(XB.pre[1]-XB.pre[0]),0,1);
+ const last=A.xbLast===undefined?-1:A.xbLast;A.xbT=T;A.xbLast=T;const at=t=>last<t&&T>=t;
+ const ar=M.parts.arrow,qb=M.parts.qb0,ql=M.parts.qlow;
+ let cock=a.mag>0?1:0;if(T>=0)cock=seg(T,.1,.34);A.cock=cock;
+ for(const[nm,sx]of[['limbR',1],['limbL',-1]]){const l=M.parts[nm];if(l)l.rotation.y+=-sx*.14*cock}
+ if(ar)ar.visible=T>=0?T>=.87:a.mag>0;
+ if(qb)qb.visible=a.res>=1&&!(T>=.48);if(ql)ql.visible=a.res>=2;
+ if(M.fistBolt)M.fistBolt.visible=T>=.48&&T<.87;
+ if(T<0||!M.lh2)return;
+ /* the gun comes up and rolls so the rail faces you, and is pulled in while the string comes back */
+ const B=seg(T,0,.14)*(1-seg(T,.9,1))*(1-P.adsK*.8),pull=bump(T,.1,.36);
+ O.gp.x+=-.1*B;O.gp.y+=.06*B;O.gp.z+=.05*B+.015*pull;O.gr.x+=.16*B-.05*pull;O.gr.y+=.1*B;O.gr.z+=.32*B;
+ if(at(.1))snd('xbPull');if(at(.34)){snd('xbLatch');S.z.v+=.35;S.p.v+=.6;S.r.v+=.3}
+ if(at(.48))snd('boltOut');if(at(.77))snd('boltSlide');if(at(.87)){snd('boltSeat');S.z.v-=.2;S.p.v-=.3}
+ /* left hand; the elbow lifts out to the left while the hand works over the top */
+ const eW=seg(T,.03,.12)*(1-seg(T,.9,.99)),e0=M.arms[1].el;for(let i=0;i<3;i++)elb[i]=mix(e0[i],ELB[i],eW);O.elL=elb;
+ if(T<.08){track([[0,M.LP.home],[.08,XB.cupA]],T,xt);O.L=xt;return}
+ O.fist=true;
+ if(T<.1){stringFist(M,0,xs,.04);stringFist(M,0,xs2);track([[.08,xs],[.1,xs2]],T,xt)}
+ else if(T<.36){stringFist(M,cock,xt,.012*seg(T,.34,.36))}
+ else if(T<.48){stringFist(M,1,xs,.03);track([[.36,xs],[.42,XB.mid],[.48,XB.grab]],T,xt)}
+ else if(T<.93)track([[.48,XB.grab],[.54,XB.out],[.64,XB.show],[.76,XB.lay],[.87,XB.seat],[.93,XB.rel]],T,xt);
+ else{O.fist=false;track([[.93,XB.cupB],[1,M.LP.home]],T,xt)}
+ O.L=xt}
+
 /* ---------- per frame ---------- */
 const O={gp:V(0,0,0),gr:V(0,0,0),L:null,R:null};
 const _up=updatePlayer;
 updatePlayer=function(dt){_up(dt);try{tick(dt)}catch(e){console.error('gun anim',e)}};
 function tick(dt){
  const w=cw(),M=G.models[w.id];tickCasings(dt);tickSmoke(dt);if(!M)return;const root=M.root,a=P.ammo[w.id]||{mag:0,res:0};
- if(A.id!==w.id){A.id=w.id;A.shotT=9;A.insp=-1;A.drawT=0;A.drawD=w.equip||.55;A.rl=0;A.kT=[9,9];A.cylN=0;A.drumN=0;A.lastS=0;A.hamTarget=1;snd('draw')}
+ if(A.id!==w.id){A.id=w.id;A.shotT=9;A.insp=-1;A.drawT=0;A.drawD=w.equip||.55;A.rl=0;A.kT=[9,9];A.cylN=0;A.drumN=0;A.lastS=0;A.hamTarget=1;A.xbT=-1;A.xbLast=-1;snd('draw')}
  if(P.sw>0&&A.lastSw<=0&&A.drawT>.1){A.drawT=0;A.drawD=w.equip||.55;snd('draw')}A.lastSw=P.sw;
  /* reload started? remember what it needs */
- if(P.rl>0&&(A.rl<=0||P.rl>A.rl+.001)){A.rlEmpty=a.mag===0;A.rlN=Math.min(w.mag-a.mag,a.res);A.lastK=0;A.ej=0;A.dIns=0;A.insp=-1;A.lastS=.18}
+ if(P.rl>0&&(A.rl<=0||P.rl>A.rl+.001)){A.rlEmpty=a.mag===0;A.rlN=Math.min(w.mag-a.mag,a.res);A.lastK=0;A.ej=0;A.dIns=0;A.insp=-1;A.lastS=.18;A.xbFull=!(A.xbT>=XB.split*.8)}
  A.rl=P.rl;A.shotT+=dt;A.drawT+=dt;A.kT[0]+=dt;A.kT[1]+=dt;A.flT+=dt;A.breath+=dt;
  if(A.insp>=0){A.insp+=dt;if(A.insp>2.6||P.adsK>.25||P.rl>0||mouseL||TOUCH.fire)A.insp=-1}
  /* reset moving parts */
  for(const k in M.parts){const o=M.parts[k];o.position.copy(o.userData.home.p);o.quaternion.copy(o.userData.hq);o.visible=true;o.userData.inner.visible=true}
  for(const k in M.held)M.held[k].visible=false;
- O.gp.set(0,0,0);O.gr.set(0,0,0);O.L=null;O.R=null;
+ O.gp.set(0,0,0);O.gr.set(0,0,0);O.L=null;O.R=null;O.fist=false;O.elL=null;
  const ads=P.adsK,hip=M.hip,T=M.T;
  /* look sway, bob, breathing, sprint, slide, landing */
  let dy=rig.rotation.y-A.lastYaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));const dp=pitchO.rotation.x-A.lastPitch;A.lastYaw=rig.rotation.y;A.lastPitch=pitchO.rotation.x;
@@ -217,10 +264,7 @@ function tick(dt){
   if(P.fanLeft>0||(A.fan&&s<.3)){A.fanT=0}else A.fanT+=dt;
   if(A.fanT<.25&&!(A.fan&&s<.3)&&P.fanLeft>0){O.L=M.LP.fan}}
  if(id==='flare'&&M.parts.hammer){const want=a.mag>0&&P.rl<=0?1:A.hamTarget||0;M.parts.hammer.rotation.x+=.5*(s<.25&&P.rl<=0?0:want)}
- if(id==='crossbow'){const ar=M.parts.arrow;let cock=a.mag>0?1:0,arv=a.mag>0;
-  if(P.rl>0){const k=1-P.rl/w.reload;cock=seg(k,.05,.6);arv=k>.5;if(ar&&arv)ar.position.z+=.14*(1-seg(k,.5,.9))}
-  if(ar)ar.visible=arv;A.cock=cock;
-  for(const[nm,sx]of[['limbR',1],['limbL',-1]]){const l=M.parts[nm];if(l)l.rotation.y+=-sx*.14*cock}}
+ if(id==='crossbow')xbow(M,w,a,O);
  if(id==='daggers'){for(const[i,nm,sx]of[[0,'kR',1],[1,'kL',-1]]){const o=M.parts[nm],t=A.kT[i];if(!o)continue;
    if(t<.4){const wind=bump(t,0,.07),th=seg(t,.05,.12)*(1-seg(t,.14,.38));o.position.z+=.06*wind-.24*th;o.position.y+=.04*wind+.03*th;o.position.x-=sx*.05*th;o.rotation.x+=.5*wind-.55*th;o.rotation.z-=sx*.2*th;
     o.userData.inner.visible=t<.1||t>.3}
@@ -230,7 +274,8 @@ function tick(dt){
  /* hands */
  if(id!=='daggers'){
   const R=O.R||M.RP.home;M.rh.position.copy(R.p);M.rh.quaternion.copy(R.q);
-  const L=O.L||M.LP.home;M.lh.position.copy(L.p);M.lh.quaternion.copy(L.q);if(O.Lpump&&!O.L)M.lh.position.z+=O.Lpump}
+  const L=O.L||M.LP.home,LH=O.fist&&M.lh2?M.lh2:M.lh;LH.position.copy(L.p);LH.quaternion.copy(L.q);if(O.Lpump&&!O.L)M.lh.position.z+=O.Lpump;
+  if(M.lh2){M.lh.visible=LH===M.lh;M.lh2.visible=LH===M.lh2;M.arms[1].hand=LH}}
  /* gun pose in camera space */
  G.fitSpace();
  const sy=w.sight?-(w.sight.ay||w.sight.y)*.62:-.105,ak=1-ads*.82;
@@ -244,10 +289,13 @@ function tick(dt){
    const d=nock.clone().sub(tip),len=d.length();c.position.copy(tip);c.quaternion.setFromUnitVectors(UP,d.normalize());c.scale.set(1,len,1)})}
  /* sleeves: wrist to an elbow point below and behind the screen edge */
  root.updateMatrixWorld(true);m4.copy(root.matrix).invert();
- for(let i=0;i<M.arms.length;i++){const arm=M.arms[i],e=arm.el,adsE=i?[-.1,-.36,-.36]:[.12,-.34,-.06];
+ for(let i=0;i<M.arms.length;i++){const arm=M.arms[i],e=(i&&O.elL)||arm.el,adsE=i?[-.1,-.36,-.36]:[.12,-.34,-.06];
   ev.set(mix(e[0],adsE[0],ads),mix(e[1],adsE[1],ads),mix(e[2],adsE[2],ads)).applyMatrix4(m4);
   arm.hand.userData.wrist.getWorldPosition(wv);root.worldToLocal(wv);
   const d=ev.sub(wv),len=d.length();arm.fa.position.copy(wv);arm.fa.quaternion.setFromUnitVectors(UP,d.normalize());arm.fa.userData.sleeve.scale.y=len;arm.fa.visible=true}
 }
-G.anim=A;G.casing=casing;G.tick=tick;
+const _sr=startReload;
+startReload=function(){const w=cw();if(w.id!=='crossbow'||!G.sfx||!G.sfx.ready())return _sr();const a=P.ammo[w.id];
+ if(P.rl>0||a.mag>=w.mag||a.res<=0||P.sw>0)return;P.rl=w.reload;P.burstLeft=0;hudAmmo()};
+G.anim=A;G.casing=casing;G.tick=tick;G.XB=XB;
 })();
