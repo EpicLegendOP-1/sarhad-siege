@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#0b0e11">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/ui2.css">
+<link rel="stylesheet" href="css/duel.css">
 </head><body>
 <div id="intro" class="scr on">
   <div id="studio" class="tt">Epic Studios<small>presents</small></div>
@@ -83,11 +84,9 @@
 </div></div>
 <div id="duel" class="scr"><div class="col wide">
   <h2 class="tt">Duels</h2>
-  <p class="note">Fight one real player online. First to 5 kills wins. Pick the map and the guns you want to bring.</p>
-  <label class="row">Map <select id="dMap"></select></label>
-  <label class="row">Primary <select id="dPri"></select></label>
-  <label class="row">Secondary <select id="dSec"></select></label>
-  <p class="note">"Any map" matches you faster. If you both pick a map, you only meet players who picked the same one.</p>
+  <p class="note">One real player, first to 5 rounds. You both vote for the map when the match is found.</p>
+  <input type="hidden" id="dMap" value="any">
+  <div class="dload"><div class="tag">Your loadout</div><label class="row">Primary <select id="dPri"></select></label><label class="row">Secondary <select id="dSec"></select></label></div>
   <button class="btn pri" id="dFind">Find opponent</button>
   <div class="tag" id="dOnTag">Online now</div>
   <div class="wlist" id="dOnline"></div>
@@ -99,6 +98,15 @@
   <button class="btn" id="dCancel" hidden>Stop searching</button>
   <button class="btn" id="dBack">Back</button>
 </div></div>
+<div id="dvote" class="scr"><div class="vwrap">
+  <div class="vtop"><div id="vMe"></div><div class="vvs">VS</div><div id="vOp"></div></div>
+  <h2 class="tt">Vote for the map</h2>
+  <div class="vtimer"><b id="vTime"></b><div class="vbar"><i id="vBar"></i></div></div>
+  <div id="vMaps"></div>
+  <p class="vhint" id="vHint"></p>
+  <p class="note">Same pick: that map. Different picks: a 50/50 coin flip between the two.</p>
+  <button class="btn sm" id="vLeave">Leave</button>
+</div></div>
 <div id="set" class="scr"><div class="col">
   <h2 class="tt">Settings</h2>
   <label class="row">Look sensitivity <output id="oSens"></output><input type="range" id="sSens" min="0.2" max="3" step="0.1"></label>
@@ -108,6 +116,7 @@
   <label class="row">Graphics <select id="sQ"><option value="low">Low (best for phones)</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option><option value="ultra">Ultra</option></select></label>
   <label class="chk"><input type="checkbox" id="sTouch"> Touch controls</label>
   <label class="chk"><input type="checkbox" id="sAA"> Aim assist on touch screens</label>
+  <label class="chk"><input type="checkbox" id="sAuto"> Auto-shoot on touch screens (fires when your crosshair is on an enemy)</label>
   <label class="chk"><input type="checkbox" id="sFps"> Show FPS</label>
   <label class="row">Sharpness <select id="sSharp"><option value="auto">Auto (sharp, lowers only if FPS falls)</option><option value="full">Always full sharpness</option><option value="fast">Faster (softer picture)</option></select></label>
   <p class="note">Ctrl toggles sprint on and off. Holding Shift also sprints.</p>
@@ -131,14 +140,14 @@
   <button class="btn pri" id="pRes">Resume</button><button class="btn" id="pAmmo">Buy spare ammo</button><button class="btn" id="pSet">Settings</button><button class="btn" id="pQuit">Quit to menu</button>
 </div></div>
 <div id="over" class="scr"><div class="col">
-  <h2 class="tt" id="oT">Down</h2><div id="oS" class="lead"></div>
+  <h2 class="tt" id="oT">Down</h2><div id="oDuel" hidden></div><div id="oS" class="lead"></div>
   <button class="btn pri" id="oNext">Continue</button><button class="btn" id="oMenu">Main menu</button>
 </div></div>
 <div id="hud" class="scr">
   <div id="scope"><div class="blur"></div><div class="lens"></div><div class="dot"></div></div><div id="dnums"></div>
   <div class="pl" id="hCash"><span id="hScore">0</span><small id="hCashN"></small></div>
   <div class="pl" id="hTop"><div id="hMap"></div><div id="hWave"></div></div>
-  <div id="boss"></div>
+  <div id="boss"></div><div id="dbar"></div>
   <div class="pl" id="hHp"><span id="hHpN">150</span><div class="bar"><i id="hHpB" style="width:100%"></i></div><small id="hSpr"></small></div>
   <div class="pl" id="hAm"><div id="hWep"></div><span id="hAmmo">0</span> <span id="hRes"></span><div id="hRl"></div><div id="hStrike" style="display:none"></div></div>
   <div id="slideFx"></div>
