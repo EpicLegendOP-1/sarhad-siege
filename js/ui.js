@@ -77,10 +77,9 @@ function guiScale(){const g=SETTINGS.gui||'auto';if(g!=='auto')return +g;const m
 function applyGui(){document.documentElement.style.setProperty('--gui',guiScale())}
 addEventListener('resize',applyGui);applyGui();
 $('sGui').onchange=()=>{SETTINGS.gui=$('sGui').value;saveSettings();applyGui()};
-function renderSettings(){for(const[i,o,k,f]of SETS){$(i).value=SETTINGS[k];$(o).textContent=f(+SETTINGS[k])}$('sQ').value=String(SETTINGS.q);$('sGui').value=String(SETTINGS.gui||'auto');$('sShadow').checked=!!SETTINGS.shadow;$('sTouch').checked=!!SETTINGS.touch;$('sAA').checked=!!SETTINGS.aimAssist}
+function renderSettings(){for(const[i,o,k,f]of SETS){$(i).value=SETTINGS[k];$(o).textContent=f(+SETTINGS[k])}$('sQ').value=SETTINGS.gfx;$('sGui').value=String(SETTINGS.gui||'auto');$('sTouch').checked=!!SETTINGS.touch;$('sAA').checked=!!SETTINGS.aimAssist}
 for(const[i,o,k,f]of SETS)$(i).addEventListener('input',()=>{SETTINGS[k]=+$(i).value;$(o).textContent=f(SETTINGS[k]);if(MG)MG.gain.value=SETTINGS.vol;saveSettings()});
-$('sQ').onchange=()=>{SETTINGS.q=+$('sQ').value;saveSettings();applyQuality()};
-$('sShadow').onchange=()=>{SETTINGS.shadow=$('sShadow').checked;saveSettings();applyQuality()};
+$('sQ').onchange=()=>setGfx($('sQ').value);
 $('sAA').onchange=()=>{SETTINGS.aimAssist=$('sAA').checked;saveSettings()};
 $('sTouch').onchange=()=>{SETTINGS.touch=$('sTouch').checked;TOUCH.on=SETTINGS.touch;saveSettings();renderMenu()};
 $('bPlay').onclick=()=>{initAudio();SFX.click();if(!SETTINGS.touch)tryLock();startRun(pickMap())};

@@ -84,8 +84,7 @@
   <label class="row">Field of view <output id="oFov"></output><input type="range" id="sFov" min="60" max="110" step="1"></label>
   <label class="row">Sound volume <output id="oVol"></output><input type="range" id="sVol" min="0" max="1" step="0.05"></label>
   <label class="row">GUI size <select id="sGui"><option value="auto">Auto</option><option value="0.8">Small</option><option value="1">Normal</option><option value="1.25">Large</option><option value="1.5">Extra large</option></select></label>
-  <label class="row">Graphics quality <select id="sQ"><option value="0.6">Low</option><option value="1">Medium</option><option value="1.5">High</option><option value="2">Ultra</option></select></label>
-  <label class="chk"><input type="checkbox" id="sShadow"> Shadows</label>
+  <label class="row">Graphics <select id="sQ"><option value="low">Low (best for phones)</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option><option value="ultra">Ultra</option></select></label>
   <label class="chk"><input type="checkbox" id="sTouch"> Touch controls</label>
   <label class="chk"><input type="checkbox" id="sAA"> Aim assist on touch screens</label>
   <p class="note">Ctrl toggles sprint on and off. Holding Shift also sprints.</p>
@@ -137,6 +136,8 @@
 <script src="js/auth.js"></script>
 <script src="js/waves.js"></script>
 <script src="js/visuals.js"></script>
+<script src="js/vendor/three-post.js"></script>
+<script src="js/graphics.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/admin.js"></script>
