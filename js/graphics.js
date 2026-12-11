@@ -63,6 +63,10 @@ function makeSurfaces(N){
   const f=fbm(N,8,4,61),st=fbm(N,3,4,62),h=new Float32Array(N*N),a=new Float32Array(N*N);
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,u=x/N*8%1,r=u<.12||u>.88?0:u<.2?(u-.12)/.08:u>.8?(.88-u)/.08:1;h[i]=r*.5+f[i]*.05;a[i]=.9+(f[i]-.5)*.08-(st[i]>.62?(st[i]-.62)*1.2:0)}
   out.ribbed={map:albedoTex(N,a),normal:normalTex(N,h,3*s),rough:.55,metal:.35,T:3}}
+ { /* smooth painted metal with light wear (vehicle cabs, rims, fittings) */
+  const f=fbm(N,6,4,63),st=fbm(N,4,3,64),h=new Float32Array(N*N),a=new Float32Array(N*N);
+  for(let i=0;i<N*N;i++){h[i]=f[i]*.04;a[i]=.94+(f[i]-.5)*.05-(st[i]>.7?(st[i]-.7)*1.1:0)}
+  out.paint={map:albedoTex(N,a),normal:normalTex(N,h,1.5*s),rough:.4,metal:.3,T:2}}
  /* large-scale patchiness so the ground never looks like one repeated tile */
  out.macro=albedoTex(128,fbm(128,2,4,71));
  return out}
@@ -102,8 +106,8 @@ function upgradeWorld(){
   if(o===ground){o.material=groundMat(S.ground,c);const T=surfaces()[S.ground].T,gk='ground'+T;o.geometry=GEOC[gk]||(GEOC[gk]=uvScaled(new THREE.PlaneGeometry(300,300),300/T,300/T));return}
   if(wallSet.has(o)){o.material=FENCE_HIDE;return} /* the solid fence box stays for collision; a see-through panel is drawn instead */
   if(c===0x9fd0ff){o.material=GLASS;return}
-  let kind=S.walls;
-  if(g===SPH)kind=S.dune||'dirt';else if(g===ICO)kind=S.rock||'rock';
+  let kind=o.userData.kind||S.walls;
+  if(o.userData.kind){}else if(g===SPH)kind=S.dune||'dirt';else if(g===ICO)kind=S.rock||'rock';
   else if(c===0x15181b||c===0x2a2420||c===0x2e3a46)kind='concrete';
   else if(g===BOXG&&sc.y>2.5&&sc.y<3.6&&Math.max(sc.x,sc.z)>=7.9&&Math.min(sc.x,sc.z)<2.9)kind='ribbed'; /* truck boxes and train cars */
   const T=surfaces()[kind].T;o.material=surfMat(kind,c,{flat:g===ICO});
