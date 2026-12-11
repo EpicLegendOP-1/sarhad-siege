@@ -333,8 +333,10 @@ const ONLINE={ch:null,uid:null,st:'',list:[],inv:null,invT:null,out:null,
   const n=this.list.length,el=$('mOnline');el.hidden=!n;el.textContent=n===1?'Only you are online right now':n+' players online · see who and challenge them';
   $('dOnTag').textContent='Online now ('+n+')';
   const busy=!!(DUEL.lobby||DUEL.room||DUEL.active);
-  $('dOnline').innerHTML=this.list.filter(p=>p.uid!==this.uid).length?this.list.map(p=>{const me=p.uid===this.uid;
-   return '<div class="w'+(me?' me':'')+'"><b class="pl-on">'+esc(p.name)+(me?' (you)':'')+'</b><div class="act">'+(me?'':'<button class="btn sm'+(p.st==='duel'||busy?'':' pri')+'" data-ch="'+esc(p.uid)+'"'+(p.st==='duel'||busy||AUTH.kind!=='online'?' disabled':'')+'>Challenge</button>')+'</div><span class="st">'+this.label[p.st]+'</span></div>'}).join(''):'';
+  const others=this.list.filter(p=>p.uid!==this.uid).length;
+  $('dOnline').innerHTML=(AUTH.kind!=='online'?'<p class="note">Sign in with an online account to see who is online.</p>':'')+this.list.map(p=>{const me=p.uid===this.uid;
+   return '<div class="w'+(me?' me':'')+'"><b class="pl-on">'+esc(p.name)+(me?' (you)':'')+'</b><div class="act">'+(me?'':'<button class="btn sm'+(p.st==='duel'||busy?'':' pri')+'" data-ch="'+esc(p.uid)+'"'+(p.st==='duel'||busy||AUTH.kind!=='online'?' disabled':'')+'>Challenge</button>')+'</div><span class="st">'+this.label[p.st]+'</span></div>'}).join('')+(this.uid&&!others?'<p class="note">No one else is online right now. When someone signs in, they show up here with a Challenge button.</p>':'');
+  if($('lb').classList.contains('on'))markOnline();
  },
  send(m){if(this.ch)this.ch.send({type:'broadcast',event:'inv',payload:Object.assign({from:this.uid,name:AUTH.name},m)})},
  challenge(uid){const p=this.list.find(x=>x.uid===uid);if(!p||DUEL.active)return;
@@ -345,7 +347,10 @@ const ONLINE={ch:null,uid:null,st:'',list:[],inv:null,invT:null,out:null,
   if(m.k==='inv'){if(DUEL.active){this.send({k:'busy',to:m.from,code:m.code});return}this.showInv(m)}
   if(m.k==='cancel'&&this.inv&&this.inv.code===m.code)this.hideInv();
   if((m.k==='dec'||m.k==='busy')&&this.out&&this.out.code===m.code){const nm=this.out.name;this.out=null;DUEL.cancel(true);DUEL.status(nm+(m.k==='busy'?' is in a duel right now.':' declined your challenge.'));this.render()}},
- showInv(m){this.inv=m;const map=MAPS.find(x=>x.id===m.map);$('invT').textContent=String(m.name||'A player').slice(0,16)+' challenges you to a duel'+(map?' on '+map.name:'')+'. First to 5.';$('inv').hidden=false;SFX.siren();
+ showInv(m){this.inv=m;const map=MAPS.find(x=>x.id===m.map),inGame=MODE.cur==='play'||MODE.cur==='pause';
+  $('invT').textContent=String(m.name||'A player').slice(0,16)+' challenges you to a duel'+(map?' on '+map.name:'')+'. First to 5.'+(inGame&&!SETTINGS.touch?' Press Y to accept or N to decline.':'');
+  $('invYes').textContent=inGame&&!SETTINGS.touch?'Accept (Y)':'Accept';$('invNo').textContent=inGame&&!SETTINGS.touch?'Decline (N)':'Decline';
+  $('inv').hidden=false;SFX.siren();
   clearTimeout(this.invT);this.invT=setTimeout(()=>this.hideInv(),30000)},
  hideInv(){this.inv=null;clearTimeout(this.invT);$('inv').hidden=true},
  accept(){const m=this.inv;if(!m)return;this.hideInv();initAudio();
@@ -359,3 +364,8 @@ $('mOnline').onclick=()=>{initAudio();SFX.click();DUEL.open()};
 $('dOnline').addEventListener('click',e=>{const b=e.target.closest('button[data-ch]');if(b&&!b.disabled)ONLINE.challenge(b.dataset.ch)});
 /* challenge buttons follow my own state */
 {const _s=DUEL.searching.bind(DUEL);DUEL.searching=function(on){_s(on);if(!on)ONLINE.out=null;ONLINE.render()}}
+addEventListener('keydown',e=>{if(!ONLINE.inv||e.repeat)return;if(e.code==='KeyY'){e.preventDefault();ONLINE.accept()}else if(e.code==='KeyN'){e.preventDefault();ONLINE.decline()}},true);
+/* green dot next to online players on the leaderboard */
+function markOnline(){const on=new Set(ONLINE.list.map(p=>p.uid));
+ document.querySelectorAll('#lbBody tr').forEach((tr,i)=>{const r=(LB_ROWS||[])[i],td=tr.children[1];if(!td||!r)return;td.classList.toggle('pl-on',on.has(r.id))})}
+{const _rl2=renderLB;renderLB=function(rows,err){_rl2(rows,err);markOnline()}}
