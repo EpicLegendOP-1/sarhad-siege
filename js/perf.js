@@ -73,12 +73,13 @@ function joinEnemy(e){
  for(const R of rig){const groups=new Map();
   R.traverse(o=>{if(o===R||!o.isMesh||keep.has(o))return;let p=o.parent;while(p&&!rig.includes(p))p=p.parent;if(p!==R)return;
    const m=o.material;if(!m||Array.isArray(m)||m.visible===false||m.transparent||!m.isMeshStandardMaterial)return;
-   const glow=!!m.userData.glow,key=(glow?m.uuid:m.metalness>=.55?'vc|metal':'vc|armour')+(o.castShadow?'c':''); /* plain armour and bare steel: two looks per body part */
-   if(!groups.has(key))groups.set(key,{m,glow,key:glow?m.uuid:m.metalness>=.55?'vc|metal':'vc|armour',cast:o.castShadow,list:[]});groups.get(key).list.push(o)});
+   const glow=!!m.userData.glow,lod=o.userData.lod||'',key=(glow?m.uuid:m.metalness>=.55?'vc|metal':'vc|armour')+(o.castShadow?'c':'')+lod; /* plain armour and bare steel: two looks per body part */
+   if(!groups.has(key))groups.set(key,{m,glow,lod,key:glow?m.uuid:m.metalness>=.55?'vc|metal':'vc|armour',cast:o.castShadow,list:[]});groups.get(key).list.push(o)});
   for(const gr of groups.values()){if(gr.list.length<2)continue;
    let mat=gr.m;if(!gr.glow){mat=e._mc[gr.key];if(!mat){mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:gr.m.roughness,metalness:gr.m.metalness});mat.userData.baseEm=0;e._mc[gr.key]=mat}}
-   const me=new THREE.Mesh(joinGeos(gr.list,R,!gr.glow),mat);me.castShadow=gr.cast;me.receiveShadow=true;R.add(me);e._jg.push(me.geometry);
-   for(const o of gr.list)o.visible=false}}
+   const me=new THREE.Mesh(joinGeos(gr.list,R,!gr.glow),mat);me.castShadow=gr.cast;me.receiveShadow=true;if(gr.lod)me.userData.lod=gr.lod;R.add(me);e._jg.push(me.geometry);
+   for(const o of gr.list){o.visible=false;o.userData.jo=1}}}
+ if(window.EMODEL&&e._lodNear!==undefined){e._lodInit=0;EMODEL.setLod(e,e._lodNear)}
 }
 function freeEnemy(e){if(e._jg){for(const g of e._jg)g.dispose();e._jg=null}}
 const _me=makeEnemy;makeEnemy=function(type,x,z){const e=_me(type,x,z);try{if(e._mc)joinEnemy(e)}catch(err){console.warn('join enemy',err)}return e};
