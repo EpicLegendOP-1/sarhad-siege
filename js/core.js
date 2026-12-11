@@ -41,9 +41,9 @@ const rig=new THREE.Object3D(),pitchO=new THREE.Object3D();rig.add(pitchO);pitch
 const hemi=new THREE.HemisphereLight(0xffffff,0x444444,.8);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,near:1,far:160});sun.shadow.bias=-.0008;scene.add(sun,sun.target);
-function applyQuality(){renderer.setPixelRatio(Math.min(devicePixelRatio,SETTINGS.q));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
- renderer.shadowMap.enabled=sun.castShadow=!!SETTINGS.shadow;scene.traverse(o=>{if(o.material&&o.material.needsUpdate!==undefined)o.material.needsUpdate=true})}
-addEventListener('resize',applyQuality);
+/* graphics level (Low to Ultra) is applied by graphics.js */
+function applyQuality(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(typeof applyGfx==='function')applyGfx();else{renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.setSize(innerWidth,innerHeight)}}
+addEventListener('resize',()=>applyQuality());
 
 /* ---------- textures made in code ---------- */
 function canvasTex(size,draw,rep){const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);const t=new THREE.CanvasTexture(c);if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep)}t.anisotropy=4;return t}
