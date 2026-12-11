@@ -33,7 +33,7 @@ function eMat(e,c,o={}){const k=c+'|'+(o.m||0)+'|'+(o.e||0);e._mc=e._mc||{};if(e
  const m=new THREE.MeshStandardMaterial({color:c,roughness:o.r??.62,metalness:o.m??.15,emissive:o.e?c:0x000000,emissiveIntensity:o.e?1:0});
  m.userData.baseEm=o.e?1:0;m.userData.glow=!!o.e;e._mc[k]=m;return m}
 function part(e,parent,c,sx,sy,sz,x,y,z,o={}){const m=new THREE.Mesh(o.geo||BOXG,eMat(e,c,o));m.scale.set(sx,sy,sz);m.position.set(x,y,z);if(o.rx)m.rotation.x=o.rx;if(o.rz)m.rotation.z=o.rz;if(o.ry)m.rotation.y=o.ry;
- m.castShadow=o.shadow!==false;m.receiveShadow=true;parent.add(m);return m}
+ m.castShadow=o.shadow!==false;m.receiveShadow=true;if(e._gen)m.userData.gen=1;parent.add(m);return m}
 
 /* swap the plain materials already on the model for the armour ones (same colours) */
 function restyle(e){e.g.traverse(o=>{if(!o.isMesh||!o.material||o.material.visible===false||o.material.transparent)return;const old=o.material;
@@ -43,6 +43,7 @@ function restyle(e){e.g.traverse(o=>{if(!o.isMesh||!o.material||o.material.visib
 const DARK=0x1d2126,STRAP=0x2b2f33,STEEL=0x8d969e;
 function dressHumanoid(e){
  const T=e.T,b=e.body,[legL,legR]=e.legs,[armL,armR]=e.arms;
+ e._gen=1; /* the plain kit below is the far-away look once detailed models are on */
  for(const L of[legL,legR]){part(e,L,DARK,.27,.2,.36,0,-.76,.05);part(e,L,T.trim,.25,.15,.07,0,-.4,.13);part(e,L,STRAP,.25,.06,.26,0,-.2,0)}
  part(e,b,STRAP,.67,.09,.41,0,.9,0);part(e,b,STEEL,.12,.08,.03,0,.9,.21,{m:.7,r:.35});
  for(const x of[-.22,.22])part(e,b,DARK,.13,.15,.1,x,.92,.22);
@@ -53,6 +54,7 @@ function dressHumanoid(e){
  part(e,b,0x101214,.34,.13,.03,0,1.8,.172);
  const glow=glowSprite(T.visor,.55);glow.position.set(0,1.8,.24);b.add(glow);e.visorGlow=glow;
  for(const A of[armL,armR]){part(e,A,T.trim,.27,.13,.27,0,.03,0);part(e,A,DARK,.2,.15,.21,0,-.6,0)}
+ e._gen=0;
  if(e.type==='brawler'){part(e,b,0xb0302a,.36,.07,.36,0,1.7,0);for(const A of[armL,armR])for(const x of[-.06,.06])part(e,A,STEEL,.04,.04,.1,x,-.72,.14,{m:.8,r:.3})}
  if(e.type==='shooter'){part(e,armR,DARK,.07,.08,.26,0,-.48,.44);part(e,armR,0x50e0ff,.05,.05,.02,0,-.48,.58,{e:1});
   part(e,b,DARK,.02,.55,.02,.15,1.7,-.32);const tip=part(e,b,0xff3a2a,.05,.05,.05,.15,1.98,-.32,{e:1,shadow:false})}
