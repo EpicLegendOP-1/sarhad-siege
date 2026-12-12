@@ -105,10 +105,12 @@ const _aq=applyQuality;applyQuality=function(){_aq();if(MODE.cur==='load')warmUp
 if(SETTINGS.fps===undefined)SETTINGS.fps=false;
 if(SETTINGS.sharp===undefined)SETTINGS.sharp=SETTINGS.autoRes===false?'full':'auto';
 const st=document.createElement('style');
-st.textContent='#fps{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:60;font:700 13px/1 system-ui,sans-serif;color:#7dff9a;background:rgba(8,10,12,.55);padding:4px 7px;border-radius:6px;pointer-events:none;display:none;letter-spacing:.3px}#fps.mid{color:#ffd24a}#fps.low{color:#ff6a5a}#fps small{color:#cfd6dc;font-weight:500;margin-left:5px}';
+st.textContent='#fps{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:60;font:700 13px/1 system-ui,sans-serif;color:#7dff9a;background:rgba(8,10,12,.55);padding:4px 7px;border-radius:6px;pointer-events:none;display:none;letter-spacing:.3px}#fps.mid{color:#ffd24a}#fps.low{color:#ff6a5a}#fps small{color:#cfd6dc;font-weight:500;margin-left:5px}#fps .sep{font-style:normal;color:#cfd6dc;margin:0 5px}#fps .pok{color:#7dff9a}#fps .pmid{color:#ffd24a}#fps .pbad{color:#ff6a5a}';
 document.head.appendChild(st);
 const el=document.createElement('div');el.id='fps';document.body.appendChild(el);
-function showFps(){el.style.display=SETTINGS.fps?'block':'none'}showFps();
+/* in a duel the ping shows next to the FPS (and on its own when the FPS counter is off) */
+const duelPing=()=>{const D=window.DUEL||(typeof DUEL!=='undefined'?DUEL:null);return D&&D.active&&D.net?Math.round(D.rtt||0):-1};
+function showFps(){el.style.display=SETTINGS.fps||duelPing()>=0?'block':'none'}showFps();
 const sF=$('sFps'),sR=$('sSharp');
 if(sF){sF.checked=!!SETTINGS.fps;sF.onchange=()=>{SETTINGS.fps=sF.checked;saveSettings();showFps()}}
 if(sR){sR.value=SETTINGS.sharp;sR.onchange=()=>{SETTINGS.sharp=sR.value;saveSettings();RES.scale=1;applyRes()}}
@@ -116,7 +118,9 @@ const _rs=renderSettings;renderSettings=function(){_rs();if(sF)sF.checked=!!SETT
 let frames=0,last=performance.now(),slow=0,fast=0,hold=0,lastUp=0,wasPlay=false;
 function tick(now){requestAnimationFrame(tick);frames++;const dt=now-last;if(dt<500)return;
  const fps=frames*1000/dt;frames=0;last=now;
- if(SETTINGS.fps){el.innerHTML=Math.round(fps)+' FPS'+(RES.scale<1?'<small>'+Math.round(RES.scale*100)+'% res</small>':'');el.className=fps>=50?'':fps>=30?'mid':'low'}
+ const pg=duelPing(),pgTxt=pg<0?'':'<span class="'+(!pg?'':pg<90?'pok':pg<160?'pmid':'pbad')+'">'+(pg?pg+' ms':'… ms')+'</span>';showFps();
+ if(SETTINGS.fps){el.innerHTML=Math.round(fps)+' FPS'+(RES.scale<1?'<small>'+Math.round(RES.scale*100)+'% res</small>':'')+(pgTxt?'<i class="sep">·</i>'+pgTxt:'');el.className=fps>=50?'':fps>=30?'mid':'low'}
+ else if(pgTxt){el.innerHTML='Ping '+pgTxt;el.className=''}
  const play=MODE.cur==='play';
  /* every match starts at full sharpness */
  if(play&&!wasPlay&&RES.scale<1){RES.scale=1;applyRes()}wasPlay=play;
