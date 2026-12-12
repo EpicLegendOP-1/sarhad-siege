@@ -1,6 +1,6 @@
 /* Sarhad Siege · service worker. Always tries the network first so updates show straight away,
    and falls back to the last saved copy when there is no internet. Never caches the online database. */
-const CACHE='ss-v18';
+const CACHE='ss-v19';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
