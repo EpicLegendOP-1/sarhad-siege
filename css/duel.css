@@ -79,3 +79,6 @@ body.induel #hHp,body.induel #hTop,body.induel #hCash,body.induel #boss{display:
 .vmap:hover .vimg,.vmap.mine .vimg{transform:scale(1.06)}
 @media (max-width:760px){.vmap{min-height:150px}}
 .dguns{display:grid;gap:2px;margin:0}.dguns b{font:600 22px/1.1 Teko,sans-serif;letter-spacing:.04em;color:var(--sand,#e9d7b0)}.dguns small{font-size:12px;color:#aab6c0}
+/* connection label under the round text: ping and link type */
+.dmid .nt{font-size:10px;color:#8b97a3;white-space:nowrap;margin-top:1px}
+.dmid .nt.ok{color:#6fdc8c}.dmid .nt.mid{color:#ffcf5a}.dmid .nt.bad{color:#ff6a55}

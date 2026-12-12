@@ -7,6 +7,10 @@
    it takes and says when it dies; the server only counts a result both sides agree on. */
 'use strict';
 const DUEL_TO=5,DUEL_ROUND_PAUSE=3,DUEL_COUNT=3,DUEL_ROUND_TIME=90,DUEL_VOTE_TIME=12;
+/* network: 30 updates a second over the direct link, 8 over the server relay (it has a message budget) */
+const DUEL_MS_P2P=33,DUEL_MS_RELAY=125;
+/* short-lived TURN logins come from our own Vercel function (api/turn.js). The app build is not on vercel.app, so it asks the live site. */
+const DUEL_TURN_URL=/\.vercel\.app$/.test(location.hostname)?'/api/turn':'https://sarhadsiege.vercel.app/api/turn';
 const MY_DEV=()=>(SETTINGS.touch||COARSE)?'mobile':'pc';
 ETYPE.rival={name:'Rival',hp:150,score:0,cash:0,body:0x2e4a66,trim:0x1b2c3d,visor:0x50e0ff,scale:1,speed:0,radius:.45};
 SCREENS.push('duel');
@@ -14,7 +18,7 @@ SCREENS.push('duel');
 const DUEL={
  active:false,state:'idle',role:null,id:null,map:null,opp:null,me:{},net:null,round:0,my:0,their:0,
  rival:null,rs:null,lastRx:0,acc:null,bucket:170,bucketT:0,timers:[],lobby:null,room:null,mode:'quick',code:'',
- sendIv:null,reported:false,lockAt:null,
+ sendIv:null,reported:false,lockAt:null,sbuf:[],off:undefined,jit:0,lq:undefined,sq:0,rtt:0,_ice:null,_iceP:null,
  /* ---------- lobby screen ---------- */
  pref(){try{return JSON.parse(localStorage.getItem('ss_duel')||'{}')}catch(e){return{}}},
  savePref(){},
@@ -33,7 +37,7 @@ const DUEL={
 
  /* quick match: everyone searching sits in one presence list; each browser pairs the list the same way */
  findMatch(){
-  if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='quick';this.me=this.myInfo();this.searching(true);this.status('Looking for an opponent…');
+  if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='quick';this.me=this.myInfo();this.fetchIce();this.searching(true);this.status('Looking for an opponent…');
   const ch=AUTH.sb.channel('ss-duel-lobby',{config:{presence:{key:AUTH.uid}}});this.lobby=ch;
   ch.on('presence',{event:'sync'},()=>this.pairUp());
   ch.subscribe(st=>{if(st==='SUBSCRIBED')ch.track(this.me);else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){this.status('Could not reach the duel server. Try again.');this.cancel(true)}});
@@ -55,12 +59,12 @@ const DUEL={
  leaveLobby(){if(this.lobby){const c=this.lobby;this.lobby=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
 
  /* private room: one player makes a code, the other types it */
- host(){if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='code';this.me=this.myInfo();
+ host(){if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='code';this.me=this.myInfo();this.fetchIce();
   const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';this.code=Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>A[b%A.length]).join('');
   if(this.me.map==='any')this.me.map=pick(MAPS).id;this.me.host=1;
   this.searching(true);$('dRoom').textContent=this.code;this.status('Room made. Tell your friend this code: '+this.code+'. Waiting for them to join…');this.codeRoom()},
  join(){if(AUTH.kind!=='online')return;const c=$('dCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(c)){this.status('Type the 5-letter room code your friend sees.');return}
-  this.savePref();this.cleanup();this.mode='code';this.code=c;this.me=this.myInfo();this.searching(true);this.status('Joining room '+c+'…');this.codeRoom();
+  this.savePref();this.cleanup();this.mode='code';this.code=c;this.me=this.myInfo();this.fetchIce();this.searching(true);this.status('Joining room '+c+'…');this.codeRoom();
   this.later(()=>{if(!this.opp)this.status('Nobody is in room '+c+' yet. Check the code, or wait for your friend to make the room.')},6000)},
  codeRoom(){this.openRoom('ss-duel-c-'+this.code)},
 
@@ -94,19 +98,43 @@ const DUEL={
  },
 
  /* ---------- direct link (WebRTC) with Realtime broadcast as the backup ---------- */
+ /* TURN = a relay server close to the players that carries the direct link when phone networks block a true direct one
+    (common on mobile data). Without it those matches fall back to the much slower Supabase relay. */
+ fetchIce(){
+  if(this._ice&&this._ice.exp>Date.now()+10*60e3)return Promise.resolve(this._ice.list);if(this._iceP)return this._iceP;
+  this._iceP=(async()=>{try{
+   const s=await AUTH.sb.auth.getSession(),tok=s&&s.data&&s.data.session&&s.data.session.access_token;if(!tok)return null;
+   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),5000);
+   const r=await fetch(DUEL_TURN_URL,{headers:{Authorization:'Bearer '+tok},signal:ctl.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)return null;
+   const j=await r.json();if(!j||!Array.isArray(j.iceServers)||!j.iceServers.length)return null;
+   this._ice={list:j.iceServers,exp:Date.now()+(+j.ttl||3600)*1000};return j.iceServers}catch(e){return null}finally{this._iceP=null}})();
+  return this._iceP},
+ iceList(){const L=[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}];if(this._ice&&this._ice.exp>Date.now())L.push(...this._ice.list);return L},
+ tickMs(){return this.net&&this.net.kind==='p2p'?DUEL_MS_P2P:DUEL_MS_RELAY},
+ restartTick(){if(this.sendIv){clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs())}},
+ /* forget the other player's timing (new link = new delay) */
+ resetSnaps(){this.sbuf=[];this.off=undefined;this.jit=0},
  connect(){
-  this.net={kind:'p2p',pc:null,u:null,r:null,open:false,hiIn:false,hiOut:false};
-  let pc;try{pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'}]})}catch(e){this.useRelay();return}
+  this.net={kind:'p2p',pc:null,u:null,r:null,open:false,hiIn:false,hiOut:false,via:'direct'};this.lq=undefined;this.sq=0;this.rtt=0;this.resetSnaps();
+  let pc;try{pc=new RTCPeerConnection({iceServers:this.iceList()})}catch(e){this.useRelay();return}
   this.net.pc=pc;
   pc.onicecandidate=e=>{if(e.candidate)this.sig({k:'ice',c:e.candidate.toJSON()})};
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'&&this.net&&this.net.kind==='p2p'){if(this.active)this.oppLeftSoon();else this.useRelay()}};
-  const wire=(dc)=>{dc.onopen=()=>{if(dc.label==='r'){this.net.open=true;this.hello()}};dc.onmessage=e=>{try{this.rx(JSON.parse(e.data))}catch(err){}};if(dc.label==='u')this.net.u=dc;else this.net.r=dc};
+  /* if the direct link breaks mid-match, carry on over the server relay instead of ending the duel */
+  const toRelay=()=>{if(this.net&&this.net.kind==='p2p'&&this.net.pc===pc){this.sig({k:'relay'});this.useRelay()}};
+  pc.onconnectionstatechange=()=>{const st=pc.connectionState;
+   if(st==='failed'){if(this.active)this.oppLeftSoon();toRelay()}
+   else if(st==='disconnected')this.later(()=>{if(pc.connectionState==='disconnected'||pc.connectionState==='failed')toRelay()},2500)};
+  const wire=(dc)=>{dc.onopen=()=>{if(dc.label==='r'){this.net.open=true;this.hello();this.later(()=>this.linkKind(pc),1500)}};dc.onmessage=e=>{try{this.rx(JSON.parse(e.data))}catch(err){}};if(dc.label==='u')this.net.u=dc;else this.net.r=dc};
   if(this.role==='host'){wire(pc.createDataChannel('u',{ordered:false,maxRetransmits:0}));wire(pc.createDataChannel('r',{ordered:true}));
    pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>this.sig({k:'sdp',d:pc.localDescription.toJSON()})).catch(()=>this.useRelay())}
   else pc.ondatachannel=e=>wire(e.channel);
   this._pend=[];
   this.later(()=>{if(this.net&&!this.net.hiIn&&this.net.kind==='p2p'){this.sig({k:'relay'});this.useRelay()}},8000);
  },
+ /* is the direct link going through a TURN relay? (only for the ping label) */
+ linkKind(pc){if(!pc||!pc.getStats)return;pc.getStats().then(st=>{let pair=null;st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=st.get(r.selectedCandidatePairId)});
+  if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')pair=r});const loc=pair&&st.get(pair.localCandidateId),rem=pair&&st.get(pair.remoteCandidateId);
+  if(this.net&&this.net.pc===pc)this.net.via=(loc&&loc.candidateType==='relay')||(rem&&rem.candidateType==='relay')?'turn':'direct'}).catch(()=>{})},
  sig(o){if(this.room)this.room.send({type:'broadcast',event:'sig',payload:Object.assign({to:this.opp&&this.opp.uid,from:AUTH.uid},o)})},
  async onSig(p){if(!p||p.to!==AUTH.uid||!this.opp||p.from!==this.opp.uid)return;
   if(p.k==='relay'){this.useRelay();return}
@@ -117,7 +145,7 @@ const DUEL={
    if(p.k==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(p.c).catch(()=>{});else this._pend.push(p.c)}
   }catch(e){console.warn('duel signalling',e)}},
  useRelay(){const n=this.net;if(n&&n.kind==='relay')return;if(n&&n.pc)try{n.pc.close()}catch(e){}
-  this.net={kind:'relay',open:true,hiIn:n?n.hiIn:false,hiOut:false};console.info('Duel: direct link not possible, using the server relay');this.hello()},
+  this.net={kind:'relay',open:true,hiIn:n?n.hiIn:false,hiOut:false,via:'server'};this.resetSnaps();this.restartTick();console.info('Duel: direct link not possible, using the server relay');this.hello()},
  /* say hello until the other side answers (a message sent before they were listening is lost) */
  hello(){const n=this.net;if(!n||n.hiOut)return;n.hiOut=true;const go=()=>{if(this.net!==n||n.hiIn||this.active)return;this.tx({t:'hi',v:1},true);this.later(go,700)};go()},
  tx(m,rel){const n=this.net;if(!n||!n.open)return;
@@ -129,7 +157,9 @@ const DUEL={
    case'v':if(this.voting&&MAPS.some(x=>x.id===m.m)){this.oppVote=m.m;this.renderVote();this.maybeResolve()}break;
    case'mp':if(this.voting&&this.role==='guest'&&MAPS.some(x=>x.id===m.m))this.reveal(m.m);break;
    case'to':if(this.role==='guest'&&m.r===this.round)this.timeUp(m.w==='draw'?'draw':m.w===this.role);break;
-   case's':this.rs=m;if(this.state!=='round')this.syncHp();break;
+   case's':this.onState(m);break;
+   case'pi':this.tx({t:'po',n:m.n});break;
+   case'po':if(typeof m.n==='number'){const r=performance.now()-m.n;if(r>=0&&r<5000)this.rtt=this.rtt?this.rtt*.7+r*.3:r}break;
    case'f':this.remoteShot(m);break;
    case'p':this.remoteProj(m);break;
    case'h':this.inHit(m);break;
@@ -142,7 +172,7 @@ const DUEL={
  startVote(){
   if(this.voting||this.active)return;this.voting=true;this.myVote=null;this.oppVote=null;this.resolved=false;this.lastRx=performance.now();
   this.searching(false);this.status('');$('dRoom').textContent='';
-  clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.net.kind==='p2p'?50:125);
+  clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs());
   try{document.exitPointerLock()}catch(e){}
   this.voteEnd=performance.now()+DUEL_VOTE_TIME*1000;MODE.cur='dvote';show('dvote');$('dvote').classList.remove('rolling');
   $('vMe').innerHTML=chip(AUTH.name,MY_DEV(),'me');$('vOp').innerHTML=chip(this.opp.name,this.opp.dev,'op');
@@ -173,7 +203,7 @@ const DUEL={
   this.searching(false);this.status('');$('dRoom').textContent='';
   loadout=this.myLoadout();this.me.pri=loadout.pri;this.me.sec=loadout.sec;
   AUTH.sb.rpc('duel_open',{p_duel:this.id,p_opp:o.uid}).then(r=>{if(r&&r.error)console.warn('duel_open',r.error.message)},()=>{});
-  clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.net.kind==='p2p'?50:125);
+  clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs());
   document.body.classList.add('induel');
   loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','Your opponent uses '+W(o.pri).name+' and '+W(o.sec).name+'.'],1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
    MATCH.mode='duel';MATCH.map=m;MATCH.state='duel';MATCH.score=0;MATCH.cash=0;MATCH.kills=0;MATCH.dmg=0;
@@ -198,7 +228,7 @@ const DUEL={
  spawnFor(role){if(!this.sp||this.spMap!==MAP.id)this.makeSpawns();return this.sp[role]},
  startRound(){
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
-  this.state='count';this.acc=null;this.bucket=170;mouseL=false;hudHp();hudAmmo();this.hud();
+  this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];mouseL=false;hudHp();hudAmmo();this.hud();
   const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
   bigMsg('Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
   let n=DUEL_COUNT;const tick=()=>{if(!this.active||this.state!=='count')return;if(n>0){$('hWave').textContent='Starting in '+n;SFX.click();n--;this.later(tick,1000)}else{this.state='fight';this.lockAt=null;this.roundEnd=performance.now()+DUEL_ROUND_TIME*1000;this.toSent=false;feed('Fight!');SFX.siren();this.hud()}};tick();
@@ -258,11 +288,29 @@ const DUEL={
  /* the rival's health comes from their own updates; an update from an older round never counts */
  syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;if(s.r===this.round)e.hp=s.hp;else if(s.r<this.round&&this.state!=='round')e.hp=150},
  lerpYaw(a,b,k){let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*k},
+ /* Smooth movement: every update carries the sender's clock. The rival is drawn a little in the past (about two
+    updates plus the network's wobble), sliding between two real updates, so it never stutters or jumps.
+    If updates stop for a moment it keeps moving the way it was going for up to 0.12 s, then waits. */
+ onState(m){
+  if(typeof m.q==='number'){if(this.lq!==undefined&&m.q<=this.lq)return;this.lq=m.q}  /* old or out-of-order update: skip */
+  this.rs=m;if(this.state!=='round')this.syncHp();
+  if(m.r<this.round)return;const now=performance.now();if(typeof m.ts!=='number')m.ts=now;
+  const off=now-m.ts;if(this.off===undefined||off<this.off)this.off=off;else this.off+=(off-this.off)*.004;
+  this.jit+=(Math.min(off-this.off,400)-this.jit)*.06;
+  const B=this.sbuf;if(B.length&&m.ts<=B[B.length-1].ts)return;B.push(m);if(B.length>40)B.shift()},
+ viewDelay(){return clamp(this.tickMs()*1.25+this.jit*2+8,45,320)},
  updRival(e,dt){
-  const s=this.rs;if(!s)return;this.syncHp();const g=e.g.position,k=Math.min(1,dt*14);
-  if(!e.tgt||Math.hypot(s.x-g.x,s.z-g.z)>8){g.set(s.x,s.y,s.z)}else{g.x+=(s.x-g.x)*k;g.y+=(s.y-g.y)*k;g.z+=(s.z-g.z)*k}
-  e.tgt=1;const sp=Math.hypot(s.vx||0,s.vz||0);e.walk=sp;
-  e.yaw=this.lerpYaw(e.yaw,s.yw+Math.PI,k);e.g.rotation.y=e.yaw;e.body.scale.y=lerp(e.body.scale.y,s.c?.66:1,k);
+  const s=this.rs;if(!s)return;this.syncHp();const g=e.g.position,B=this.sbuf;
+  let x=s.x,y=s.y,z=s.z,yw=s.yw;
+  if(B.length){const rt=performance.now()-(this.off||0)-this.viewDelay();
+   while(B.length>2&&B[1].ts<=rt)B.shift();
+   const a=B[0],b=B[1];
+   if(b&&a.ts<=rt&&rt<=b.ts){const k=(rt-a.ts)/((b.ts-a.ts)||1);x=a.x+(b.x-a.x)*k;y=a.y+(b.y-a.y)*k;z=a.z+(b.z-a.z)*k;yw=this.lerpYaw(a.yw,b.yw,k)}
+   else if(rt<a.ts){x=a.x;y=a.y;z=a.z;yw=a.yw}
+   else{const L=B[B.length-1],ex=clamp((rt-L.ts)/1000,0,.12);x=L.x+(L.vx||0)*ex;y=L.y;z=L.z+(L.vz||0)*ex;yw=L.yw}}
+  const k=Math.min(1,dt*30);
+  if(!e.tgt||Math.hypot(x-g.x,z-g.z)>8){g.set(x,y,z);e.yaw=yw+Math.PI}else{g.x+=(x-g.x)*k;g.y+=(y-g.y)*k;g.z+=(z-g.z)*k;e.yaw=this.lerpYaw(e.yaw,yw+Math.PI,k)}
+  e.tgt=1;e.walk=Math.hypot(s.vx||0,s.vz||0);e.g.rotation.y=e.yaw;const k2=Math.min(1,dt*14);e.body.scale.y=lerp(e.body.scale.y,s.c?.66:1,k2);
   e.arms[1].rotation.x=-1.45-(s.pt||0)*.8;
   animateLegs(e,dt);
   if(this.state==='fight'||this.state==='count'){const dead=s.r===this.round&&s.hp<=0;e.g.visible=!dead}
@@ -272,9 +320,10 @@ const DUEL={
   if(!this.net)return;if(this.active)this.checkClock();const now=performance.now();
   if(!this.rival){if(now-(this._pg||0)>1000){this._pg=now;this.tx({t:'pg'})}}
   else if(this.state!=='done'){
-   const w=cw();this.tx({t:'s',r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,hp:Math.ceil(P.hp)});
-   const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?40:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
+   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,hp:Math.ceil(P.hp)});
+   const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?30:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
   }
+  if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;this.tx({t:'pi',n:Math.round(now)})}
   if(now-this.lastRx>15000&&this.state!=='done')this.oppLeft();
  },
  outHit(e,d,head){if(this.state!=='fight'||!(d>0))return;dmgNum(e,d,head);e.hurt=.1;
@@ -304,8 +353,9 @@ const DUEL={
   const r=this.rival,hp=r?Math.max(0,Math.ceil(r.hp)):150;
   $('boss').innerHTML='<div class="bb duelbar"><span>'+esc(this.opp.name)+'</span><div class="bar"><i style="width:'+(hp/150*100)+'%"></i></div><b class="bhp">'+hp+' / 150 HP</b></div>'},
  bar(){const b=$('dbar');if(!b||!this.opp)return;
-  if(b.dataset.who!==this.id){b.dataset.who=this.id;b.innerHTML='<div class="dside me">'+chip(AUTH.name,MY_DEV(),'me')+'<b class="sc" id="dbMy">0</b><div class="dhp"><i id="dbMyHp"></i></div></div><div class="dmid"><div class="tm" id="dbT">1:30</div><div class="rd" id="dbR"></div></div><div class="dside op"><b class="sc" id="dbOp">0</b>'+chip(this.opp.name,this.opp.dev,'op')+'<div class="dhp"><i id="dbOpHp"></i></div></div>'}
+  if(b.dataset.who!==this.id){b.dataset.who=this.id;b.innerHTML='<div class="dside me">'+chip(AUTH.name,MY_DEV(),'me')+'<b class="sc" id="dbMy">0</b><div class="dhp"><i id="dbMyHp"></i></div></div><div class="dmid"><div class="tm" id="dbT">1:30</div><div class="rd" id="dbR"></div><div class="nt" id="dbN"></div></div><div class="dside op"><b class="sc" id="dbOp">0</b>'+chip(this.opp.name,this.opp.dev,'op')+'<div class="dhp"><i id="dbOpHp"></i></div></div>'}
   $('dbMy').textContent=this.my;$('dbOp').textContent=this.their;$('dbR').textContent='Round '+this.round+' · first to '+DUEL_TO;
+  const n=this.net,pg=Math.round(this.rtt||0),nt=$('dbN');if(nt){nt.textContent=n?(pg?'Ping '+pg+' ms':'Ping …')+' · '+({direct:'Direct',turn:'Relay',server:'Server (slow)'}[n.via]||'Direct'):'';nt.className='nt '+(!pg?'':pg<90?'ok':pg<160?'mid':'bad')}
   const t=this.state==='fight'?Math.max(0,Math.ceil((this.roundEnd-performance.now())/1000)):this.state==='count'?DUEL_ROUND_TIME:0;$('dbT').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('dbT').classList.toggle('low',this.state==='fight'&&t<=10);
   $('dbMyHp').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';const rh=this.rival?Math.max(0,this.rival.hp):150;$('dbOpHp').style.width=(rh/150*100)+'%'}
 };
