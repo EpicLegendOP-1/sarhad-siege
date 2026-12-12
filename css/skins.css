@@ -10,3 +10,9 @@
 .skc.sel{border-color:var(--sand,#e9c46a);box-shadow:0 0 0 2px rgba(233,196,106,.25),0 0 18px rgba(233,196,106,.18)}
 .skc i{position:absolute;top:6px;right:6px;font:600 11px/1 Inter,sans-serif;font-style:normal;padding:3px 6px;border-radius:4px;background:#3ddc84;color:#06140c}
 @media (max-width:760px){#skins .skcol{top:auto;height:58%;background:linear-gradient(0deg,rgba(8,11,14,.96),rgba(8,11,14,.85) 85%,transparent)}.sklist{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+/* exclusive skins: gold frame and badge; locked for everyone except the owner */
+.skc.excl{border-color:rgba(242,194,48,.45);background:linear-gradient(180deg,rgba(242,194,48,.14),rgba(255,255,255,.02))}
+.skc.excl.sel{border-color:#f2c230}
+.skc i.ex{background:#f2c230;color:#1a1200}
+.skc.locked img{opacity:.75}.skc.locked i.ex{background:#59636c;color:#fff}
+.skc img{object-fit:contain}
