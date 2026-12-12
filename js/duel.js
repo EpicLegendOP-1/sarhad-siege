@@ -228,14 +228,14 @@ const DUEL={
  spawnFor(role){if(!this.sp||this.spMap!==MAP.id)this.makeSpawns();return this.sp[role]},
  startRound(){
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
-  this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];mouseL=false;hudHp();hudAmmo();this.hud();
+  this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];this.predKill=0;this.hitT=0;mouseL=false;hudHp();hudAmmo();this.hud();
   const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
   bigMsg('Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
   let n=DUEL_COUNT;const tick=()=>{if(!this.active||this.state!=='count')return;if(n>0){$('hWave').textContent='Starting in '+n;SFX.click();n--;this.later(tick,1000)}else{this.state='fight';this.lockAt=null;this.roundEnd=performance.now()+DUEL_ROUND_TIME*1000;this.toSent=false;feed('Fight!');SFX.siren();this.hud()}};tick();
  },
  roundOver(iWon,head,why){
   if(this.state!=='fight')return;this.state='round';const tm=why==='time'?'Time up · ':'';
-  if(iWon){this.my++;if(!tm){MATCH.kills++;SFX.kill();hitmark(!!head,true);const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
+  if(iWon){this.my++;if(!tm){MATCH.kills++;if(this.predKill!==this.round){SFX.kill();hitmark(!!head,true)}const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
    bigMsg(tm+'You took the round'+(head?' · headshot':''),'You '+this.my+' · '+this.opp.name+' '+this.their)}
   else{this.their++;this.lockAt=[P.pos.x,P.pos.z];bigMsg(tm+this.opp.name+' took the round','You '+this.my+' · '+this.opp.name+' '+this.their)}
   this.hud();
@@ -286,7 +286,11 @@ const DUEL={
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));tag.scale.set(1.6,.4,1);tag.position.y=2.45;tag.renderOrder=5;e.g.add(tag);
   this.rival=e;return e},
  /* the rival's health comes from their own updates; an update from an older round never counts */
- syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;if(s.r===this.round)e.hp=s.hp;else if(s.r<this.round&&this.state!=='round')e.hp=150},
+ syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;
+  /* right after my hits their updates can still show the old health (they were sent before my hit arrived), so keep the lower one for a moment */
+  if(s.r===this.round){if(this.state==='fight'&&performance.now()-(this.hitT||0)<this.confirmMs())e.hp=Math.min(e.hp,s.hp);else e.hp=s.hp;
+   if(this.predKill===this.round&&e.hp>0&&performance.now()-this.hitT>=this.confirmMs())this.predKill=0}  /* the kill never came: show them again */
+  else if(s.r<this.round&&this.state!=='round')e.hp=150},
  lerpYaw(a,b,k){let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*k},
  /* Smooth movement: every update carries the sender's clock. The rival is drawn a little in the past (about two
     updates plus the network's wobble), sliding between two real updates, so it never stutters or jumps.
@@ -313,7 +317,7 @@ const DUEL={
   e.tgt=1;e.walk=Math.hypot(s.vx||0,s.vz||0);e.g.rotation.y=e.yaw;const k2=Math.min(1,dt*14);e.body.scale.y=lerp(e.body.scale.y,s.c?.66:1,k2);
   e.arms[1].rotation.x=-1.45-(s.pt||0)*.8;
   animateLegs(e,dt);
-  if(this.state==='fight'||this.state==='count'){const dead=s.r===this.round&&s.hp<=0;e.g.visible=!dead}
+  if(this.state==='fight'||this.state==='count'){const dead=(s.r===this.round&&s.hp<=0)||this.predKill===this.round;e.g.visible=!dead}
  },
  /* ---------- my side: send state, shots, hits ---------- */
  netTick(){
@@ -326,7 +330,14 @@ const DUEL={
   if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;this.tx({t:'pi',n:Math.round(now)})}
   if(now-this.lastRx>15000&&this.state!=='done')this.oppLeft();
  },
+ /* how long to trust my own hits before their side confirms: about two round trips, at least 1.2 s */
+ confirmMs(){return Math.max(1200,(this.rtt||300)*2.5)},
  outHit(e,d,head){if(this.state!=='fight'||!(d>0))return;dmgNum(e,d,head);e.hurt=.1;
+  /* show the hit straight away: their health bar drops now, and a killing shot drops them now (sound, hit marker, they vanish).
+     Their own game still decides if the hit counts (anti-cheat unchanged); if it does not, they reappear. */
+  this.hitT=performance.now();e.hp=Math.max(0,e.hp-d);
+  if(e.hp<=0&&this.predKill!==this.round){this.predKill=this.round;SFX.kill();hitmark(!!head,true);spark(e.g.position.clone().setY(1.2),0x50e0ff,8);e.g.visible=false}
+  this.hud();
   const a=this.acc||(this.acc={d:0,hd:false,w:this._w||cw().id,t0:performance.now()});a.d+=d;a.hd=a.hd||!!head},
  inHit(m){
   if(this.state!=='fight'||m.r!==this.round||!(m.d>0))return;
