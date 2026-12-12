@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/ui2.css">
 <link rel="stylesheet" href="css/duel.css">
+<link rel="stylesheet" href="css/skins.css">
 </head><body>
 <div id="intro" class="scr on">
   <div id="studio" class="tt">Epic Studios<small>presents</small></div>
@@ -43,6 +44,7 @@
   <button class="btn pri" id="bPlay">Play</button>
   <button class="btn" id="bDuel">Duels</button>
   <button class="btn" id="bArm">Armory</button>
+  <button class="btn" id="bSkin">Skins</button>
   <button class="btn" id="bLb">Leaderboard</button>
   <button class="btn" id="bSet">Settings</button>
   <button class="btn" id="bAdmin" hidden>Control panel</button>
@@ -61,6 +63,14 @@
   <div class="tag">Spare ammo</div><div class="w"><b>Ammo pouch upgrade</b><div class="act"><button class="btn sm" id="aUp">$2000</button></div><span class="st" id="aUpInfo"></span></div>
   <p class="note">In a match, press B (or open the pause menu) to refill spare ammo for $670.</p>
   <button class="btn" id="aBack">Back</button>
+</div></div>
+<div id="skins" class="scr"><div class="col wide skcol">
+  <h2 class="tt">Skins</h2>
+  <p class="note">Pick how you look. In Duels your opponent sees you as a blocky fighter wearing this skin. All skins are free.</p>
+  <div class="skhead"><b id="skName"></b><small id="skInfo"></small></div>
+  <div class="sklist" id="skList"></div>
+  <button class="btn pri" id="skWear">Wear</button>
+  <button class="btn" id="skBack">Back</button>
 </div></div>
 <div id="lb" class="scr"><div class="col wide">
   <h2 class="tt">Leaderboard</h2><div class="tabs" id="lbTabs"><button data-by="best" class="on">Best score</button><button data-by="dmg">Damage</button><button data-by="kills">Kills</button><button data-by="maps">Wins</button><button data-by="cash">Money</button><button data-by="duel">Duels</button></div><div class="note" id="lbNote"></div>
@@ -86,7 +96,7 @@
   <h2 class="tt">Duels</h2>
   <p class="note">One real player, first to 5 rounds. You both vote for the map when the match is found.</p>
   <input type="hidden" id="dMap" value="any">
-  <div class="dload"><div class="tag">Your loadout</div><label class="row">Primary <select id="dPri"></select></label><label class="row">Secondary <select id="dSec"></select></label></div>
+  <div class="dload"><div class="tag">Your guns</div><p class="dguns"><b id="dGuns"></b><small>Your Armory loadout. It stays the same for the whole duel.</small></p></div>
   <button class="btn pri" id="dFind">Find opponent</button>
   <div class="tag" id="dOnTag">Online now</div>
   <div class="wlist" id="dOnline"></div>
@@ -183,6 +193,7 @@
 <script src="js/perf.js"></script>
 <script src="js/duel.js"></script>
 <script src="js/rivalgun.js"></script>
+<script src="js/skins.js"></script>
 <script src="js/uifx.js"></script>
 <script src="js/main.js"></script>
 </body></html>

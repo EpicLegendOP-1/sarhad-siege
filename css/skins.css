@@ -1,0 +1,12 @@
+/* Skins tab: a grid of skin cards on the left, the chosen skin spins on a blocky model on the right */
+#skins .skcol{width:min(560px,100%)}
+.skhead{display:grid;gap:2px}.skhead b{font:600 30px/1 Teko,sans-serif;letter-spacing:.05em;color:#fff}.skhead small{color:#aab6c0;font-size:13px}
+.sklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.skc{position:relative;display:grid;justify-items:center;gap:3px;padding:10px 6px 9px;border-radius:10px;cursor:pointer;color:#fff;text-align:center;
+ background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:2px solid rgba(255,255,255,.1);transition:transform .15s,border-color .15s,box-shadow .15s}
+.skc img{width:36px;height:76px;image-rendering:pixelated;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5));transition:transform .2s}
+.skc b{font:600 18px/1 Teko,sans-serif;letter-spacing:.04em}.skc small{font-size:11px;line-height:1.25;color:#9fb0bc}
+.skc:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.3)}.skc:hover img{transform:scale(1.06)}
+.skc.sel{border-color:var(--sand,#e9c46a);box-shadow:0 0 0 2px rgba(233,196,106,.25),0 0 18px rgba(233,196,106,.18)}
+.skc i{position:absolute;top:6px;right:6px;font:600 11px/1 Inter,sans-serif;font-style:normal;padding:3px 6px;border-radius:4px;background:#3ddc84;color:#06140c}
+@media (max-width:760px){#skins .skcol{top:auto;height:58%;background:linear-gradient(0deg,rgba(8,11,14,.96),rgba(8,11,14,.85) 85%,transparent)}.sklist{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}

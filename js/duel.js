@@ -17,21 +17,19 @@ const DUEL={
  sendIv:null,reported:false,lockAt:null,
  /* ---------- lobby screen ---------- */
  pref(){try{return JSON.parse(localStorage.getItem('ss_duel')||'{}')}catch(e){return{}}},
- savePref(){try{localStorage.setItem('ss_duel',JSON.stringify({map:$('dMap').value,pri:$('dPri').value,sec:$('dSec').value}))}catch(e){}},
+ savePref(){},
+ /* duels use the guns equipped in the Armory; there is no weapon picking on the Duels screen */
+ myLoadout(){const s=AUTH.save;return{pri:s.owned.includes(s.pri)&&W(s.pri).slot==='pri'?s.pri:'ar',sec:s.owned.includes(s.sec)&&W(s.sec).slot==='sec'?s.sec:'pistol'}},
  open(){
-  const s=AUTH.save,p=this.pref(),own=slot=>WEAPONS.filter(w=>w.slot===slot&&s.owned.includes(w.id));
-  $('dMap').innerHTML='<option value="any">Any map</option>'+MAPS.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join('');
-  $('dMap').value='any';
-  for(const[sel,slot,def]of[['dPri','pri',s.pri],['dSec','sec',s.sec]]){const list=own(slot);$(sel).innerHTML=list.map(w=>'<option value="'+w.id+'">'+esc(w.name)+'</option>').join('');
-   const want=p[slot];$(sel).value=list.some(w=>w.id===want)?want:list.some(w=>w.id===def)?def:list[0].id}
+  $('dMap').value='any';const L=this.myLoadout();$('dGuns').textContent=W(L.pri).name+' + '+W(L.sec).name;
   const ok=AUTH.kind==='online';['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=!ok);
   this.status(ok?'':AUTH.online?'Duels need an online account. Sign out, then sign in with a username and password.':'Duels need the game server, and it could not be reached. Check your internet and reopen the game.');
   $('dCancel').hidden=true;$('dRoom').textContent='';MODE.cur='duel';show('duel');
  },
  status(t){$('dMsg').textContent=t||''},
- searching(on){['dFind','dHost','dJoin','dCode','dMap','dPri','dSec','dBack'].forEach(i=>$(i).disabled=on);$('dCancel').hidden=!on;if(!on&&AUTH.kind!=='online')['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=true)},
- myInfo(){const s=AUTH.save,pri=$('dPri').value,sec=$('dSec').value;
-  return{uid:AUTH.uid,name:AUTH.name,dev:MY_DEV(),map:$('dMap').value,pri:s.owned.includes(pri)?pri:'ar',sec:s.owned.includes(sec)?sec:'pistol',t:Date.now()}},
+ searching(on){['dFind','dHost','dJoin','dCode','dBack'].forEach(i=>$(i).disabled=on);$('dCancel').hidden=!on;if(!on&&AUTH.kind!=='online')['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=true)},
+ myInfo(){const L=this.myLoadout();
+  return{uid:AUTH.uid,name:AUTH.name,dev:MY_DEV(),map:'any',pri:L.pri,sec:L.sec,skin:(window.SKINS&&SKINS.mine())||'',t:Date.now()}},
 
  /* quick match: everyone searching sits in one presence list; each browser pairs the list the same way */
  findMatch(){
@@ -90,7 +88,7 @@ const DUEL={
    const o=host.uid===AUTH.uid?guest:host,lo=AUTH.uid<o.uid?AUTH.uid:o.uid,hi=AUTH.uid<o.uid?o.uid:AUTH.uid;
    this.role=host.uid===AUTH.uid?'host':'guest';this.map=host.map;this.id=lo+':'+hi+':c'+this.code.toLowerCase()+host.t.toString(36);this.opp=o;
   }else{const o=others.find(m=>this.id.includes(m.uid));if(!o)return;this.opp=o}
-  const o=this.opp;o.pri=W(o.pri).slot==='pri'?W(o.pri).id:'ar';o.sec=WEAPONS.some(w=>w.id===o.sec&&w.slot==='sec')?o.sec:'pistol';o.name=String(o.name||'Rival').slice(0,16);o.dev=o.dev==='mobile'?'mobile':'pc';
+  const o=this.opp;o.pri=W(o.pri).slot==='pri'?W(o.pri).id:'ar';o.sec=WEAPONS.some(w=>w.id===o.sec&&w.slot==='sec')?o.sec:'pistol';o.name=String(o.name||'Rival').slice(0,16);o.dev=o.dev==='mobile'?'mobile':'pc';o.skin=typeof o.skin==='string'?o.skin.slice(0,24):'';
   if(!MAPS.some(m=>m.id===this.map))this.map=MAPS[0].id;
   this.status('Opponent found: '+o.name+'. Connecting…');this.connect();
  },
@@ -148,7 +146,7 @@ const DUEL={
   try{document.exitPointerLock()}catch(e){}
   this.voteEnd=performance.now()+DUEL_VOTE_TIME*1000;MODE.cur='dvote';show('dvote');$('dvote').classList.remove('rolling');
   $('vMe').innerHTML=chip(AUTH.name,MY_DEV(),'me');$('vOp').innerHTML=chip(this.opp.name,this.opp.dev,'op');
-  $('vMaps').innerHTML=MAPS.map(m=>{const c=x=>'#'+x.toString(16).padStart(6,'0');return '<button class="vmap" data-m="'+m.id+'" style="--sky:'+c(m.sky)+';--gr:'+c(m.ground)+'"><span class="vart"></span><b>'+esc(m.name)+'</b><small>'+esc(m.side)+'</small><span class="vv"></span></button>'}).join('');
+  $('vMaps').innerHTML=MAPS.map(m=>{const c=x=>'#'+x.toString(16).padStart(6,'0');return '<button class="vmap" data-m="'+m.id+'" style="--sky:'+c(m.sky)+';--gr:'+c(m.ground)+'"><span class="vimg" style="background-image:url(images/maps/'+m.id+'.jpg)"></span><span class="vart"></span><b>'+esc(m.name)+'</b><small>'+esc(m.side)+'</small><span class="vv"></span></button>'}).join('');
   this.renderVote();SFX.wave();
   const t=()=>{if(!this.voting||this.resolved)return;const left=Math.max(0,Math.ceil((this.voteEnd-performance.now())/1000));$('vTime').textContent=left;
    $('vBar').style.width=Math.max(0,(this.voteEnd-performance.now())/(DUEL_VOTE_TIME*10))+'%';
@@ -173,17 +171,31 @@ const DUEL={
  begin(){
   if(this.active)return;const m=MAPS.find(x=>x.id===this.map),o=this.opp;this.active=true;this.round=0;this.my=0;this.their=0;this.reported=false;this.lastRx=performance.now();
   this.searching(false);this.status('');$('dRoom').textContent='';
-  loadout={pri:this.me.pri,sec:this.me.sec};
+  loadout=this.myLoadout();this.me.pri=loadout.pri;this.me.sec=loadout.sec;
   AUTH.sb.rpc('duel_open',{p_duel:this.id,p_opp:o.uid}).then(r=>{if(r&&r.error)console.warn('duel_open',r.error.message)},()=>{});
   clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.net.kind==='p2p'?50:125);
   document.body.classList.add('induel');
-  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','Your opponent uses '+W(o.pri).name+' and '+W(o.sec).name+'.','Headshots count here too.'],1400,()=>{clearActors();buildMap(m);applyQuality()},()=>{
+  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','Your opponent uses '+W(o.pri).name+' and '+W(o.sec).name+'.'],1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
    MATCH.mode='duel';MATCH.map=m;MATCH.state='duel';MATCH.score=0;MATCH.cash=0;MATCH.kills=0;MATCH.dmg=0;
    STRIKE.cd=0;if(STRIKE.active){scene.remove(STRIKE.active.g);STRIKE.active=null}bossSig='';$('boss').innerHTML='';
    this.makeRival();MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();this.startRound();
   });
  },
- spawnFor(role){const m=MAP,z=(role==='host'?-1:1)*Math.min(m.bz-5,22),[x,fz]=freeSpot(0,z,0,1.75);return pBlocked(x,fz,0,2.4)?freeSpot(x,fz,0,2.4):[x,fz]},
+ /* spawns: the two players start in opposite corners of the map, each behind a tall wall that faces the other
+    corner, so nobody can shoot the moment the countdown ends. Both browsers work this out the same way. */
+ CORNER:{torkham:[12,57]},
+ makeSpawns(){const m=MAP,c=this.CORNER[m.id]||[m.bx-5,m.bz-5],sp={};
+  for(const[role,s]of[['host',-1],['guest',1]]){
+   let[x,z]=freeSpot(s*c[0],s*c[1],0,2.4);
+   /* the wall: 7.5 m long, 2.8 m tall, 3 m in front (towards the middle), reaching further towards the inside of the map */
+   const wz=z-s*3,wx=x-s*2;
+   solidBox(wx,0,wz,7.5,2.8,.5,0xb9b3a6).userData.kind='concrete';
+   deco(BOXG,0x8f8a80,wx,.25,wz,7.7,.5,1.1);deco(BOXG,0xa39d92,wx,2.86,wz,7.6,.14,.6);
+   for(const k of[-1,1])deco(BOXG,0x9a948a,wx+k*3.2,1.4,wz-s*.32,.3,2.7,.16);
+   solidBox(wx-s*4.1,0,wz-s*.1,1.1,1.05,1.1,0x7b6a4e);
+   sp[role]=pBlocked(x,z,0,2.4)?freeSpot(x,z,0,2.4):[x,z]}
+  this.sp=sp;this.spMap=m.id},
+ spawnFor(role){if(!this.sp||this.spMap!==MAP.id)this.makeSpawns();return this.sp[role]},
  startRound(){
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
   this.state='count';this.acc=null;this.bucket=170;mouseL=false;hudHp();hudAmmo();this.hud();
