@@ -1,0 +1,7 @@
+node_modules/
+www/
+.web-src/
+# signing files: NEVER commit these
+*.jks
+*.keystore
+keystore.properties

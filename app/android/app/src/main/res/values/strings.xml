@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sarhad Siege</string>
+    <string name="title_activity_main">Sarhad Siege</string>
+    <string name="package_name">sarhadsiege2.vercel.app</string>
+    <string name="custom_url_scheme">sarhadsiege2.vercel.app</string>
+</resources>

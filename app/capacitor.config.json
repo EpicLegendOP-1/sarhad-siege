@@ -1,0 +1,12 @@
+{
+  "appId": "sarhadsiege2.vercel.app",
+  "appName": "Sarhad Siege",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b0e11"
+  },
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  }
+}
