@@ -96,7 +96,7 @@
   <h2 class="tt">Duels</h2>
   <p class="note">One real player, first to 5 rounds. You both vote for the map when the match is found.</p>
   <input type="hidden" id="dMap" value="any">
-  <div class="dload"><div class="tag">Your guns</div><p class="dguns"><b id="dGuns"></b><small>Your Armory loadout. It stays the same for the whole duel.</small></p></div>
+  <div class="dload"><div class="tag">Your guns</div><p class="dguns"><b id="dGuns"></b><small>Your starting Armory loadout. After each round you get 10 s to pick a new loadout.</small></p></div>
   <button class="btn pri" id="dFind">Find opponent</button>
   <div class="tag" id="dOnTag">Online now</div>
   <div class="wlist" id="dOnline"></div>
@@ -116,6 +116,22 @@
   <p class="vhint" id="vHint"></p>
   <p class="note">Same pick: that map. Different picks: a 50/50 coin flip between the two.</p>
   <button class="btn sm" id="vLeave">Leave</button>
+</div></div>
+<div id="dpick" class="scr"><div class="dpwrap">
+  <div class="dptop">
+    <div class="dpscore"><div id="dpMe"></div><b id="dpMyN">0</b><span>-</span><b id="dpOpN">0</b><div id="dpOp"></div></div>
+    <div class="dpround" id="dpRes"></div>
+    <h2 class="tt" id="dpTitle">Select loadout</h2>
+    <div class="vtimer"><b id="dpTime">10s</b><div class="vbar"><i id="dpBar"></i></div></div>
+  </div>
+  <div class="dpcols">
+    <div class="dpcol"><div class="tag">Primary weapon</div><div class="wlist" id="dpPri"></div></div>
+    <div class="dpcol"><div class="tag">Secondary weapon</div><div class="wlist" id="dpSec"></div></div>
+  </div>
+  <div class="dpfoot">
+    <div class="dpcur"><b id="dpGuns"></b><small id="dpHint"></small></div>
+    <button class="btn sm pri" id="dpReady" type="button">Lock in</button>
+  </div>
 </div></div>
 <div id="set" class="scr"><div class="col">
   <h2 class="tt">Settings</h2>

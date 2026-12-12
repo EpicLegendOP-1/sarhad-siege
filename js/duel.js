@@ -6,7 +6,7 @@
    projectile and damage number already works on them. Each player's own browser applies the damage
    it takes and says when it dies; the server only counts a result both sides agree on. */
 'use strict';
-const DUEL_TO=5,DUEL_ROUND_PAUSE=3,DUEL_COUNT=3,DUEL_ROUND_TIME=90,DUEL_VOTE_TIME=12;
+const DUEL_TO=5,DUEL_ROUND_PAUSE=1.2,DUEL_LOADOUT_TIME=10,DUEL_COUNT=3,DUEL_ROUND_TIME=90,DUEL_VOTE_TIME=12;
 /* network: 30 updates a second over the direct link, 8 over the server relay (it has a message budget) */
 const DUEL_MS_P2P=33,DUEL_MS_RELAY=125;
 /* short-lived TURN logins come from our own Vercel function (api/turn.js). The app build is not on vercel.app, so it asks the live site. */
@@ -18,7 +18,7 @@ SCREENS.push('duel');
 const DUEL={
  active:false,state:'idle',role:null,id:null,map:null,opp:null,me:{},net:null,round:0,my:0,their:0,
  rival:null,rs:null,lastRx:0,acc:null,bucket:170,bucketT:0,timers:[],lobby:null,room:null,mode:'quick',code:'',
- sendIv:null,reported:false,lockAt:null,sbuf:[],off:undefined,jit:0,lq:undefined,sq:0,rtt:0,_ice:null,_iceP:null,
+ sendIv:null,reported:false,lockAt:null,sbuf:[],off:undefined,jit:0,lq:undefined,sq:0,rtt:0,_ice:null,_iceP:null,lseq:0,myReady:false,oppReadySeq:0,drawNext:false,lastBanner:'',lgSent:false,
  /* ---------- lobby screen ---------- */
  pref(){try{return JSON.parse(localStorage.getItem('ss_duel')||'{}')}catch(e){return{}}},
  savePref(){},
@@ -160,6 +160,9 @@ const DUEL={
    case's':this.onState(m);break;
    case'pi':this.tx({t:'po',n:m.n});break;
    case'po':if(typeof m.n==='number'){const r=performance.now()-m.n;if(r>=0&&r<5000)this.rtt=this.rtt?this.rtt*.7+r*.3:r}break;
+   case'ld':if(this.opp){if(WEAPONS.some(w=>w.id===m.pri&&w.slot==='pri'))this.opp.pri=m.pri;if(WEAPONS.some(w=>w.id===m.sec&&w.slot==='sec'))this.opp.sec=m.sec}break;
+   case'lr':if(typeof m.s==='number'){this.oppReadySeq=m.on?m.s:0;if(this.state==='loadout'&&m.s===this.lseq){this.renderLoadoutHint();this.maybeEndLoadout()}}break;
+   case'lg':if(this.role==='guest'&&(this.state==='loadout'||this.state==='round'))this.finishLoadout(m.s);break;
    case'f':this.remoteShot(m);break;
    case'p':this.remoteProj(m);break;
    case'h':this.inHit(m);break;
@@ -200,12 +203,13 @@ const DUEL={
  voteAbort(msg){this.voting=false;this.tx({t:'q'},true);clearInterval(this.sendIv);this.sendIv=null;this.cleanup();this.searching(false);this.open();this.status(msg)},
  begin(){
   if(this.active)return;const m=MAPS.find(x=>x.id===this.map),o=this.opp;this.active=true;this.round=0;this.my=0;this.their=0;this.reported=false;this.lastRx=performance.now();
+  this.lseq=0;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lastBanner='';this.lgSent=false;
   this.searching(false);this.status('');$('dRoom').textContent='';
   loadout=this.myLoadout();this.me.pri=loadout.pri;this.me.sec=loadout.sec;
   AUTH.sb.rpc('duel_open',{p_duel:this.id,p_opp:o.uid}).then(r=>{if(r&&r.error)console.warn('duel_open',r.error.message)},()=>{});
   clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs());
   document.body.classList.add('induel');
-  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','Your opponent uses '+W(o.pri).name+' and '+W(o.sec).name+'.'],1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
+  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','After each round ends, you have '+DUEL_LOADOUT_TIME+' seconds to pick a new loadout.'],1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
    MATCH.mode='duel';MATCH.map=m;MATCH.state='duel';MATCH.score=0;MATCH.cash=0;MATCH.kills=0;MATCH.dmg=0;
    STRIKE.cd=0;if(STRIKE.active){scene.remove(STRIKE.active.g);STRIKE.active=null}bossSig='';$('boss').innerHTML='';
    this.makeRival();MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();this.startRound();
@@ -227,25 +231,132 @@ const DUEL={
   this.sp=sp;this.spMap=m.id},
  spawnFor(role){if(!this.sp||this.spMap!==MAP.id)this.makeSpawns();return this.sp[role]},
  startRound(){
+  for(const p of PPROJ)scene.remove(p.g);PPROJ.length=0;
+  for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
+  for(const f of FIRES)scene.remove(f.g);FIRES.length=0;
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
-  this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];mouseL=false;hudHp();hudAmmo();this.hud();
+  this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];mouseL=mouseR=false;P.adsK=0;$('scope').classList.remove('on');
+  this.sendLoadout();hudHp();hudAmmo();this.hud();
   const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
   bigMsg('Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
   let n=DUEL_COUNT;const tick=()=>{if(!this.active||this.state!=='count')return;if(n>0){$('hWave').textContent='Starting in '+n;SFX.click();n--;this.later(tick,1000)}else{this.state='fight';this.lockAt=null;this.roundEnd=performance.now()+DUEL_ROUND_TIME*1000;this.toSent=false;feed('Fight!');SFX.siren();this.hud()}};tick();
  },
  roundOver(iWon,head,why){
-  if(this.state!=='fight')return;this.state='round';const tm=why==='time'?'Time up · ':'';
+  if(this.state!=='fight')return;this.state='round';const tm=why==='time'?'Time up · ':'';let banner='';
   if(iWon){this.my++;if(!tm){MATCH.kills++;SFX.kill();hitmark(!!head,true);const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
+   banner=tm+'You took Round '+this.round+(head?' · headshot':'');
    bigMsg(tm+'You took the round'+(head?' · headshot':''),'You '+this.my+' · '+this.opp.name+' '+this.their)}
-  else{this.their++;this.lockAt=[P.pos.x,P.pos.z];bigMsg(tm+this.opp.name+' took the round','You '+this.my+' · '+this.opp.name+' '+this.their)}
+  else{this.their++;this.lockAt=[P.pos.x,P.pos.z];
+   banner=tm+this.opp.name+' took Round '+this.round;
+   bigMsg(tm+this.opp.name+' took the round','You '+this.my+' · '+this.opp.name+' '+this.their)}
   this.hud();
   if(this.my>=DUEL_TO||this.their>=DUEL_TO){this.later(()=>this.finish(this.my>=DUEL_TO),1600);return}
-  this.later(()=>{if(this.active&&this.state==='round')this.startRound()},DUEL_ROUND_PAUSE*1000);
+  this.queueLoadout(banner,false);
  },
  /* round clock ran out: more health wins the round, equal health is a draw (the host decides) */
  timeUp(res){if(this.state!=='fight')return;
-  if(res==='draw'){this.state='round';bigMsg('Time up · draw','No point this round');this.hud();this.later(()=>{if(this.active&&this.state==='round'){this.round--;this.startRound()}},DUEL_ROUND_PAUSE*1000);return}
+  if(res==='draw'){this.state='round';bigMsg('Time up · draw','No point this round');this.hud();this.queueLoadout('Round '+this.round+' · Time up (draw)',true);return}
   this.roundOver(res,false,'time')},
+ /* ---------- between rounds: 10 s to pick a new loadout ---------- */
+ queueLoadout(banner,isDraw){
+  this.lseq=(this.lseq||0)+1;const seq=this.lseq;
+  this.drawNext=!!isDraw;this.myReady=false;this.lgSent=false;this.lastBanner=banner||'';
+  this.later(()=>{if(this.active&&this.state==='round'&&this.lseq===seq)this.openLoadout(seq)},DUEL_ROUND_PAUSE*1000);
+ },
+ openLoadout(seq){
+  if(!this.active||this.state!=='round'||this.lseq!==seq)return;
+  this.state='loadout';this.lgSent=false;
+  mouseL=mouseR=false;TOUCH.fire=TOUCH.aim=TOUCH.crouch=TOUCH.sprint=false;TOUCH.mx=TOUCH.my=0;
+  P.adsK=0;$('scope').classList.remove('on');$('slideFx').style.opacity=0;$('dmg').style.opacity=0;
+  for(const k in VM)VM[k].visible=false;
+  MODE.cur='dpick';show('dpick');
+  try{document.exitPointerLock()}catch(e){}
+  this.pickEnd=performance.now()+DUEL_LOADOUT_TIME*1000;
+  const nextR=this.drawNext?this.round:this.round+1;
+  $('dpMe').innerHTML=chip(AUTH.name,MY_DEV(),'me');
+  $('dpOp').innerHTML=chip(this.opp.name,this.opp.dev,'op');
+  $('dpMyN').textContent=this.my;$('dpOpN').textContent=this.their;
+  $('dpRes').textContent=this.lastBanner;
+  $('dpTitle').textContent='Select loadout · Round '+nextR;
+  this.renderLoadout();
+  let lastSec=-1;
+  const tick=()=>{
+   if(!this.active||this.state!=='loadout'||this.lseq!==seq)return;
+   const ms=this.pickEnd-performance.now(),left=Math.max(0,Math.ceil(ms/1000));
+   $('dpTime').textContent=left+'s';
+   $('dpTime').classList.toggle('low',left<=3&&left>0);
+   $('dpBar').style.width=Math.max(0,Math.min(100,ms/(DUEL_LOADOUT_TIME*10)))+'%';
+   if(left!==lastSec){if(lastSec!==-1&&left>0&&left<=3)SFX.click();lastSec=left}
+   if(ms<=0){
+    if(this.role==='host')this.endLoadout(seq);
+    else this.later(()=>{if(this.active&&this.state==='loadout'&&this.lseq===seq)this.finishLoadout(seq)},600);
+    return;
+   }
+   this.later(tick,100);
+  };
+  tick();
+  this.maybeEndLoadout();
+ },
+ renderLoadout(){
+  const s=AUTH.save||{owned:['ar','pistol']};
+  for(const slot of['pri','sec']){
+   const box=$(slot==='pri'?'dpPri':'dpSec');
+   box.innerHTML=WEAPONS.filter(w=>w.slot===slot).map(w=>{
+    const own=s.owned.includes(w.id),eq=loadout[slot]===w.id;
+    const st=w.type+' · '+w.info+' · Dmg '+w.dmg+(w.pellets>1?'×'+w.pellets:'')+(w.burst?'×'+w.burst:'')+' · Mag '+w.mag;
+    const tag=eq?'<span class="dptag eq">Equipped</span>':own?'<span class="dptag">Equip</span>':'<span class="dptag lk">Locked</span>';
+    return '<button type="button" class="w dpw'+(eq?' eq':'')+(own?'':' lk')+'" data-w="'+w.id+'"'+(own?'':' disabled')+'><b>'+esc(w.name)+'</b><div class="act">'+tag+'</div><span class="st">'+esc(st)+'</span></button>';
+   }).join('');
+  }
+  $('dpGuns').textContent=W(loadout.pri).name+' + '+W(loadout.sec).name;
+  const rb=$('dpReady');
+  rb.textContent=this.myReady?'Locked in':'Lock in';
+  rb.classList.toggle('pri',!this.myReady);
+  rb.classList.toggle('done',!!this.myReady);
+  this.renderLoadoutHint();
+ },
+ renderLoadoutHint(){
+  const opR=this.oppReadySeq===this.lseq,opN=this.opp?this.opp.name:'Opponent';
+  $('dpHint').textContent=this.myReady?(opR?'Both locked in · starting…':'Waiting for '+opN+'…'):(opR?opN+' is locked in · pick your guns':'Click any owned gun to switch before the next round');
+ },
+ pickGun(id){
+  if(!this.active||this.state!=='loadout')return;
+  const w=WEAPONS.find(x=>x.id===id),s=AUTH.save;
+  if(!w||!s||!s.owned.includes(w.id)||loadout[w.slot]===w.id)return;
+  loadout[w.slot]=w.id;this.me[w.slot]=w.id;
+  if(this.myReady){this.myReady=false;this.tx({t:'lr',s:this.lseq,on:0},true)}
+  this.sendLoadout();this.renderLoadout();
+ },
+ toggleReady(){
+  if(!this.active||this.state!=='loadout')return;
+  this.myReady=!this.myReady;
+  this.sendLoadout();
+  this.tx({t:'lr',s:this.lseq,on:this.myReady?1:0},true);
+  this.renderLoadout();this.maybeEndLoadout();
+ },
+ sendLoadout(){this.tx({t:'ld',pri:loadout.pri,sec:loadout.sec},true)},
+ maybeEndLoadout(){
+  if(this.role==='host'&&this.state==='loadout'&&this.myReady&&this.oppReadySeq===this.lseq&&!this.lgSent){
+   const seq=this.lseq;this.later(()=>{if(this.active&&this.state==='loadout'&&this.lseq===seq&&this.myReady&&this.oppReadySeq===seq)this.endLoadout(seq)},320);
+  }
+ },
+ endLoadout(seq){
+  if(this.lgSent||this.lseq!==seq)return;
+  this.lgSent=true;this.tx({t:'lg',s:seq},true);this.finishLoadout(seq);
+ },
+ finishLoadout(seq){
+  if(!this.active||(this.state!=='loadout'&&this.state!=='round')||seq!==this.lseq)return;
+  const s=AUTH.save;
+  if(s&&(s.pri!==loadout.pri||s.sec!==loadout.sec)){
+   if(s.owned.includes(loadout.pri))s.pri=loadout.pri;
+   if(s.owned.includes(loadout.sec))s.sec=loadout.sec;
+   AUTH.persist();
+  }
+  this.sendLoadout();
+  if(this.drawNext){this.drawNext=false;this.round--}
+  MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();
+  this.startRound();
+ },
  checkClock(){if(this.state!=='fight'||this.role!=='host'||this.toSent||performance.now()<this.roundEnd)return;this.toSent=true;
   const mine=Math.ceil(P.hp),theirs=this.rival?Math.ceil(this.rival.hp):150,w=mine===theirs?'draw':mine>theirs?'host':'guest';
   this.tx({t:'to',r:this.round,w},true);this.timeUp(w==='draw'?'draw':w==='host')},
@@ -272,7 +383,7 @@ const DUEL={
   if(this.net&&this.net.pc)try{this.net.pc.close()}catch(e){}this.net=null;this.closeRoom();this.leaveLobby();
   if(this.rival){this.rival.alive=false;scene.remove(this.rival.g);const i=ENEMIES.indexOf(this.rival);if(i>=0)ENEMIES.splice(i,1);this.rival=null;rebuildTargets()}
   for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
-  document.body.classList.remove('induel');this.voting=false;MATCH.mode='waves';if(MATCH.state==='duel')MATCH.state='done';this.opp=null;this.rs=null;this.lockAt=null;$('boss').innerHTML='';bossSig=''},
+  document.body.classList.remove('induel');this.voting=false;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lgSent=false;MATCH.mode='waves';if(MATCH.state==='duel')MATCH.state='done';this.opp=null;this.rs=null;this.lockAt=null;$('boss').innerHTML='';bossSig=''},
  closeRoom(){if(this.room){const c=this.room;this.room=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
  cleanup(){for(const t of this.timers)clearTimeout(t);this.timers=[];this.closeRoom();this.leaveLobby();this.opp=null;this.net=null;this.id=null},
  cancel(keepMsg){this.cleanup();this.searching(false);$('dRoom').textContent='';if(!keepMsg)this.status('')},
@@ -286,14 +397,15 @@ const DUEL={
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));tag.scale.set(1.6,.4,1);tag.position.y=2.45;tag.renderOrder=5;e.g.add(tag);
   this.rival=e;return e},
  /* the rival's health comes from their own updates; an update from an older round never counts */
- syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;if(s.r===this.round)e.hp=s.hp;else if(s.r<this.round&&this.state!=='round')e.hp=150},
+ syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;if(s.r===this.round)e.hp=s.hp;else if(s.r<this.round&&this.state!=='round'&&this.state!=='loadout')e.hp=150},
  lerpYaw(a,b,k){let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*k},
  /* Smooth movement: every update carries the sender's clock. The rival is drawn a little in the past (about two
     updates plus the network's wobble), sliding between two real updates, so it never stutters or jumps.
     If updates stop for a moment it keeps moving the way it was going for up to 0.12 s, then waits. */
  onState(m){
   if(typeof m.q==='number'){if(this.lq!==undefined&&m.q<=this.lq)return;this.lq=m.q}  /* old or out-of-order update: skip */
-  this.rs=m;if(this.state!=='round')this.syncHp();
+  if(this.opp){if(m.lp&&WEAPONS.some(w=>w.id===m.lp&&w.slot==='pri'))this.opp.pri=m.lp;if(m.ls&&WEAPONS.some(w=>w.id===m.ls&&w.slot==='sec'))this.opp.sec=m.ls}
+  this.rs=m;if(this.state!=='round'&&this.state!=='loadout')this.syncHp();
   if(m.r<this.round)return;const now=performance.now();if(typeof m.ts!=='number')m.ts=now;
   const off=now-m.ts;if(this.off===undefined||off<this.off)this.off=off;else this.off+=(off-this.off)*.004;
   this.jit+=(Math.min(off-this.off,400)-this.jit)*.06;
@@ -320,7 +432,7 @@ const DUEL={
   if(!this.net)return;if(this.active)this.checkClock();const now=performance.now();
   if(!this.rival){if(now-(this._pg||0)>1000){this._pg=now;this.tx({t:'pg'})}}
   else if(this.state!=='done'){
-   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,hp:Math.ceil(P.hp)});
+   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,lp:loadout.pri,ls:loadout.sec,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,hp:Math.ceil(P.hp)});
    const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?30:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
   }
   if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;this.tx({t:'pi',n:Math.round(now)})}
@@ -392,8 +504,8 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
 {const _ha=hudAmmo;hudAmmo=function(){_ha();if(MATCH.mode==='duel'&&/buy|B /i.test($('hRl').textContent))$('hRl').textContent='Out of spare ammo until next round'}}
 {const _rp=renderPauseInfo;renderPauseInfo=function(){if(MATCH.mode!=='duel'){$('pAmmo').hidden=false;return _rp()}$('pInfo').textContent='Duel vs '+DUEL.opp.name+' · '+DUEL.my+' - '+DUEL.their+' · the match keeps going while paused';$('pAmmo').hidden=true}}
 {const _q=MATCH.quit.bind(MATCH);MATCH.quit=function(){if(this.mode==='duel'||DUEL.active){DUEL.quit();return}_q()}}
-/* keep me in place during the countdown and while I am down */
-{const _upd=updatePlayer;updatePlayer=function(dt){_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}}}
+/* keep me in place (and hold fire) during the countdown and while I am down */
+{const _upd=updatePlayer;updatePlayer=function(dt){if(DUEL.active&&DUEL.state!=='fight'){mouseL=false;TOUCH.fire=false}_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}}}
 /* while paused the rival keeps moving on my screen */
 setInterval(()=>{if(DUEL.active&&MODE.cur==='pause'&&DUEL.rival)DUEL.updRival(DUEL.rival,.1)},100);
 addEventListener('pagehide',()=>DUEL.beacon());
@@ -493,6 +605,9 @@ function markOnline(){const on=new Set(ONLINE.list.map(p=>p.uid));
 $('vMaps').addEventListener('click',e=>{const b=e.target.closest('.vmap');if(b)DUEL.vote(b.dataset.m)});
 $('vLeave').onclick=()=>{if(DUEL.voting)DUEL.voteAbort('You left the map vote.')};
 SCREENS.push('dvote');
+$('dpick').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(b&&!b.disabled)DUEL.pickGun(b.dataset.w)});
+$('dpReady').onclick=()=>DUEL.toggleReady();
+SCREENS.push('dpick');
 
 /* ---------- auto-shoot (touch screens): fires when the crosshair is on an enemy ---------- */
 if(SETTINGS.autoShoot===undefined)SETTINGS.autoShoot=!!COARSE;
