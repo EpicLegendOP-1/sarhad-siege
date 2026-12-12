@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sarhad Siege</string>
+    <string name="title_activity_main">Sarhad Siege</string>
+    <string name="package_name">com.epicstudios.sarhadsiege</string>
+    <string name="custom_url_scheme">com.epicstudios.sarhadsiege</string>
+</resources>
