@@ -12,15 +12,15 @@ import JavaScriptObfuscator from 'javascript-obfuscator';
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const OUT = path.join(ROOT, 'dist');
 /* the game only runs on these addresses. Add your own domain here if you get one. */
-const HOSTS = ['sarhadseige2.vercel.app', 'localhost', '127.0.0.1'];
-const HOST_PREFIX = 'sarhadseige2-'; // Vercel preview links, like sarhadseige2-git-branch-name.vercel.app
-const SITE = 'https://sarhadseige2.vercel.app';
+const HOSTS = ['sarhadsiege.vercel.app', 'sarhadseige2.vercel.app', 'localhost', '127.0.0.1'];
+const HOST_PREFIXES = ['sarhadsiege-', 'sarhadseige2-']; // Vercel preview links, like sarhadsiege-git-branch-name.vercel.app
+const SITE = 'https://sarhadsiege.vercel.app';
 /* never copied to the live site */
 const SKIP = new Set(['.git', '.github', 'node_modules', 'dist', 'supabase', 'build.mjs', 'package.json', 'package-lock.json',
   '.gitignore', 'README.md', 'LICENSE', 'vercel.json', '.vercel']);
 const NOTICE = '/* Sarhad Siege © ' + new Date().getFullYear() + ' Epic Studios. All rights reserved. Copying, re-hosting or changing this game is not allowed. Play it at ' + SITE + ' */\n';
 
-const lock = `(function(){var h=location.hostname,ok=${JSON.stringify(HOSTS)}.indexOf(h)>=0||(h.indexOf(${JSON.stringify(HOST_PREFIX)})===0&&/\\.vercel\\.app$/.test(h));
+const lock = `(function(){var h=location.hostname,ok=${JSON.stringify(HOSTS)}.indexOf(h)>=0||(${JSON.stringify(HOST_PREFIXES)}.some(function(p){return h.indexOf(p)===0})&&/\\.vercel\\.app$/.test(h));
 if(!ok||window.top!==window&&!${JSON.stringify(HOSTS)}.some(function(x){try{return window.top.location.hostname===x}catch(e){return false}})){
 document.documentElement.innerHTML='<body style="background:#111;color:#eee;font:18px sans-serif;text-align:center;padding:60px 20px">'+
 '<h2>This is not the official Sarhad Siege</h2><p>Play the real game at <a style="color:#ffb44d" href="${SITE}">${SITE.replace('https://', '')}</a></p></body>';
