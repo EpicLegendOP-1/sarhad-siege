@@ -11,7 +11,7 @@ const SKY_MAT=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog
  vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
  fragmentShader:'uniform vec3 top,mid,bot,sunCol,sunDir;varying vec3 vP;void main(){float h=vP.y;vec3 c=h>0.0?mix(mid,top,pow(clamp(h*1.6,0.0,1.0),0.7)):mix(mid,bot,clamp(-h*4.0,0.0,1.0));'+
   'float s=max(dot(vP,sunDir),0.0);c+=sunCol*(pow(s,350.0)*1.4+pow(s,18.0)*0.28);gl_FragColor=vec4(c,1.0);}'});
-const SKY=new THREE.Mesh(new THREE.SphereGeometry(330,32,16),SKY_MAT);SKY.renderOrder=-1;SKY.frustumCulled=false;scene.add(SKY);
+const SKY=new THREE.Mesh(new THREE.SphereGeometry(330,32,16),SKY_MAT);SKY.renderOrder=1;SKY.frustumCulled=false;scene.add(SKY);
 
 const _buildMap=buildMap;
 buildMap=function(m){
