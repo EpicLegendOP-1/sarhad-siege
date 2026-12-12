@@ -21,7 +21,7 @@ The Supabase **URL and publishable key** in `js/config.js` are public by design.
 ## What the game is
 
 - A browser FPS. Three.js r128 from cdnjs, plain JavaScript and no framework. Plays on PC and phones (touch controls, aim assist, optional auto-shoot).
-- Live site: **https://sarhadseige2.vercel.app** (spelled "seige").
+- Live site: **https://sarhadsiege.vercel.app** (new address since Dec 12, 2026; the old https://sarhadseige2.vercel.app may still work).
 - Wave survival on 4 maps: Wagah, Khokhrapar, Torkham and Taftan. There are 4 waves per map.
 - Enemies: Brawler, Shooter, Drone and Spray Spammer, plus two bosses. The Juggernaut has a shield, a charge, a ground slam and a rage phase. The Titan has a shield, can fly, drops bombs, summons enemies and has a rage phase.
 - Primaries: Assault Rifle, Burst Carbine, Shotgun, Crossbow, Sniper, Grenade Launcher. Secondaries: Pistol, Revolver, SMG, Spray, Flare Gun, Daggers (double jump).
@@ -46,6 +46,7 @@ visuals > vendor/three-post > graphics > gunmodels > gunsound > gunanim > enemym
 controls > admin > perf > duel > rivalgun > skins > uifx > main (always last)
 ```
 
+- If the site gets a new web address, add it to `HOSTS` / `HOST_PREFIXES` in build.mjs (PR #25), or the protected build refuses to run there.
 - Add new files as plain script tags. Do not use `type="module"` or inline scripts, because the protected build (PR #25) needs plain tags.
 - When you change any cached file, bump `CACHE` in `sw.js` (currently `ss-v13`).
 
@@ -79,7 +80,7 @@ controls > admin > perf > duel > rivalgun > skins > uifx > main (always last)
 ## Git, PRs and deploying (Vercel)
 
 - Repo: https://github.com/EpicLegendOP-1/sarhad-siege. It is public at the moment, and Amir plans to make it private.
-- **Live branch:** `claude/project-thread-am459k` is the default branch, and Vercel project `sarhadseige2` deploys it to the live site. `main` is kept equal to it.
+- **Live branch:** `claude/project-thread-am459k` is the default branch, and Vercel deploys it to the live site https://sarhadsiege.vercel.app. `main` is kept equal to it.
 - Workflow: pull the latest code, make a new branch, commit, push and open a PR into `main`. Vercel posts a preview link on the PR. After Amir approves, merge into `main`, then bring `claude/project-thread-am459k` up to `main` so the live site updates.
 - Several AI tools work on this repo. Always pull before starting work, keep branches small, and never force-push someone else's branch.
 
