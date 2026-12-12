@@ -115,7 +115,7 @@ const DUEL={
  /* forget the other player's timing (new link = new delay) */
  resetSnaps(){this.sbuf=[];this.off=undefined;this.jit=0},
  connect(){
-  this.net={kind:'p2p',pc:null,u:null,r:null,open:false,hiIn:false,hiOut:false,via:'direct'};this.lq=undefined;this.sq=0;this.rtt=0;this.resetSnaps();
+  this.rq=[];this.net={kind:'p2p',pc:null,u:null,r:null,open:false,hiIn:false,hiOut:false,via:'direct'};this.lq=undefined;this.sq=0;this.rtt=0;this.resetSnaps();
   let pc;try{pc=new RTCPeerConnection({iceServers:this.iceList()})}catch(e){this.useRelay();return}
   this.net.pc=pc;
   pc.onicecandidate=e=>{if(e.candidate)this.sig({k:'ice',c:e.candidate.toJSON()})};
@@ -150,9 +150,20 @@ const DUEL={
  hello(){const n=this.net;if(!n||n.hiOut)return;n.hiOut=true;const go=()=>{if(this.net!==n||n.hiIn||this.active)return;this.tx({t:'hi',v:1},true);this.later(go,700)};go()},
  tx(m,rel){const n=this.net;if(!n||!n.open)return;
   if(n.kind==='p2p'){const dc=rel?n.r:(n.u&&n.u.readyState==='open'?n.u:n.r);if(dc&&dc.readyState==='open')try{dc.send(JSON.stringify(m))}catch(e){}}
-  else if(this.room)this.room.send({type:'broadcast',event:'g',payload:m})},
+  else if(this.room){
+   /* the server relay limits how many messages each player may send per second; going over makes them queue up
+      for seconds (that was the 1-3 s ping). So everything waits for the next tick and goes out as one bundle,
+      8 a second; only rare important messages (round over, quit, vote, hello) go at once. */
+   const q=this.rq||(this.rq=[]);q.push(m);if(q.length>40)q.splice(0,q.length-40);
+   if(rel&&m.t!=='h')this.flushRelay()}},
+ flushRelay(){const q=this.rq;if(!q||!q.length||!this.room||!this.net||this.net.kind!=='relay')return;this.rq=[];
+  /* keep only the newest position update in a bundle */
+  let last=-1;for(let i=q.length-1;i>=0;i--)if(q[i].t==='s'){last=i;break}
+  const out=q.filter((x,i)=>x.t!=='s'||i===last);
+  this.room.send({type:'broadcast',event:'g',payload:out.length===1?out[0]:{t:'b',m:out}})},
  rx(m){if(!m||typeof m!=='object')return;this.lastRx=performance.now();
   switch(m.t){
+   case'b':if(Array.isArray(m.m))for(const x of m.m.slice(0,40))if(x&&x.t!=='b')this.rx(x);break;
    case'hi':if(!m.a)this.tx({t:'hi',v:1,a:1},true);if(!this.net.hiIn){this.net.hiIn=true;this.startVote()}break;
    case'v':if(this.voting&&MAPS.some(x=>x.id===m.m)){this.oppVote=m.m;this.renderVote();this.maybeResolve()}break;
    case'mp':if(this.voting&&this.role==='guest'&&MAPS.some(x=>x.id===m.m))this.reveal(m.m);break;
@@ -329,6 +340,7 @@ const DUEL={
   }
   if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;this.tx({t:'pi',n:Math.round(now)})}
   if(now-this.lastRx>15000&&this.state!=='done')this.oppLeft();
+  if(this.net&&this.net.kind==='relay')this.flushRelay();
  },
  /* how long to trust my own hits before their side confirms: about two round trips, at least 1.2 s */
  confirmMs(){return Math.max(1200,(this.rtt||300)*2.5)},
