@@ -47,13 +47,16 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 function holdJump(){if(spaceHeld&&P.ground&&MODE.cur==='play')doJump()}
 function doJump(){
  if(!P.ground){if(P.airLeft>0){P.airLeft--;P.vy=JUMP*.95;P.ff=false;SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
- let boost=1;if(P.slide>0){const f=1-P.slide/SLIDE_DUR;if(f>.45&&f<.9){boost=1.22;feed('Slide jump')}P.slide=0;P.slideCd=.25}
+ let boost=1;if(P.slide>0){const f=1-P.slide/SLIDE_DUR;if(f>.45&&f<.9){boost=1.22;feed('Slide jump')}P.slide=0;P.slideCd=SLIDE_REST}
  P.vel.multiplyScalar(boost);const sp=P.vel.length();if(sp>17)P.vel.multiplyScalar(17/sp);
  P.vy=JUMP;P.ground=false;SFX.jump();
 }
 const slideMin=()=>P.adsK>.3?3.2:6; // aiming/scoped slows you, so the slide threshold drops too
 function crouchPress(){if(!P.ground){P.ff=true;return}if(Math.hypot(P.vel.x,P.vel.z)>slideMin()&&P.slideCd<=0)startSlide()}
-function startSlide(){const sp=Math.hypot(P.vel.x,P.vel.z);if(sp<.1)return;const n=Math.max(sp+4,12.5);P.vel.multiplyScalar(n/sp);P.slide=SLIDE_DUR;P.slideCd=.35;SFX.slide()}
+/* one slide at a time: no new slide while sliding, then a short rest after it ends (SLIDE_REST), and the push never
+   stacks past SLIDE_MAX, so tapping C cannot chain slides forever or build up speed */
+const SLIDE_REST=.75,SLIDE_MAX=13.5;
+function startSlide(){if(P.slide>0||P.slideCd>0)return;const sp=Math.hypot(P.vel.x,P.vel.z);if(sp<.1)return;const n=Math.max(sp,Math.min(SLIDE_MAX,Math.max(sp+4,12.5)));P.vel.multiplyScalar(n/sp);P.slide=SLIDE_DUR;P.slideCd=SLIDE_DUR+SLIDE_REST;SFX.slide()}
 function swapTo(slot){if(P.cur===slot||P.sw>0)return;P.cur=slot;P.rl=0;P.burstLeft=0;P.fanLeft=0;P.sw=cw().equip||.55;hudAmmo()}
 function startReload(){const w=cw(),a=P.ammo[w.id];if(P.rl>0||a.mag>=w.mag||a.res<=0||P.sw>0)return;P.rl=w.reload;P.burstLeft=0;if(w.mag===1)tone(260,.14,'sine',.025,420);else SFX.reload();hudAmmo()}
 let semiReady=true;
