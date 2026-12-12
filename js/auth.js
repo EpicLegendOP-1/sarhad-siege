@@ -2,9 +2,8 @@
    Online: Supabase (js/config.js) keeps accounts, each player's save, the shared leaderboard, bans and the menu announcement.
    Offline (Supabase not reachable): everything is kept in this browser instead.
    The Admin test account is always kept in this browser only and never reaches the leaderboard. */
-/* the test account's password is only kept as a hash, never as text */
-const ADMIN_HASH='d7148979894cf2ceb51b201c3926a48518f42c9c949c3d423cc5754d9470b127';
-async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+/* The Admin login has no password in this code: the online database checks it, like any other account.
+   Control panel power comes only from the database's admins list, never from anything in this file. */
 const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg||'The server is taking too long. Try again.')),ms))]);
 const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kind:null,name:'',key:null,rec:null,save:NEW_SAVE(),ready:false,_q:{},_session:null,
  async init(){
@@ -68,9 +67,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
  },
  async login(name,pass){
   name=name.trim();
-  if(name.toLowerCase()==='admin'){if(await sha256hex('sarhad-siege/admin:'+pass)!==ADMIN_HASH)throw new Error('Wrong username or password.');
-   if(this.online)return this._adminOnline(pass);let rec=this._lget('local_admin');if(!rec){rec={name:'Admin',admin:true,save:NEW_SAVE(),created:Date.now()}}
-   rec.admin=true;rec.save=Object.assign(NEW_SAVE(),rec.save||{});rec.save.owned=ALL_WEAPONS.slice();rec.save.cash=Math.max(rec.save.cash,999999);this._lput('local_admin',rec);this._enter('test','local_admin',rec);return}
+  if(name.toLowerCase()==='admin'){if(!this.online)throw new Error('The Admin account needs the internet.');return this._adminOnline(pass)}
   if(this.online){
    if(!this.validName(name))throw new Error('Wrong username or password.');
    let r;try{r=await withTimeout(this.sb.auth.signInWithPassword({email:this._email(name),password:pass}),15000)}catch(e){throw new Error(this._authMsg(e))}
@@ -93,7 +90,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
   if(this.banned){await this.sb.auth.signOut().catch(()=>{});this.uid=null;this.isOwner=false;throw new Error('This account is banned from Sarhad Siege.')}
   const isAdminAcct=p.data.username.toLowerCase()==='admin';let save=p.data.save||{};
   if(isAdminAcct){save=Object.assign(NEW_SAVE(),save);save.owned=ALL_WEAPONS.slice();save.cash=Math.max(+save.cash||0,999999)}
-  this._enter('online',uid,{name:p.data.username,save,admin:isAdminAcct});this.loadMotd();await this.syncGifts(true);if(isAdminAcct)this.persist();
+  this._enter('online',uid,{name:p.data.username,save,admin:isAdminAcct});this.watchBan();this.loadMotd();await this.syncGifts(true);if(isAdminAcct)this.persist();
  },
  /* weapons the owner gave this player: add new ones, take back ones the owner removed */
  async syncGifts(quiet){if(this.kind!=='online'||!this.uid)return;
@@ -109,15 +106,18 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
   }catch(e){console.warn(e)}},
  loadMotd(){if(!this.online)return Promise.resolve();return this.sb.from('config').select('text').eq('key','motd').maybeSingle().then(r=>{if(!r.error){this.motd=r.data?String(r.data.text||''):'';if(MODE.cur==='menu')renderMenu()}},()=>{})},
  async _adminOnline(pass){ // the owner's Admin login is a real online account, so the database can give it the control panel
-  const email=this._email('Admin');let r;
-  try{r=await withTimeout(this.sb.auth.signInWithPassword({email,password:pass}),15000)}catch(e){throw new Error(this._authMsg(e))}
-  if(r.error&&/invalid login credentials/i.test(r.error.message)){
-   try{r=await withTimeout(this.sb.auth.signUp({email,password:pass,options:{data:{username:'Admin'}}}),15000)}catch(e){throw new Error(this._authMsg(e,true))}
-   if(r.error)throw new Error(/database error/i.test(r.error.message)?'The online Admin account could not be made. Run the Admin setup SQL in Supabase first.':this._authMsg(r.error,true));
-   if(!r.data.session)throw new Error('The online Admin account needs "Confirm email" turned off in Supabase.');
-  }else if(r.error)throw new Error(this._authMsg(r.error));
+  let r;try{r=await withTimeout(this.sb.auth.signInWithPassword({email:this._email('Admin'),password:pass}),15000)}catch(e){throw new Error(this._authMsg(e))}
+  if(r.error)throw new Error(this._authMsg(r.error));
   return this._enterOnline(r.data.user);
  },
+ /* a ban from the owner reaches a running game within seconds: the player is thrown out and signed out */
+ watchBan(){clearInterval(this._banT);this._banT=setInterval(()=>{if(this.kind!=='online'||!this.sb||!this.uid){clearInterval(this._banT);return}
+   this.sb.rpc('am_i_banned').then(r=>{if(r&&r.data===true)this.kick()},()=>{})},15000)},
+ isBanErr(e){return /banned/i.test(String(e&&e.message||e||''))},
+ kick(){if(this.kind!=='online')return;clearInterval(this._banT);
+  try{if(typeof DUEL!=='undefined'){if(DUEL.active)DUEL.teardown();else DUEL.cancel(true)}}catch(e){}
+  try{MATCH.state='done';clearActors()}catch(e){}try{document.exitPointerLock()}catch(e){}
+  this.logout();this.banned=true;try{for(const k in VM)VM[k].visible=false;toLogin()}catch(e){location.reload()}},
  claudeProfile(){return Promise.resolve(null)},
  loginClaude(){return Promise.reject(new Error('Claude sign-in is only in the Claude version of the game.'))},
  _enter(kind,key,rec){this.kind=kind;this.key=key;this.rec=rec;this.name=rec.name;this.save=Object.assign(NEW_SAVE(),rec.save||{});const s=this.save;s.owned=s.owned.filter(id=>ALL_WEAPONS.includes(id));for(const d of['ar','pistol'])if(!s.owned.includes(d))s.owned.push(d);
@@ -127,24 +127,35 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
    if(s.kind==='online'){if(!this.online||!this._session)return false;await this._enterOnline(this._session.user);return true}
    if(s.kind==='local'&&this.online)return false; // offline accounts are not used while the server is reachable
    const rec=this._lget(s.key);if(!rec)return false;this._enter(s.kind,s.key,rec);return true}catch(e){console.warn(e);return false}},
- logout(){this.giftNote='';if(this.kind==='online'&&this.sb)this.sb.auth.signOut().catch(()=>{});this.kind=null;this.key=null;this.rec=null;this.uid=null;this.isOwner=false;this.save=NEW_SAVE();try{localStorage.removeItem('ss_session')}catch(e){}},
+ logout(){this.giftNote='';clearInterval(this._banT);if(this.kind==='online'&&this.sb)this.sb.auth.signOut().catch(()=>{});this.kind=null;this.key=null;this.rec=null;this.uid=null;this.isOwner=false;this.save=NEW_SAVE();try{localStorage.removeItem('ss_session')}catch(e){}},
  _put(key,fn){ // one write at a time per account
   const prev=this._q[key]||Promise.resolve();const p=prev.then(fn,fn);this._q[key]=p.catch(()=>{});return p;
  },
  persist(){if(!this.key)return Promise.resolve();this.rec=Object.assign({},this.rec,{save:this.save,name:this.name});
   const key=this.key,kind=this.kind,save=JSON.parse(JSON.stringify(this.save)),rec=this.rec;
-  if(kind==='online')return this._put(key,async()=>{const r=await this.sb.from('profiles').update({save}).eq('id',key);if(r.error)throw r.error}).catch(e=>{feed('Could not save to the server');console.warn(e)});
+  if(kind==='online')return this._put(key,async()=>{const r=await this.sb.from('profiles').update({save}).eq('id',key).select('save').maybeSingle();if(r.error)throw r.error;
+   if(!r.data){const b=await this.sb.rpc('am_i_banned');if(b&&b.data===true)this.kick();return}
+   this._fix(save,r.data.save)}).catch(e=>{if(this.isBanErr(e))this.kick();else{feed('Could not save to the server');console.warn(e)}});
   this._lput(key,rec);if(kind==='local')this.submitScore();return Promise.resolve();
  },
+ /* the server checks every save: if it took money or items away (more than was really earned), show what it kept */
+ _fix(sent,got){if(!got||this.kind!=='online')return;const s=this.save;let changed=false;
+  if(+got.cash<+sent.cash){s.cash=Math.max(0,Math.min(s.cash,+got.cash||0));changed=true}
+  if(Array.isArray(got.owned)&&sent.owned.some(id=>!got.owned.includes(id))){s.owned=s.owned.filter(id=>got.owned.includes(id));changed=true}
+  for(const k of['strike','ammoLvl'])if((+got[k]||0)<(+sent[k]||0)){s[k]=+got[k]||0;changed=true}
+  if(!changed)return;if(!s.owned.includes(s.pri))s.pri='ar';if(!s.owned.includes(s.sec))s.sec='pistol';
+  if(typeof MODE!=='undefined'&&MODE.cur==='menu')renderMenu()},
  startMatch(){if(this.kind==='online')this._matchP=this.sb.rpc('start_match').then(r=>{if(r.error)console.warn('start_match',r.error)},e=>console.warn(e))},
  recordMatch(m){
   const s=this.save;s.cash+=m.cash;s.earned=(s.earned||0)+m.cash;s.dmg=Math.round((s.dmg||0)+(m.dmg||0));s.kills+=m.kills;s.games++;let newBest=false;
   if(m.score>s.best){s.best=m.score;newBest=true}
   if(m.won){s.maps++;if(!s.cleared.includes(m.map))s.cleared.push(m.map)}
-  this.persist();
   if(this.kind==='online'&&!(this.rec&&this.rec.admin)){const args={p_score:Math.round(m.score),p_kills:Math.round(m.kills),p_dmg:Math.round(m.dmg||0),p_cash:Math.round(m.cash),p_won:!!m.won};
-   (this._matchP||Promise.resolve()).then(()=>this.sb.rpc('record_match',args)).then(r=>{if(r.error)console.warn('record_match',r.error.message);LB_ROWS=null},e=>console.warn(e))}
-  else this.submitScore();
+   // the server must count the match money before the save that holds it arrives
+   const mp=this._matchP||Promise.resolve();
+   this._put(this.key,()=>mp.then(()=>this.sb.rpc('record_match',args)).then(r=>{if(r.error){console.warn('record_match',r.error.message);if(this.isBanErr(r.error))this.kick()}LB_ROWS=null},e=>console.warn(e)));
+   this.persist()}
+  else{this.persist();this.submitScore()}
   return{newBest};
  },
  submitScore(){ // offline only: the online leaderboard is updated by the server when a match ends
@@ -163,8 +174,8 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
  /* ---------- owner tools (the database only allows these for accounts in the admins table) ---------- */
  async adminData(){const[rows,b]=await Promise.all([this.topRows('best',100),this.sb.from('bans').select('user_id,name,best,created_at').order('created_at',{ascending:false})]);
   if(b.error)throw b.error;return{rows,bans:b.data.map(x=>({id:x.user_id,name:x.name,best:x.best,t:Date.parse(x.created_at)}))}},
- async adminBan(id,r){const a=await this.sb.from('bans').insert({user_id:id,name:r.name||'Player',best:+r.best||0});if(a.error&&a.error.code!=='23505')throw a.error;const d=await this.sb.from('leaderboard').delete().eq('id',id);if(d.error)throw d.error},
- async adminUnban(id){const r=await this.sb.from('bans').delete().eq('user_id',id);if(r.error)throw r.error},
+ async adminBan(id){const r=await this.sb.rpc('admin_ban',{p_user:id});if(r.error)throw r.error},
+ async adminUnban(id){const r=await this.sb.rpc('admin_unban',{p_user:id});if(r.error)throw r.error},
  async adminDelScore(id){const r=await this.sb.from('leaderboard').delete().eq('id',id);if(r.error)throw r.error},
  async adminFind(name){name=String(name||'').trim();if(!this.validName(name))throw new Error('Type a username: 3 to 16 letters, numbers or _.');
   const r=await this.sb.from('profiles').select('id,username').ilike('username',name.replace(/_/g,'\\_'));if(r.error)throw r.error;

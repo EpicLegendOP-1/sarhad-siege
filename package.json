@@ -1,0 +1,13 @@
+{
+  "name": "sarhad-siege",
+  "private": true,
+  "description": "Sarhad Siege by Epic Studios. All rights reserved.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "4.1.1",
+    "terser": "5.36.0"
+  }
+}

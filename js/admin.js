@@ -2,10 +2,10 @@
    Bans, score removal and the menu announcement live in Supabase; its security rules only let admins change them. */
 const ADMIN={timer:null,rows:[],bans:[],arm:null,
  open(){if(!AUTH.isOwner||!AUTH.online)return;show('admin');this.render();this.refresh();clearInterval(this.timer);this.timer=setInterval(()=>{if(!$('admin').classList.contains('on')){clearInterval(this.timer);return}this.refresh()},10000)},
- async refresh(){try{const d=await AUTH.adminData();this.rows=d.rows;this.bans=d.bans;this.render()}catch(e){console.warn(e);this.msg('Could not load players.')}},
+ async refresh(){try{const d=await AUTH.adminData();this.rows=d.rows;this.bans=d.bans;this.render();if(this.gp)this.renderGive()}catch(e){console.warn(e);this.msg('Could not load players.')}},
  msg(t){$('adMsg').textContent=t},
  confirmFirst(key,btn){if(this.arm===key){this.arm=null;return true}this.arm=key;btn.textContent='Sure?';btn.classList.add('warn');setTimeout(()=>{if(this.arm===key){this.arm=null;this.render()}},3000);return false},
- async ban(id){const r=this.rows.find(x=>x.id===id)||{};try{await AUTH.adminBan(id,r);this.msg((r.name||'Player')+' is banned.')}catch(e){this.msg('Ban failed: '+(e.message||e))}this.refresh()},
+ async ban(id){const r=this.rows.find(x=>x.id===id)||(this.gp&&this.gp.id===id?{name:this.gp.name}:{});try{await AUTH.adminBan(id);this.msg((r.name||'Player')+' is banned. Their account is locked and they get thrown out of the game within 15 seconds.')}catch(e){this.msg('Ban failed: '+(e.message||e))}this.refresh()},
  async unban(id){try{await AUTH.adminUnban(id);this.msg('Player unbanned.')}catch(e){this.msg('Unban failed.')}this.refresh()},
  async del(id){try{await AUTH.adminDelScore(id);this.msg('Score removed.')}catch(e){this.msg('Could not remove the score.')}this.refresh()},
  async saveMotd(clear){const text=clear?'':$('adMotd').value.trim().slice(0,200);const prev=AUTH.motd;AUTH.motd=text;try{await AUTH.adminMotd(text);if(clear)$('adMotd').value='';this.msg(text?'Announcement saved. Players see it on the main menu.':'Announcement cleared.')}catch(e){AUTH.motd=prev;this.msg('Could not save the announcement.')}},
@@ -13,7 +13,8 @@ const ADMIN={timer:null,rows:[],bans:[],arm:null,
  async find(name){this.gp=null;this.renderGive();$('adGive').innerHTML='<p class="note">Looking…</p>';try{this.gp=await AUTH.adminFind(name);this.renderGive()}catch(e){$('adGive').innerHTML='<p class="note">'+esc(e.message||'Could not find that player.')+'</p>'}},
  async give(w,on){const p=this.gp;if(!p)return;try{if(on){await AUTH.adminGive(p.id,w);if(!p.gifts.includes(w))p.gifts.push(w);this.msg(W(w).name+' given to '+p.name+'. They get it next time they open the menu.')}else{await AUTH.adminTake(p.id,w);p.gifts=p.gifts.filter(x=>x!==w);this.msg(W(w).name+' taken back from '+p.name+'.')}}catch(e){this.msg('Could not change weapons: '+(e&&e.message||'try again'))}this.renderGive()},
  renderGive(){const p=this.gp;if(!p){$('adGive').innerHTML='';return}
-  $('adGive').innerHTML='<p class="note">Weapons for <b>'+esc(p.name)+'</b>. Given weapons are free for them. Taking one back removes it only if you gave it.</p>'+
+  const isBanned=this.bans.some(b=>b.id===p.id);
+  $('adGive').innerHTML='<div class="w"><b>'+esc(p.name)+'</b><div class="act">'+(p.id===AUTH.uid?'':isBanned?'<button class="btn sm" data-unban="'+esc(p.id)+'">Unban</button>':'<button class="btn sm warn" data-ban="'+esc(p.id)+'">Ban account</button>')+'</div><span class="st">'+(isBanned?'Banned':'Account')+'</span></div><p class="note">Weapons for <b>'+esc(p.name)+'</b>. Given weapons are free for them. Taking one back removes it only if you gave it.</p>'+
    WEAPONS.filter(w=>w.price>0).map(w=>{const has=p.gifts.includes(w.id);return '<div class="w"><b>'+esc(w.name)+'</b><div class="act"><button class="btn sm'+(has?'':' pri')+'" data-gw="'+w.id+'" data-on="'+(has?0:1)+'">'+(has?'Take back':'Give')+'</button></div><span class="st">'+(w.slot==='pri'?'Primary':'Secondary')+(has?' · given':'')+'</span></div>'}).join('')},
  render(){
   if(!$('admin').classList.contains('on'))return;
