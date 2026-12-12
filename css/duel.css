@@ -72,3 +72,10 @@ body.induel #hHp,body.induel #hTop,body.induel #hCash,body.induel #boss{display:
 #oDuel .dres>b{font:700 56px/1 Teko,sans-serif;color:#fff}#oDuel .dres>span{font:600 40px/1 Teko,sans-serif;color:#7d8a96}
 #oDuel .dres .dchip.op{flex-direction:row-reverse}
 #over.dwin #oT{color:var(--go)}#over.dlose #oT{color:#ff6a55}
+/* map pictures on the vote cards (pictures of the real maps, rendered from the game) */
+.vmap{min-height:200px}
+.vmap .vimg{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .4s ease-out;pointer-events:none}
+.vmap .vimg+.vart{display:none}
+.vmap:hover .vimg,.vmap.mine .vimg{transform:scale(1.06)}
+@media (max-width:760px){.vmap{min-height:150px}}
+.dguns{display:grid;gap:2px;margin:0}.dguns b{font:600 22px/1.1 Teko,sans-serif;letter-spacing:.04em;color:var(--sand,#e9d7b0)}.dguns small{font-size:12px;color:#aab6c0}
