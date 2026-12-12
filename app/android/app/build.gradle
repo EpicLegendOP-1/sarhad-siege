@@ -16,10 +16,10 @@ android {
     namespace = "com.epicstudios.sarhadsiege"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.epicstudios.sarhadsiege"
+        applicationId "sarhadsiege2.vercel.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode 10
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
