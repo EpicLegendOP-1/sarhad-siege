@@ -325,17 +325,28 @@ const DUEL={
    else{const L=B[B.length-1],ex=clamp((rt-L.ts)/1000,0,.12);x=L.x+(L.vx||0)*ex;y=L.y;z=L.z+(L.vz||0)*ex;yw=L.yw}}
   const k=Math.min(1,dt*30);
   if(!e.tgt||Math.hypot(x-g.x,z-g.z)>8){g.set(x,y,z);e.yaw=yw+Math.PI}else{g.x+=(x-g.x)*k;g.y+=(y-g.y)*k;g.z+=(z-g.z)*k;e.yaw=this.lerpYaw(e.yaw,yw+Math.PI,k)}
-  e.tgt=1;e.walk=Math.hypot(s.vx||0,s.vz||0);e.g.rotation.y=e.yaw;const k2=Math.min(1,dt*14);e.body.scale.y=lerp(e.body.scale.y,s.c?.66:1,k2);
-  e.arms[1].rotation.x=-1.45-(s.pt||0)*.8;
-  animateLegs(e,dt);
+  e.tgt=1;e.walk=Math.hypot(s.vx||0,s.vz||0);e.g.rotation.y=e.yaw;
+  e.air=y>.05;  /* keep their jump height (the walk animation would otherwise pin them to the floor) */
+  animateLegs(e,dt);this.pose(e,s,dt);
   if(this.state==='fight'||this.state==='count'){const dead=(s.r===this.round&&s.hp<=0)||this.predKill===this.round;e.g.visible=!dead}
  },
+ /* Body poses on the rival, eased in and out so nothing snaps:
+    slide = hips drop to the ground, torso leans back, both legs stretch forward along the floor (one higher), the gun stays
+    level on you, dust kicks up behind; crouch = hips drop, one knee forward and one back, slight forward lean. */
+ pose(e,s,dt){const k=Math.min(1,dt*12),sl=(e._sl=lerp(e._sl||0,s.sl?1:0,k)),cr=(e._cr=lerp(e._cr||0,s.c&&!s.sl?1:0,k));
+  const b=e.body;b.scale.y=1;b.rotation.x=-.6*sl+.14*cr;b.position.z=.1*sl;b.position.y=-.45*sl-.26*cr;
+  if(sl>.02||cr>.02){const L=e.legs;L[0].rotation.x=lerp(L[0].rotation.x,-.85,sl)-.62*cr;L[1].rotation.x=lerp(L[1].rotation.x,-.55,sl)+.5*cr}
+  e.arms[1].rotation.x=-1.45-(s.pt||0)*.8+.6*sl-.14*cr;
+  /* slide start: the slide sound (quieter far away) and a dust trail */
+  if(s.sl&&!e._slOn){e._slOn=1;const d=e.g.position.distanceTo(P.pos);if(d<35&&MG){const v=MG.gain.value;MG.gain.value=v*clamp(1.2-d/35,.2,1);SFX.slide();MG.gain.value=v}}
+  if(!s.sl)e._slOn=0;
+  if(sl>.5&&e.g.visible){e._dust=(e._dust||0)-dt;if(e._dust<=0){e._dust=.06;slideDust(e.g.position)}}},
  /* ---------- my side: send state, shots, hits ---------- */
  netTick(){
   if(!this.net)return;if(this.active)this.checkClock();const now=performance.now();
   if(!this.rival){if(now-(this._pg||0)>1000){this._pg=now;this.tx({t:'pg'})}}
   else if(this.state!=='done'){
-   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,hp:Math.ceil(P.hp)});
+   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,sl:P.slide>0&&P.ground?1:0,hp:Math.ceil(P.hp)});
    const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?30:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
   }
   if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;this.tx({t:'pi',n:Math.round(now)})}
@@ -391,6 +402,14 @@ setInterval(()=>{if(DUEL.active&&(MODE.cur==='play'||MODE.cur==='pause'))DUEL.ba
 /* end screen: the duel scoreboard only shows after a duel */
 {const _es=endScreen;endScreen=function(...a){$('oDuel').hidden=true;$('over').classList.remove('dwin','dlose');return _es(...a)}}
 const RPROJ=[];
+/* soft dust puffs for the rival's slide (a small reused pool, nothing is created during the fight) */
+const DUST=[];let dustI=0,DUST_T=null;
+function slideDust(at){if(SETTINGS.gfx==='low')return;
+ if(!DUST_T){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(215,200,175,.7)');r.addColorStop(.55,'rgba(200,185,160,.3)');r.addColorStop(1,'rgba(200,185,160,0)');g.fillStyle=r;g.fillRect(0,0,64,64);DUST_T=new THREE.CanvasTexture(c)}
+ if(!DUST.length)for(let i=0;i<16;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:DUST_T,transparent:true,depthWrite:false,opacity:0,color:0xd8cbb0}));sp.visible=false;sp.renderOrder=3;scene.add(sp);DUST.push({sp,t:0,life:1,v:new V3()})}
+ const d=DUST[dustI];dustI=(dustI+1)%DUST.length;d.t=0;d.life=.55+Math.random()*.35;d.sp.position.set(at.x+rand(-.25,.25),.15,at.z+rand(-.25,.25));d.v.set(rand(-.4,.4),.45+Math.random()*.3,rand(-.4,.4));d.sp.material.rotation=Math.random()*6;d.sp.visible=true}
+function tickDust(dt){for(const d of DUST){if(!d.sp.visible)continue;d.t+=dt;const f=d.t/d.life;if(f>=1){d.sp.visible=false;continue}
+ d.sp.position.addScaledVector(d.v,dt);d.v.multiplyScalar(1-dt*2);d.sp.scale.setScalar(.35+f*1.1);d.sp.material.opacity=.5*(1-f)*Math.min(1,d.t*15)}}
 function updateRemoteProj(dt){for(let i=RPROJ.length-1;i>=0;i--){const p=RPROJ[i],q=p.g.position;p.v.y-=p.grav*dt;q.addScaledVector(p.v,dt);p.t-=dt;p.g.lookAt(q.clone().add(p.v));
  if(p.t<=0||q.y<=.05||pointInSolid(q)||Math.abs(q.x)>MAP.bx||Math.abs(q.z)>MAP.bz||q.distanceTo(new V3(P.pos.x,P.pos.y+.9,P.pos.z))<.7){
   if(p.k==='grenade'){SFX.boom();const s=glowSprite(0xff8a3a,1);s.position.copy(q).setY(Math.max(q.y,.6));scene.add(s);FX.push({o:s,t:.45,T:.45,r:10.8,grow:1,kill(){scene.remove(s);s.material.dispose()}});debris(q.clone().setY(.3),0x6a5a48,8);
@@ -406,7 +425,7 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
   if(ok&&DUEL.active&&!w.proj){const cb=camBasis();DUEL.tx({t:'f',w:w.id,d:[+cb.f.x.toFixed(3),+cb.f.y.toFixed(3),+cb.f.z.toFixed(3)]})}return ok}}
 {const _lp=launchProj;launchProj=function(w,cb,muzzle){_lp(w,cb,muzzle);if(DUEL.active){const p=PPROJ[PPROJ.length-1];if(p)DUEL.tx({t:'p',k:p.kind,o:[+p.g.position.x.toFixed(2),+p.g.position.y.toFixed(2),+p.g.position.z.toFixed(2)],v:[+p.v.x.toFixed(2),+p.v.y.toFixed(2),+p.v.z.toFixed(2)],g:p.grav},true)}}}
 {const _ph=projHit;projHit=function(p,q,e){DUEL._w=p.w.id;const r=_ph(p,q,e);DUEL._w='flare';return r}}
-{const _up=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){DUEL._w='flare';_up(dt);DUEL._w=null;updateRemoteProj(dt)}}
+{const _up=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){DUEL._w='flare';_up(dt);DUEL._w=null;updateRemoteProj(dt);tickDust(dt)}}
 {const _pd=playerDown;playerDown=function(){if(MATCH.mode==='duel'){DUEL.iDied(false);return}_pd()}}
 {const _ht=hudTop;hudTop=function(){if(MATCH.mode==='duel'){DUEL.hud();return}_ht()}}
 {const _ba=buyAmmo;buyAmmo=function(){if(MATCH.mode==='duel'){feed('No shop in duels: ammo refills every round');return}_ba()}}
