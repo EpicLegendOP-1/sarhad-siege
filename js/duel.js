@@ -115,7 +115,7 @@ const DUEL={
  /* forget the other player's timing (new link = new delay) */
  resetSnaps(){this.sbuf=[];this.off=undefined;this.jit=0},
  connect(){
-  this.net={kind:'p2p',pc:null,u:null,r:null,open:false,hiIn:false,hiOut:false,via:'direct'};this.lq=undefined;this.sq=0;this.rtt=0;this.resetSnaps();
+  this.rq=[];this.net={kind:'p2p',pc:null,u:null,r:null,open:false,hiIn:false,hiOut:false,via:'direct'};this.lq=undefined;this.sq=0;this.rtt=0;this.resetSnaps();
   let pc;try{pc=new RTCPeerConnection({iceServers:this.iceList()})}catch(e){this.useRelay();return}
   this.net.pc=pc;
   pc.onicecandidate=e=>{if(e.candidate)this.sig({k:'ice',c:e.candidate.toJSON()})};
@@ -150,9 +150,20 @@ const DUEL={
  hello(){const n=this.net;if(!n||n.hiOut)return;n.hiOut=true;const go=()=>{if(this.net!==n||n.hiIn||this.active)return;this.tx({t:'hi',v:1},true);this.later(go,700)};go()},
  tx(m,rel){const n=this.net;if(!n||!n.open)return;
   if(n.kind==='p2p'){const dc=rel?n.r:(n.u&&n.u.readyState==='open'?n.u:n.r);if(dc&&dc.readyState==='open')try{dc.send(JSON.stringify(m))}catch(e){}}
-  else if(this.room)this.room.send({type:'broadcast',event:'g',payload:m})},
+  else if(this.room){
+   /* the server relay limits how many messages each player may send per second; going over makes them queue up
+      for seconds (that was the 1-3 s ping). So everything waits for the next tick and goes out as one bundle,
+      8 a second; only rare important messages (round over, quit, vote, hello) go at once. */
+   const q=this.rq||(this.rq=[]);q.push(m);if(q.length>40)q.splice(0,q.length-40);
+   if(rel&&m.t!=='h')this.flushRelay()}},
+ flushRelay(){const q=this.rq;if(!q||!q.length||!this.room||!this.net||this.net.kind!=='relay')return;this.rq=[];
+  /* keep only the newest position update in a bundle */
+  let last=-1;for(let i=q.length-1;i>=0;i--)if(q[i].t==='s'){last=i;break}
+  const out=q.filter((x,i)=>x.t!=='s'||i===last);
+  this.room.send({type:'broadcast',event:'g',payload:out.length===1?out[0]:{t:'b',m:out}})},
  rx(m){if(!m||typeof m!=='object')return;this.lastRx=performance.now();
   switch(m.t){
+   case'b':if(Array.isArray(m.m))for(const x of m.m.slice(0,40))if(x&&x.t!=='b')this.rx(x);break;
    case'hi':if(!m.a)this.tx({t:'hi',v:1,a:1},true);if(!this.net.hiIn){this.net.hiIn=true;this.startVote()}break;
    case'v':if(this.voting&&MAPS.some(x=>x.id===m.m)){this.oppVote=m.m;this.renderVote();this.maybeResolve()}break;
    case'mp':if(this.voting&&this.role==='guest'&&MAPS.some(x=>x.id===m.m))this.reveal(m.m);break;
@@ -235,7 +246,7 @@ const DUEL={
   for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
   for(const f of FIRES)scene.remove(f.g);FIRES.length=0;
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
-  this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];mouseL=mouseR=false;P.adsK=0;$('scope').classList.remove('on');
+  this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];this.predKill=0;this.hitT=0;mouseL=mouseR=false;P.adsK=0;$('scope').classList.remove('on');
   this.sendLoadout();hudHp();hudAmmo();this.hud();
   const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
   bigMsg('Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
@@ -243,7 +254,7 @@ const DUEL={
  },
  roundOver(iWon,head,why){
   if(this.state!=='fight')return;this.state='round';const tm=why==='time'?'Time up · ':'';let banner='';
-  if(iWon){this.my++;if(!tm){MATCH.kills++;SFX.kill();hitmark(!!head,true);const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
+  if(iWon){this.my++;if(!tm){MATCH.kills++;if(this.predKill!==this.round){SFX.kill();hitmark(!!head,true)}const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
    banner=tm+'You took Round '+this.round+(head?' · headshot':'');
    bigMsg(tm+'You took the round'+(head?' · headshot':''),'You '+this.my+' · '+this.opp.name+' '+this.their)}
   else{this.their++;this.lockAt=[P.pos.x,P.pos.z];
@@ -397,7 +408,11 @@ const DUEL={
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));tag.scale.set(1.6,.4,1);tag.position.y=2.45;tag.renderOrder=5;e.g.add(tag);
   this.rival=e;return e},
  /* the rival's health comes from their own updates; an update from an older round never counts */
- syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;if(s.r===this.round)e.hp=s.hp;else if(s.r<this.round&&this.state!=='round'&&this.state!=='loadout')e.hp=150},
+ syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;
+  /* right after my hits their updates can still show the old health (they were sent before my hit arrived), so keep the lower one for a moment */
+  if(s.r===this.round){if(this.state==='fight'&&performance.now()-(this.hitT||0)<this.confirmMs())e.hp=Math.min(e.hp,s.hp);else e.hp=s.hp;
+   if(this.predKill===this.round&&e.hp>0&&performance.now()-this.hitT>=this.confirmMs())this.predKill=0}  /* the kill never came: show them again */
+  else if(s.r<this.round&&this.state!=='round'&&this.state!=='loadout')e.hp=150},
  lerpYaw(a,b,k){let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*k},
  /* Smooth movement: every update carries the sender's clock. The rival is drawn a little in the past (about two
     updates plus the network's wobble), sliding between two real updates, so it never stutters or jumps.
@@ -422,23 +437,42 @@ const DUEL={
    else{const L=B[B.length-1],ex=clamp((rt-L.ts)/1000,0,.12);x=L.x+(L.vx||0)*ex;y=L.y;z=L.z+(L.vz||0)*ex;yw=L.yw}}
   const k=Math.min(1,dt*30);
   if(!e.tgt||Math.hypot(x-g.x,z-g.z)>8){g.set(x,y,z);e.yaw=yw+Math.PI}else{g.x+=(x-g.x)*k;g.y+=(y-g.y)*k;g.z+=(z-g.z)*k;e.yaw=this.lerpYaw(e.yaw,yw+Math.PI,k)}
-  e.tgt=1;e.walk=Math.hypot(s.vx||0,s.vz||0);e.g.rotation.y=e.yaw;const k2=Math.min(1,dt*14);e.body.scale.y=lerp(e.body.scale.y,s.c?.66:1,k2);
-  e.arms[1].rotation.x=-1.45-(s.pt||0)*.8;
-  animateLegs(e,dt);
-  if(this.state==='fight'||this.state==='count'){const dead=s.r===this.round&&s.hp<=0;e.g.visible=!dead}
+  e.tgt=1;e.walk=Math.hypot(s.vx||0,s.vz||0);e.g.rotation.y=e.yaw;
+  e.air=y>.05;  /* keep their jump height (the walk animation would otherwise pin them to the floor) */
+  animateLegs(e,dt);this.pose(e,s,dt);
+  if(this.state==='fight'||this.state==='count'){const dead=(s.r===this.round&&s.hp<=0)||this.predKill===this.round;e.g.visible=!dead}
  },
+ /* Body poses on the rival, eased in and out so nothing snaps:
+    slide = hips drop to the ground, torso leans back, both legs stretch forward along the floor (one higher), the gun stays
+    level on you, dust kicks up behind; crouch = hips drop, one knee forward and one back, slight forward lean. */
+ pose(e,s,dt){const k=Math.min(1,dt*12),sl=(e._sl=lerp(e._sl||0,s.sl?1:0,k)),cr=(e._cr=lerp(e._cr||0,s.c&&!s.sl?1:0,k));
+  const b=e.body;b.scale.y=1;b.rotation.x=-.6*sl+.14*cr;b.position.z=.1*sl;b.position.y=-.45*sl-.26*cr;
+  if(sl>.02||cr>.02){const L=e.legs;L[0].rotation.x=lerp(L[0].rotation.x,-.85,sl)-.62*cr;L[1].rotation.x=lerp(L[1].rotation.x,-.55,sl)+.5*cr}
+  e.arms[1].rotation.x=-1.45-(s.pt||0)*.8+.6*sl-.14*cr;
+  /* slide start: the slide sound (quieter far away) and a dust trail */
+  if(s.sl&&!e._slOn){e._slOn=1;const d=e.g.position.distanceTo(P.pos);if(d<35&&MG){const v=MG.gain.value;MG.gain.value=v*clamp(1.2-d/35,.2,1);SFX.slide();MG.gain.value=v}}
+  if(!s.sl)e._slOn=0;
+  if(sl>.5&&e.g.visible){e._dust=(e._dust||0)-dt;if(e._dust<=0){e._dust=.06;slideDust(e.g.position)}}},
  /* ---------- my side: send state, shots, hits ---------- */
  netTick(){
   if(!this.net)return;if(this.active)this.checkClock();const now=performance.now();
   if(!this.rival){if(now-(this._pg||0)>1000){this._pg=now;this.tx({t:'pg'})}}
   else if(this.state!=='done'){
-   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,lp:loadout.pri,ls:loadout.sec,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,hp:Math.ceil(P.hp)});
+   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,lp:loadout.pri,ls:loadout.sec,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,sl:P.slide>0&&P.ground?1:0,hp:Math.ceil(P.hp)});
    const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?30:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
   }
   if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;this.tx({t:'pi',n:Math.round(now)})}
   if(now-this.lastRx>15000&&this.state!=='done')this.oppLeft();
+  if(this.net&&this.net.kind==='relay')this.flushRelay();
  },
+ /* how long to trust my own hits before their side confirms: about two round trips, at least 1.2 s */
+ confirmMs(){return Math.max(1200,(this.rtt||300)*2.5)},
  outHit(e,d,head){if(this.state!=='fight'||!(d>0))return;dmgNum(e,d,head);e.hurt=.1;
+  /* show the hit straight away: their health bar drops now, and a killing shot drops them now (sound, hit marker, they vanish).
+     Their own game still decides if the hit counts (anti-cheat unchanged); if it does not, they reappear. */
+  this.hitT=performance.now();e.hp=Math.max(0,e.hp-d);
+  if(e.hp<=0&&this.predKill!==this.round){this.predKill=this.round;SFX.kill();hitmark(!!head,true);spark(e.g.position.clone().setY(1.2),0x50e0ff,8);e.g.visible=false}
+  this.hud();
   const a=this.acc||(this.acc={d:0,hd:false,w:this._w||cw().id,t0:performance.now()});a.d+=d;a.hd=a.hd||!!head},
  inHit(m){
   if(this.state!=='fight'||m.r!==this.round||!(m.d>0))return;
@@ -480,6 +514,14 @@ setInterval(()=>{if(DUEL.active&&(MODE.cur==='play'||MODE.cur==='pause'))DUEL.ba
 /* end screen: the duel scoreboard only shows after a duel */
 {const _es=endScreen;endScreen=function(...a){$('oDuel').hidden=true;$('over').classList.remove('dwin','dlose');return _es(...a)}}
 const RPROJ=[];
+/* soft dust puffs for the rival's slide (a small reused pool, nothing is created during the fight) */
+const DUST=[];let dustI=0,DUST_T=null;
+function slideDust(at){if(SETTINGS.gfx==='low')return;
+ if(!DUST_T){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(215,200,175,.7)');r.addColorStop(.55,'rgba(200,185,160,.3)');r.addColorStop(1,'rgba(200,185,160,0)');g.fillStyle=r;g.fillRect(0,0,64,64);DUST_T=new THREE.CanvasTexture(c)}
+ if(!DUST.length)for(let i=0;i<16;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:DUST_T,transparent:true,depthWrite:false,opacity:0,color:0xd8cbb0}));sp.visible=false;sp.renderOrder=3;scene.add(sp);DUST.push({sp,t:0,life:1,v:new V3()})}
+ const d=DUST[dustI];dustI=(dustI+1)%DUST.length;d.t=0;d.life=.55+Math.random()*.35;d.sp.position.set(at.x+rand(-.25,.25),.15,at.z+rand(-.25,.25));d.v.set(rand(-.4,.4),.45+Math.random()*.3,rand(-.4,.4));d.sp.material.rotation=Math.random()*6;d.sp.visible=true}
+function tickDust(dt){for(const d of DUST){if(!d.sp.visible)continue;d.t+=dt;const f=d.t/d.life;if(f>=1){d.sp.visible=false;continue}
+ d.sp.position.addScaledVector(d.v,dt);d.v.multiplyScalar(1-dt*2);d.sp.scale.setScalar(.35+f*1.1);d.sp.material.opacity=.5*(1-f)*Math.min(1,d.t*15)}}
 function updateRemoteProj(dt){for(let i=RPROJ.length-1;i>=0;i--){const p=RPROJ[i],q=p.g.position;p.v.y-=p.grav*dt;q.addScaledVector(p.v,dt);p.t-=dt;p.g.lookAt(q.clone().add(p.v));
  if(p.t<=0||q.y<=.05||pointInSolid(q)||Math.abs(q.x)>MAP.bx||Math.abs(q.z)>MAP.bz||q.distanceTo(new V3(P.pos.x,P.pos.y+.9,P.pos.z))<.7){
   if(p.k==='grenade'){SFX.boom();const s=glowSprite(0xff8a3a,1);s.position.copy(q).setY(Math.max(q.y,.6));scene.add(s);FX.push({o:s,t:.45,T:.45,r:10.8,grow:1,kill(){scene.remove(s);s.material.dispose()}});debris(q.clone().setY(.3),0x6a5a48,8);
@@ -495,7 +537,7 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
   if(ok&&DUEL.active&&!w.proj){const cb=camBasis();DUEL.tx({t:'f',w:w.id,d:[+cb.f.x.toFixed(3),+cb.f.y.toFixed(3),+cb.f.z.toFixed(3)]})}return ok}}
 {const _lp=launchProj;launchProj=function(w,cb,muzzle){_lp(w,cb,muzzle);if(DUEL.active){const p=PPROJ[PPROJ.length-1];if(p)DUEL.tx({t:'p',k:p.kind,o:[+p.g.position.x.toFixed(2),+p.g.position.y.toFixed(2),+p.g.position.z.toFixed(2)],v:[+p.v.x.toFixed(2),+p.v.y.toFixed(2),+p.v.z.toFixed(2)],g:p.grav},true)}}}
 {const _ph=projHit;projHit=function(p,q,e){DUEL._w=p.w.id;const r=_ph(p,q,e);DUEL._w='flare';return r}}
-{const _up=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){DUEL._w='flare';_up(dt);DUEL._w=null;updateRemoteProj(dt)}}
+{const _up=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){DUEL._w='flare';_up(dt);DUEL._w=null;updateRemoteProj(dt);tickDust(dt)}}
 {const _pd=playerDown;playerDown=function(){if(MATCH.mode==='duel'){DUEL.iDied(false);return}_pd()}}
 {const _ht=hudTop;hudTop=function(){if(MATCH.mode==='duel'){DUEL.hud();return}_ht()}}
 {const _ba=buyAmmo;buyAmmo=function(){if(MATCH.mode==='duel'){feed('No shop in duels: ammo refills every round');return}_ba()}}
