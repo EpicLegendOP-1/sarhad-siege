@@ -30,6 +30,7 @@ function vcMat(src){ /* same material, colour taken from each vertex instead of 
  const sf=src.userData.surf,key=SETTINGS.gfx+'|'+(sf?sf.join('|'):src.isMeshLambertMaterial&&src.map===TEX.wall?'wall':src.uuid);
  if(VCM[key])return VCM[key];
  const m=sf?surfMat(sf[0],0xffffff,{flat:sf[1]}).clone():src.clone();m.vertexColors=true;m.color.setHex(0xffffff);
+ if(sf){m.userData={surf:sf};addDetail(m,sf[0])} /* a copy does not keep the close-up detail hook, so add it again */
  return VCM[key]=m}
 function canJoin(o){const m=o.material;return o.isMesh&&!o.isInstancedMesh&&(o.visible||o.userData.hid)&&m&&!Array.isArray(m)&&m.visible!==false&&!m.transparent&&!o.userData.joined&&o!==ground}
 function joinWorld(){

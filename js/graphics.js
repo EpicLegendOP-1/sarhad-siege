@@ -67,10 +67,45 @@ function makeSurfaces(N){
   const f=fbm(N,6,4,63),st=fbm(N,4,3,64),h=new Float32Array(N*N),a=new Float32Array(N*N);
   for(let i=0;i<N*N;i++){h[i]=f[i]*.04;a[i]=.94+(f[i]-.5)*.05-(st[i]>.7?(st[i]-.7)*1.1:0)}
   out.paint={map:albedoTex(N,a),normal:normalTex(N,h,1.5*s),rough:.4,metal:.3,T:2}}
+ { /* wooden planks with grain and dark seams (crates) */
+  const f=fbm(N,4,4,101),gr=fbm(N,16,4,102),h=new Float32Array(N*N),a=new Float32Array(N*N),P=N/4;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,py=y%P,e=Math.min(py,P-py),pl=y/P|0,seam=e<1.6*s,
+   st=.5+.5*Math.sin((x/N*2+gr[i]*1.3+pl*.31)*Math.PI*18),bev=e<5*s?(5*s-e)/(5*s):0;
+   h[i]=.55+st*.12+f[i]*.12-(seam?.55:bev*.18);a[i]=.84+(st-.5)*.15+(f[i]-.5)*.16+((pl*37)%5-2)*.03-(seam?.32:bev*.06)}
+  blobs(N,h,a,Math.round(10*s*s),1*s,2.4*s,103,-.25,-.35); /* knots */
+  out.wood={map:albedoTex(N,a),normal:normalTex(N,h,2.4*s),rough:.82,T:1.6}}
+ { /* woven sack cloth (sandbags) */
+  const f=fbm(N,4,4,111),g=fbm(N,32,2,112),h=new Float32Array(N*N),a=new Float32Array(N*N),W=N/48;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,cx=(x/W|0),cy=(y/W|0),u=(x%W)/W,v=(y%W)/W,over=(cx+cy)%2,
+   t=over?Math.sin(u*Math.PI):Math.sin(v*Math.PI);h[i]=t*.5+g[i]*.2+f[i]*.2;a[i]=.8+(t-.5)*.14+(f[i]-.5)*.22+(g[i]-.5)*.08}
+  out.cloth={map:albedoTex(N,a),normal:normalTex(N,h,2*s),rough:.96,T:.9}}
  /* large-scale patchiness so the ground never looks like one repeated tile */
  out.macro=albedoTex(128,fbm(128,2,4,71));
  return out}
 function surfaces(){const N=gq().tex;return SURF[N]||(SURF[N]=makeSurfaces(N))}
+/* ---------- close-up detail: a fine grain that fades in near the camera, so walls and floors stay crisp up close
+   instead of turning into a soft blur (the far look is unchanged). One small shared picture, two lookups per pixel. ---------- */
+const DET=(()=>{const N=256,g=fbm(N,32,3,81),f=fbm(N,64,2,82),h=new Float32Array(N*N),a=new Float32Array(N*N);
+ for(let i=0;i<N*N;i++){h[i]=g[i]*.65+f[i]*.35;a[i]=.5+(h[i]-.5)*1.6}
+ blobs(N,h,a,260,.5,1.6,83,.22,.5);
+ /* one picture holds both: bumps in red/green/blue, brightness in alpha, so each pixel needs a single lookup */
+ const d=new Uint8Array(N*N*4);{for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const dx=(h[y*N+(x+1)%N]-h[y*N+(x-1+N)%N])*3.2,dy=(h[((y+1)%N)*N+x]-h[((y-1+N)%N)*N+x])*3.2,l=Math.hypot(dx,dy,1),i=(y*N+x)*4;
+  d[i]=(-dx/l*.5+.5)*255;d[i+1]=(-dy/l*.5+.5)*255;d[i+2]=(1/l*.5+.5)*255;d[i+3]=clamp(a[y*N+x],0,1)*255}}
+ const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;
+ t.generateMipmaps=true;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t})();
+const DET_ON={value:1}; /* shared switch (1 = on) */
+function addDetail(m,kind){
+ if(!m||m.userData.det)return m;const T=(surfaces()[kind]||{T:3}).T,lam=!!m.isMeshLambertMaterial,prev=m.onBeforeCompile,pk=m.customProgramCacheKey;
+ m.userData.det=1;
+ m.onBeforeCompile=(sh,r)=>{if(prev&&prev!==THREE.Material.prototype.onBeforeCompile)prev(sh,r);
+  sh.uniforms.tDet={value:DET};sh.uniforms.uDetK={value:T/.62};sh.uniforms.uDetOn=DET_ON;
+  /* far pixels skip the lookup entirely */
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tDet;uniform float uDetK,uDetOn;')
+   .replace('#include <map_fragment>','#include <map_fragment>\nfloat detF=(1.0-smoothstep(2.0,12.0,1.0/gl_FragCoord.w))*uDetOn;vec4 detT=vec4(0.5,0.5,1.0,0.5);if(detF>0.001){detT=texture2D(tDet,vUv*uDetK);diffuseColor.rgb*=mix(1.0,0.84+0.32*detT.a,detF*0.5);}');
+  if(!lam)sh.fragmentShader=sh.fragmentShader.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale;mapN.xy+=(detT.xy*2.0-1.0)*detF*0.4;')};
+ const base=pk&&pk!==THREE.Material.prototype.customProgramCacheKey?pk():'';m.customProgramCacheKey=()=>base+'ssdet';
+ m.needsUpdate=true;return m}
 /* chain-link fence panel */
 const LINK_TEX=(()=>{const t=canvasTex(128,(c,s)=>{c.clearRect(0,0,s,s);c.strokeStyle='rgba(205,212,218,1)';c.lineWidth=5;
  for(let i=-s;i<=s*2;i+=s/4){c.beginPath();c.moveTo(i,0);c.lineTo(i+s,s);c.stroke();c.beginPath();c.moveTo(i,s);c.lineTo(i+s,0);c.stroke()}});t.wrapS=t.wrapT=THREE.RepeatWrapping;return t})();
@@ -79,7 +114,7 @@ const LINK_TEX=(()=>{const t=canvasTex(128,(c,s)=>{c.clearRect(0,0,s,s);c.stroke
 const GMC={},GEOC={};
 function surfMat(kind,color,o={}){const k=SETTINGS.gfx+kind+color+(o.flat?'f':'');if(GMC[k])return GMC[k];const S=surfaces()[kind];
  const m=gq().lam?new THREE.MeshLambertMaterial({color,map:S.map}):new THREE.MeshStandardMaterial({color,map:S.map,normalMap:S.normal,roughness:S.rough,metalness:S.metal||0,flatShading:!!o.flat,envMapIntensity:.4});
- if(m.normalScale)m.normalScale.set(1,1);m.userData.surf=[kind,!!o.flat];return GMC[k]=m}
+ if(m.normalScale)m.normalScale.set(1,1);m.userData.surf=[kind,!!o.flat];addDetail(m,kind);return GMC[k]=m}
 /* box UVs sized in metres, so a big wall and a small crate show the same texture scale */
 function uvBox(sx,sy,sz,T){const k='b'+[sx,sy,sz,T].map(v=>v.toFixed(2)).join('|');if(GEOC[k])return GEOC[k];
  const g=BOXG.clone(),uv=g.attributes.uv,o=((sx*7.13+sy*3.7+sz*1.9)%1);
@@ -88,12 +123,13 @@ function uvBox(sx,sy,sz,T){const k='b'+[sx,sy,sz,T].map(v=>v.toFixed(2)).join('|
 function uvScaled(geo,us,vs){const k=geo.uuid+us.toFixed(2)+'|'+vs.toFixed(2);if(GEOC[k])return GEOC[k];const g=geo.clone(),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*us,uv.getY(i)*vs);return GEOC[k]=g}
 const MAP_SURF={wagah:{ground:'slab',walls:'concrete'},khokhrapar:{ground:'sand',walls:'concrete',dune:'sand'},torkham:{ground:'dirt',walls:'rock',rock:'rock'},taftan:{ground:'dirt',walls:'concrete'}};
 /* macro patches + soft distance darkening on the ground (High and up) */
-function groundMat(kind,color){const k=SETTINGS.gfx+'ground'+kind+color;if(GMC[k])return GMC[k];const m=surfMat(kind,color).clone();
+function groundMat(kind,color){const k=SETTINGS.gfx+'ground'+kind+color;if(GMC[k])return GMC[k];const m=surfMat(kind,color).clone();m.userData={surf:[kind,false]};
  if(gq().env){const mac=surfaces().macro;m.onBeforeCompile=sh=>{sh.uniforms.tMacro={value:mac};
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWxz;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWxz=(modelMatrix*vec4(transformed,1.0)).xz;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWxz;uniform sampler2D tMacro;').replace('#include <map_fragment>','#include <map_fragment>\nfloat mcr=texture2D(tMacro,vWxz/70.0).r*0.6+texture2D(tMacro,vWxz/17.0+0.37).r*0.4;diffuseColor.rgb*=mix(0.8,1.14,mcr);')};
   m.customProgramCacheKey=()=>'ssground'}
- return GMC[k]=m}
+ addDetail(m,kind);return GMC[k]=m}
+const WOOD_C=new Set([0x7b6a4e,0x8a7752,0x9c7a4e,0x8f7f62]),CLOTH_C=new Set([0xa89a78,0xc9a777,0x8c7a5e]);
 function isUpgradable(o){return o.isMesh&&o.material&&o.material.isMeshLambertMaterial&&!o.userData.gfxSkip}
 function upgradeWorld(){
  if(!world)return;const q=gq(),S=MAP_SURF[MAP.id]||{ground:'dirt',walls:'concrete'};
@@ -103,11 +139,13 @@ function upgradeWorld(){
   if(!u.baseMat){if(!isUpgradable(o))return;u.baseMat=o.material;u.baseGeo=o.geometry}
   if(!q.pbr){o.material=u.baseMat;o.geometry=u.baseGeo;o.visible=true;return}
   const c=u.baseMat.color.getHex(),sc=o.scale,g=u.baseGeo;
-  if(o===ground){o.material=groundMat(S.ground,c);const T=surfaces()[S.ground].T,gk='ground'+T;o.geometry=GEOC[gk]||(GEOC[gk]=uvScaled(new THREE.PlaneGeometry(300,300),300/T,300/T));return}
+  if(o===ground){o.renderOrder=.2;o.material=groundMat(S.ground,c);const T=surfaces()[S.ground].T,gk='ground'+T;o.geometry=GEOC[gk]||(GEOC[gk]=uvScaled(new THREE.PlaneGeometry(300,300),300/T,300/T));return}
   if(wallSet.has(o)){o.material=FENCE_HIDE;return} /* the solid fence box stays for collision; a see-through panel is drawn instead */
   if(c===0x9fd0ff){o.material=GLASS;return}
   let kind=o.userData.kind||S.walls;
-  if(o.userData.kind){}else if(g===SPH)kind=S.dune||'dirt';else if(g===ICO)kind=S.rock||'rock';
+  if(o.userData.kind){}else if(WOOD_C.has(c)&&g===BOXG)kind='wood';
+  else if(CLOTH_C.has(c)&&(g===SPH||(g===BOXG&&sc.y<1.2)))kind='cloth';
+  else if(g===SPH)kind=S.dune||'dirt';else if(g===ICO)kind=S.rock||'rock';
   else if(c===0x15181b||c===0x2a2420||c===0x2e3a46)kind='concrete';
   else if(g===BOXG&&sc.y>2.5&&sc.y<3.6&&Math.max(sc.x,sc.z)>=7.9&&Math.min(sc.x,sc.z)<2.9)kind='ribbed'; /* truck boxes and train cars */
   const T=surfaces()[kind].T;o.material=surfMat(kind,c,{flat:g===ICO});
@@ -149,7 +187,7 @@ function buildDecor(){
  if(n>0){const im=new THREE.InstancedMesh(TUFT_GEO,grassMat(GRASS_COL[m.id]||0x8f9a52),Math.round(n)),o=new THREE.Object3D(),col=new THREE.Color();let k=0;
   for(let i=0;i<n*3&&k<im.count;i++){const x=(r()*2-1)*(m.bx+18),z=(r()*2-1)*(m.bz+18);if(inSolid(x,z,.3,.5))continue;if(Math.abs(x)<m.bx&&Math.abs(z)<m.bz&&r()>(GRASS_IN[m.id]??.6))continue;
    const s=.35+r()*.55;o.position.set(x,0,z);o.rotation.set(0,r()*6.3,0);o.scale.set(s*1.3,s,s*1.3);o.updateMatrix();im.setMatrixAt(k,o.matrix);im.setColorAt(k,col.setHSL(0,0,.75+r()*.35));k++}
-  im.count=k;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;im.frustumCulled=false;im.receiveShadow=true;g.add(im)}
+  im.count=k;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;im.frustumCulled=false;im.receiveShadow=true;im.renderOrder=.1;g.add(im)}
  /* pebbles on the floor, rocks and boulders beyond the fence */
  const rk=surfMat(S.rock||'rock',m.id==='khokhrapar'?0xb49a72:m.id==='taftan'?0x8a7e6c:0x7a7268,{flat:true});
  const pg=uvScaled(ICO,1,1);
@@ -162,7 +200,7 @@ function buildDecor(){
  if(q.hills){const fogC=new THREE.Color(m.fog[0]),base=new THREE.Color(m.id==='torkham'?0x5a5348:m.id==='khokhrapar'?0xc6a06a:0x8a7a64);
   for(let ring=0;ring<2;ring++){const hm=new THREE.MeshBasicMaterial({color:base.clone().lerp(fogC,ring?.72:.5),fog:false});
    for(let i=0;i<22;i++){const a=(i+r()*.6)/22*Math.PI*2,R=170+ring*45+r()*20,hh=(m.id==='torkham'?40:m.id==='khokhrapar'||m.id==='taftan'?12:18)*(.6+r()*.9)*(ring?1.4:1);
-    const h=new THREE.Mesh(ICO,hm);h.scale.set(30+r()*30,hh,22+r()*16);h.position.set(Math.cos(a)*R,-hh*.25,Math.sin(a)*R);h.rotation.y=-a;h.renderOrder=-.5;h.userData.ownMat=1;g.add(h)}}}
+    const h=new THREE.Mesh(ICO,hm);h.scale.set(30+r()*30,hh,22+r()*16);h.position.set(Math.cos(a)*R,-hh*.25,Math.sin(a)*R);h.rotation.y=-a;h.renderOrder=.9;h.userData.ownMat=1;g.add(h)}}}
  scene.add(g);DECOR.g=g;
 }
 
@@ -196,15 +234,18 @@ let composer=null,bloomPass=null,gradePass=null,inComposer=false;
 const GRADE={uniforms:{tDiffuse:{value:null},sat:{value:1.08},con:{value:1.06},vig:{value:.32}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
  fragmentShader:'uniform sampler2D tDiffuse;uniform float sat,con,vig;varying vec2 vUv;void main(){vec4 t=texture2D(tDiffuse,vUv);vec3 c=t.rgb;float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,sat);c=(c-0.5)*con+0.5;vec2 d=vUv-0.5;c*=1.0-vig*dot(d,d)*1.8;gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}'};
+/* edge smoothing samples: Ultra uses 8, but when the picture is already drawn at 1.5x+ pixels per screen pixel,
+   4 give the same smooth edges for half the work */
+function msaaN(){const q=gq();return q.post>1&&renderer.getPixelRatio()<1.45?8:4}
 function setupPost(){
  const q=gq();if(!q.post||!THREE.EffectComposer){if(composer){composer.renderTarget1.dispose();composer.renderTarget2.dispose();composer=null}return}
  const pr=renderer.getPixelRatio(),w=innerWidth,h=innerHeight;
  if(!composer){let rt;const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat};
-  if(renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget){rt=new THREE.WebGLMultisampleRenderTarget(w*pr,h*pr,o);rt.samples=q.post>1?8:4}else rt=new THREE.WebGLRenderTarget(w*pr,h*pr,o);
+  if(renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget){rt=new THREE.WebGLMultisampleRenderTarget(w*pr,h*pr,o);rt.samples=msaaN()}else rt=new THREE.WebGLRenderTarget(w*pr,h*pr,o);
   composer=new THREE.EffectComposer(renderer,rt);composer.addPass(new THREE.RenderPass(scene,camera));
   bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(w,h),.38,.45,.9);composer.addPass(bloomPass);
   gradePass=new THREE.ShaderPass(GRADE);composer.addPass(gradePass)}
- if(composer.renderTarget1.samples!==undefined)composer.renderTarget1.samples=composer.renderTarget2.samples=q.post>1?8:4;
+ if(composer.renderTarget1.samples!==undefined)composer.renderTarget1.samples=composer.renderTarget2.samples=msaaN();
  composer.setPixelRatio(pr);composer.setSize(w,h);bloomPass.strength=q.post>1?.45:.38;
 }
 const _render=renderer.render.bind(renderer);
@@ -218,7 +259,7 @@ const RES={scale:1};
 const SHARP_CAP={low:1,medium:1.5,high:1.5,epic:1.5,ultra:2};
 function basePR(){const q=gq(),d=devicePixelRatio||1,m=SETTINGS.sharp||'auto';if(m==='fast')return Math.min(d,q.pr);return Math.min(d,m==='full'?(SETTINGS.gfx==='low'?1.5:2):(SHARP_CAP[SETTINGS.gfx]||1.5))}
 function applyRes(){const q=gq();renderer.setPixelRatio(basePR()*RES.scale);renderer.setSize(innerWidth,innerHeight);
- if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight)}}
+ if(composer){if(composer.renderTarget1.samples!==undefined)composer.renderTarget1.samples=composer.renderTarget2.samples=msaaN();composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight)}}
 function applyGfx(){
  const q=gq();
  renderer.setPixelRatio(basePR()*RES.scale);renderer.setSize(innerWidth,innerHeight);

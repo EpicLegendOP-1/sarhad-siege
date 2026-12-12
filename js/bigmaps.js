@@ -19,17 +19,63 @@ function building(x,z,w,d,h,c,o={}){
  for(const f of o.faces||['n','s']){if(f==='n')win(x,z+d/2+.04,'x',w-2);if(f==='s')win(x,z-d/2-.04,'x',w-2);if(f==='e')win(x+w/2+.04,z,'z',d-2);if(f==='w')win(x-w/2-.04,z,'z',d-2)}
  if(o.door){const[f,off]=o.door;if(f==='n'||f==='s')deco(BOXG,DOOR,x+off,1.15,z+(f==='n'?1:-1)*(d/2+.05),1.6,2.3,.1,false);else deco(BOXG,DOOR,x+(f==='e'?1:-1)*(w/2+.05),1.15,z+off,.1,2.3,1.6,false)}
  if(o.ac)for(const[ax,az]of o.ac)deco(BOXG,0x9aa0a6,x+ax,h+.75,z+az,1.2,.9,1)}
-/* a shipping box, 8 m long, ribbed by the graphics code; two high when stack */
-function container(x,z,alongZ,c,stack){const[w,d]=alongZ?[2.6,8]:[8,2.6];solidBox(x,0,z,w,2.7,d,c);if(stack)solidBox(x,2.7,z,w,2.7,d,stack)}
-/* a guard tower on four legs with a cabin */
+/* a shipping box, 8 m long, ribbed by the graphics code; two high when stack. Each one gets corner posts and
+   castings, top and bottom rails, and doors with lock bars on one end (decoration, joined into the map's few draws) */
+const STEEL='paint';
+function kd(m,k){m.userData.kind=k;return m}
+function boxTrim(x,y0,z,w,d,c){const dk=new THREE.Color(c).multiplyScalar(.72).getHex(),alongZ=d>w,h=2.7;
+ for(const a of[-1,1])for(const b of[-1,1]){kd(deco(BOXG,dk,x+a*(w/2-.06),y0+h/2,z+b*(d/2-.06),.16,h,.16,false),STEEL);
+  for(const y of[.09,h-.09])kd(deco(BOXG,0x3a3c3e,x+a*(w/2-.07),y0+y,z+b*(d/2-.07),.2,.18,.2,false),STEEL)}
+ for(const y of[.06,h-.06])for(const a of[-1,1]){if(alongZ)kd(deco(BOXG,dk,x+a*(w/2-.02),y0+y,z,.1,.12,d-.2,false),STEEL);else kd(deco(BOXG,dk,x,y0+y,z+a*(d/2-.02),w-.2,.12,.1,false),STEEL)}
+ /* doors at one end: a seam and four lock bars with handles */
+ const ex=alongZ?x:x+w/2+.03,ez=alongZ?z+d/2+.03:z,span=alongZ?w:d;
+ kd(deco(BOXG,dk,ex,y0+h/2,ez,alongZ?.04:.06,h-.3,alongZ?.06:.04,false),STEEL);
+ for(const t of[-.36,-.14,.14,.36]){const o=t*span;kd(deco(CYL,0x8d9298,alongZ?ex+o:ex,y0+h/2,alongZ?ez:ez+o,.025,h-.35,.025,false),STEEL);
+  kd(deco(BOXG,0x8d9298,alongZ?ex+o+.06:ex,y0+1.2,alongZ?ez+.02:ez+o+.06,alongZ?.14:.04,.05,alongZ?.04:.14,false),STEEL)}}
+function container(x,z,alongZ,c,stack){const[w,d]=alongZ?[2.6,8]:[8,2.6];solidBox(x,0,z,w,2.7,d,c);boxTrim(x,0,z,w,d,c);if(stack){solidBox(x,2.7,z,w,2.7,d,stack);boxTrim(x,2.7,z,w,d,stack)}}
+/* a gantry crane over a container yard: steel legs on wheel trucks with rails, braced frames, twin top girders,
+   a trolley with a cab, hoist ropes and a spreader. Only the four legs block (thin, like posts); the rest is overhead.
+   x0..x1 is the span, z the middle, dep the gap between the two leg frames. */
+function crane(x0,x1,z,dep,c=0xd9a521){const H=10.5,xm=(x0+x1)/2,span=Math.abs(x1-x0),dk=0x2a2c2e;
+ for(const x of[x0,x1]){
+  kd(deco(BOXG,0x55585c,x,.06,z,.35,.12,dep+6,false),STEEL); /* rail */
+  for(const zz of[z-dep/2,z+dep/2]){solidBox(x,.55,zz,.5,H-.55,.5,c).userData.kind=STEEL;
+   kd(deco(BOXG,0x3d4146,x,.3,zz,.7,.6,1.3),STEEL);for(const w of[-.4,.4])kd(deco(CYL,dk,x,.28,zz+w,.26,.18,.26,false),STEEL).rotation.z=Math.PI/2;
+   for(let i=0;i<4;i++)kd(deco(BOXG,i%2?dk:0xf2c230,x,.9+i*.32,zz,.54,.32,.54,false),STEEL)} /* warning stripes */
+  /* X bracing between the two legs of this side, and a sill beam */
+  const lz=dep,ly=H-1.4,ang=Math.atan2(ly-1.6,lz);
+  for(const sgn of[-1,1]){const b=kd(deco(BOXG,c,x,(1.6+ly)/2,z,.14,.16,Math.hypot(lz,ly-1.6)),STEEL);b.rotation.x=sgn*ang}
+  kd(deco(BOXG,c,x,1.6,z,.3,.3,dep),STEEL);kd(deco(BOXG,c,x,H-.2,z,.6,.6,dep+.6),STEEL);
+  /* ladder up the first leg */
+  if(x===x0){const lx=x+(x1>x0?.32:-.32);for(const o of[-.2,.2])kd(deco(BOXG,dk,lx,H/2,z-dep/2+o,.04,H-1,.04,false),STEEL);for(let y=1.2;y<H-.5;y+=.35)kd(deco(BOXG,dk,lx,y,z-dep/2,.04,.03,.42,false),STEEL)}}
+ /* two box girders across the top with a walkway rail */
+ for(const zz of[z-dep/2,z+dep/2]){kd(deco(BOXG,c,xm,H+.45,zz,span+1.2,.9,.55),STEEL);kd(deco(BOXG,dk,xm,H+1.15,zz+(zz<z?-.3:.3),span+1,.05,.05,false),STEEL);
+  for(let i=0;i<=Math.floor(span/1.5);i++)kd(deco(BOXG,dk,Math.min(x0,x1)-.5+i*1.5,H+1,zz+(zz<z?-.3:.3),.04,.3,.04,false),STEEL)}
+ /* trolley, cab and hoist */
+ const tx=xm+span*.12;kd(deco(BOXG,0x4a4e54,tx,H+1.2,z,2.2,.6,dep+.7),STEEL);kd(deco(BOXG,c,tx,H+1.75,z,1.8,.5,1.4),STEEL);
+ const cx=x0+(x1>x0?1.6:-1.6);kd(deco(BOXG,0xe6e2d8,cx,H-.6,z-dep/2-.5,1.5,1.5,1.3),STEEL);deco(BOXG,0x9fd0ff,cx,H-.45,z-dep/2-1.16,1.2,.7,.04,false);
+ for(const a of[-1,1])for(const b of[-1,1])kd(deco(CYL,0x1d1f21,tx+a*.6,H-1.9,z+b*.5,.025,5,.025,false),STEEL);
+ kd(deco(BOXG,c,tx,H-4.45,z,1.7,.28,dep-.4),STEEL);kd(deco(BOXG,dk,tx,H-4.25,z,.7,.25,.7),STEEL);
+ for(const b of[-1,1])kd(deco(BOXG,0xf2c230,tx,H-4.45,z+b*(dep/2-.25),1.8,.32,.12,false),STEEL);}
+/* a guard tower on four legs with a cabin: X-braced sides, a ladder, a railed walkway, an antenna and a searchlight */
 function tower(x,z,c){for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])deco(CYL,0x4a4f55,x+a*1.1,2.6,z+b*1.1,.12,5.2,.12);
+ const ang=Math.atan2(4.2,2.2),L=Math.hypot(4.2,2.2);
+ for(const s of[-1,1])for(const t of[-1,1]){kd(deco(BOXG,0x4a4f55,x+s*1.1,3,z,.05,.07,L,false),STEEL).rotation.x=t*ang;kd(deco(BOXG,0x4a4f55,x,3,z+s*1.1,L,.07,.05,false),STEEL).rotation.z=t*ang}
+ for(const s of[-1,1]){kd(deco(BOXG,0x4a4f55,x+s*1.1,.9,z,.06,.06,2.2,false),STEEL);kd(deco(BOXG,0x4a4f55,x,.9,z+s*1.1,2.2,.06,.06,false),STEEL)}
+ for(const o of[-.22,.22])kd(deco(BOXG,0x2f3236,x+o,2.6,z-1.25,.04,5.2,.04,false),STEEL);for(let y=.4;y<5.1;y+=.33)kd(deco(BOXG,0x2f3236,x,y,z-1.25,.46,.03,.04,false),STEEL);
+ kd(deco(BOXG,0x55595e,x,5.12,z,3.8,.12,3.8),STEEL);
+ for(const s of[-1,1]){kd(deco(BOXG,0x2f3236,x+s*1.85,6.05,z,.04,.04,3.7,false),STEEL);kd(deco(BOXG,0x2f3236,x,6.05,z+s*1.85,3.7,.04,.04,false),STEEL);
+  for(const t of[-1.85,0,1.85]){kd(deco(BOXG,0x2f3236,x+s*1.85,5.6,z+t,.04,.9,.04,false),STEEL);kd(deco(BOXG,0x2f3236,x+t,5.6,z+s*1.85,.04,.9,.04,false),STEEL)}}
+ kd(deco(CYL,0x2f3236,x+1.1,8.6,z+1.1,.02,2,.02,false),STEEL);
+ kd(deco(CYL,0x3a3f45,x-1.3,7.55,z+1.3,.16,.26,.16,false),STEEL).rotation.x=1.1;deco(BOXG,0xfff2c0,x-1.3,7.5,z+1.43,.2,.2,.02,false);
  solidBox(x,0,z,1.2,1,1.2,0x6b6f74);solidBox(x,5.2,z,3,2.2,3,c);deco(BOXG,ROOF,x,7.55,z,3.6,.3,3.6);
  for(const[a,b]of[[0,1],[0,-1]])deco(BOXG,GLASSC,x,6.5,z+b*1.53,2.2,.8,.06,false);for(const a of[-1,1])deco(BOXG,GLASSC,x+a*1.53,6.5,z,.06,.8,2.2,false)}
 /* sandbag wall: a solid row with bags drawn on top */
 function sandbags(x,z,len,alongZ,c=0xa89a78){solidBox(x,0,z,alongZ?1:len,1.05,alongZ?len:1,c);const n=Math.max(2,Math.round(len/.7));
  for(let i=0;i<n;i++){const t=(i+.5)/n-.5,ox=alongZ?0:t*len,oz=alongZ?t*len:0;deco(SPH,c,x+ox,1.08,z+oz,alongZ?.42:.38,.14,alongZ?.38:.42,false)}}
 function barrier(x,z,alongZ){solidBox(x,0,z,alongZ?.7:3,1.1,alongZ?3:.7,0xbfbab0)}
-function lamp(x,z){deco(CYL,0x5a5f66,x,3,z,.09,6,.09);deco(BOXG,0x3a3f45,x,6.05,z,.9,.15,.35);deco(BOXG,0xfff2c0,x,5.95,z,.6,.04,.22,false)}
+function lamp(x,z){deco(CYL,0x5a5f66,x,3,z,.09,6,.09);deco(BOXG,0x3a3f45,x,6.05,z,.9,.15,.35);deco(BOXG,0xfff2c0,x,5.95,z,.6,.04,.22,false);
+ kd(deco(CYL,0x4a4f55,x,.25,z,.17,.5,.17),STEEL);kd(deco(BOXG,0x4a4f55,x,1.2,z+.1,.16,.3,.08,false),STEEL);kd(deco(BOXG,0x3a3f45,x,6.17,z,.7,.06,.28,false),STEEL)}
 function crates(x,z){solidBox(x,0,z,1.3,1.3,1.3,0x7b6a4e);solidBox(x+1.4,0,z+.2,1.2,1.2,1.2,0x8a7752);solidBox(x+.6,1.3,z+.1,1.1,1.1,1.1,0x7b6a4e)}
 /* steps up to a flat roof, so players can take the high ground (enemies stay below) */
 function stairsTo(x,z,h,dir,w=2){const n=Math.ceil(h/.5);for(let i=0;i<n;i++){const y=(i+1)*h/n,o=i*.75;
@@ -46,6 +92,7 @@ const EXTRA={
   for(const x of[-12,-4,4,12])barrier(x,-42,0);sandbags(-20,-36,5,0);sandbags(20,-36,5,0);
   /* container yards on both sides, some stacked two high */
   for(const s of[-1,1]){container(s*28,-30,1,s<0?0x8e3b2a:0x3f5a6b,s<0?0x3f5a6b:null);container(s*28,-12,1,0x7a6a4a);container(s*29,8,1,0x3f5a6b,0x8e3b2a);container(s*27,26,1,0x8e3b2a);
+   crane(s*24.7,s*31.3,-21,3.2);
    tower(s*30.5,-46,0xcfc9bb);tower(s*30.5,40,0xcfc9bb);crates(s*25,-2);crates(s*24,36);for(const z of[-24,-4,16,34])lamp(s*23,z)}
   /* a flat-roofed guard post you can climb */
   solidBox(-28,0,44,6,3,5,0xcdd5cf);stairsTo(-24.6,44,3,'x+');deco(BOXG,ROOF,-28,3.1,44,6.4,.2,5.4);
@@ -84,7 +131,7 @@ const EXTRA={
   building(-40,12,12,20,7,0xd2c2a2,{faces:['e'],door:['e',-4],ac:[[0,-5],[0,5]]});
   solidBox(36,0,-34,8,4,6,0xd9d6cf);for(const[x,z]of[[30,-26],[42,-26],[30,-18],[42,-18]])deco(CYL,0xd9d6cf,x,2.6,z,.2,5.2,.2);deco(BOXG,0xc23a2a,36,5.35,-22,14,.5,10);deco(BOXG,0xe9e2d2,36,5.05,-22,13.6,.2,9.6);
   for(const x of[33,39])solidBox(x,0,-22,1,1.6,.7,0x3f6f8f);
-  container(38,28,0,0x3f5a6b,0x8e3b2a);container(38,34,0,0x7a6a4a);container(30,40,1,0x8e3b2a);
+  container(38,28,0,0x3f5a6b,0x8e3b2a);container(38,34,0,0x7a6a4a);container(30,40,1,0x8e3b2a);crane(33,44.5,31,1.8,0xc9a227);
   truck(-26,-40,0,0xc8c2b4);truck(14,42,0,0x2f6b8a);
   for(const[x,z]of[[-30,30],[24,6],[-44,-30],[44,8],[-20,44]])crates(x,z);
   sandbags(-36,-12,6,1,0xa89a78);sandbags(28,-6,5,0,0xa89a78);for(const x of[-8,8])barrier(x,-40,0);
