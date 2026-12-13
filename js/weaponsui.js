@@ -230,7 +230,7 @@ function renderWeapons(){
   return '<button type="button" class="wrow lk'+(sel?' sel':'')+(can?' can':'')+(w.rarity?' '+w.rarity:'')+'" data-w="'+w.id+'">'+
    '<img class="wico" alt="" src="'+icon(w.id)+'">'+
    '<span class="wnm">'+LOCK_SVG+'<span>'+esc(w.name)+'</span>'+LOCK_SVG+'</span>'+
-   '<span class="wprice">'+(w.rarity?'<i class="wrar">'+rar(w).name+'</i>':'')+'$'+w.price+'</span></button>';
+   '<span class="wprice">'+(w.rarity?'<i class="wrar">'+(w.rarity==='legendary'?'★':rar(w).name)+'</i>':'')+'$'+w.price+'</span></button>';
  }).join('');
 
  const w=W(selId),own=s.owned.includes(w.id),eq=s[w.slot]===w.id,can=s.cash>=w.price;

@@ -20,6 +20,8 @@ create table if not exists public.shop_prices (
 insert into public.shop_prices (item, price) values
   ('carbine', 3000), ('shotgun', 3500), ('crossbow', 6700), ('sniper', 7500), ('gl', 45000), ('wildcat', 10000),
   ('spray', 1000), ('flare', 3000), ('daggers', 4500), ('revolver', 5000), ('smg', 6700), ('energy', 40000),
+  ('knife', 4000), ('chainsaw', 3000), ('katana', 9000), ('scythe', 8000), ('trowel', 40000),
+  ('smoke', 2000), ('flash', 3000), ('satchel', 7000), ('freeze', 9000), ('medkit', 45000),
   ('strike1', 2000), ('strike2', 4000), ('ammo1', 2000), ('ammo2', 4000)
 on conflict (item) do update set price = excluded.price;
 
@@ -120,8 +122,12 @@ begin
   -- the equipped guns must be owned
   if not (s -> 'owned') ? coalesce(s ->> 'pri', '') then s := jsonb_set(s, '{pri}', '"ar"'); end if;
   if not (s -> 'owned') ? coalesce(s ->> 'sec', '') then s := jsonb_set(s, '{sec}', '"pistol"'); end if;
+  if not (s -> 'owned') ? coalesce(s ->> 'mel', '') then s := jsonb_set(s, '{mel}', '"fists"'); end if;
+  if not (s -> 'owned') ? coalesce(s ->> 'utl', '') then s := jsonb_set(s, '{utl}', '"grenade"'); end if;
   if not (s -> 'owned') ? 'ar' then s := jsonb_set(s, '{owned}', (s -> 'owned') || '"ar"'); end if;
   if not (s -> 'owned') ? 'pistol' then s := jsonb_set(s, '{owned}', (s -> 'owned') || '"pistol"'); end if;
+  if not (s -> 'owned') ? 'fists' then s := jsonb_set(s, '{owned}', (s -> 'owned') || '"fists"'); end if;
+  if not (s -> 'owned') ? 'grenade' then s := jsonb_set(s, '{owned}', (s -> 'owned') || '"grenade"'); end if;
   new.save := s;
   return new;
 end $$;

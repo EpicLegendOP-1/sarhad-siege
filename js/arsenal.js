@@ -59,7 +59,12 @@ B.fists=M=>{for(const s of[1,-1]){const f=new THREE.Group();M.root.add(f);M.part
   const h=H.hand('knife',s);f.add(h);M.hands.push(h);
   A(f,cyl(.027,.027,-.058,.035,0,-.004,14),MT.glove);
   /* item copy for the menu icon: two taped fists */
-  if(s>0){const g=new THREE.Group();g.add(new THREE.Mesh(cyl(.034,.034,-.06,.064,0,0,18),MT.glove));for(let i=0;i<4;i++)g.add(new THREE.Mesh(rbx(.03,.02,.02,.0,.02-i*.024,-.036,.006),MM.white));M.S.add(g);g.position.x=.05}}
+  {const g=new THREE.Group(),mk=(geo,m)=>g.add(new THREE.Mesh(geo,m));
+   mk(rbx(.075,.07,.055,0,0,0,.016),MT.glove);
+   for(let i=0;i<4;i++){const x=-.028+i*.0187;mk(rbx(.017,.026,.03,x,.044,.01,.007),MM.white);mk(rbx(.016,.022,.024,x,.03,.036,.007),MT.glove)}
+   mk(rbx(.02,.05,.022,s*.045,.01,.03,.009),MT.glove);
+   mk(cyl(.031,.031,-.085,-.03,0,0,16),MM.white);mk(cyl(.033,.033,-.068,-.058,0,0,16),MM.red||MM.white);
+   g.position.set(s*.05,0,0);g.rotation.set(-.25,s*.25,s*-.12);M.S.add(g)}}
  M.S.visible=false;M.fist=1};
 /* ---- Knife: black rubber grip, gold guard, two-tone tanto-style blade ---- */
 B.knife=M=>{const S=M.S;
@@ -218,7 +223,7 @@ try{const lo=SETTINGS.gfx==='low';G.low=!lo;G.setLow(lo)}catch(e){}
 /* hip pose per item: position in the view [x,y,z] and turn [pitch,yaw,roll] */
 const POSE={fists:[0,-.13,-.5,0,0,0],knife:[.15,-.17,-.4,-1.05,.18,-.35],chainsaw:[.25,-.3,-.6,-.05,.15,.05],katana:[.17,-.2,-.42,-.75,.25,-.55],
  scythe:[.2,-.36,-.55,-.18,.42,-.12],trowel:[.15,-.17,-.4,-.95,.2,-.3],grenade:[.16,-.17,-.38,.15,-.2,-.1],smoke:[.16,-.17,-.38,.12,-.2,-.1],
- flash:[.16,-.17,-.38,.12,-.2,-.1],satchel:[.17,-.17,-.38,.1,-.25,0],freeze:[.15,-.15,-.42,0,.04,0],medkit:[.22,-.19,-.5,.15,-.5,.1]};
+ flash:[.16,-.17,-.38,.12,-.2,-.1],satchel:[.17,-.17,-.38,.1,-.25,0],freeze:[.15,-.15,-.42,0,.04,0],medkit:[.2,-.16,-.48,.18,-.5,.1]};
 /* fists: knuckles forward, back of the hand up (the grip bar runs across, thumb inward) */
 const FQR=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0,.74,-.67),V(-1,0,0),V(0,.67,.74)));
 const FQL=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0,-.74,.67),V(1,0,0),V(0,.67,.74)));
@@ -693,7 +698,7 @@ duelHooks();
 /* ================= main menu: Weapon Update announcement ================= */
 const WU_KEY='ss_wu_melee1';
 function fillUpdate(){const ic=id=>{try{return window.GUNUI?GUNUI.icon(id):''}catch(e){return ''}};
- const li=w=>'<li class="'+(w.rarity||'')+'"><img alt="" src="'+ic(w.id)+'"><b>'+esc(w.name)+(w.rarity?'<i>'+(w.rarity==='legendary'?'LEGENDARY':'RARE')+'</i>':'')+'</b><small>'+(w.price?'$'+w.price+' · ':'Free · ')+esc(w.ability)+' · '+esc(w.info.replace(/^Legendary · /,''))+'</small></li>';
+ const li=w=>'<li class="'+(w.rarity||'')+'"><img alt="" src="'+ic(w.id)+'"><b>'+esc(w.name)+(w.rarity?'<i>'+(w.rarity==='legendary'?'LEGENDARY':'RARE')+'</i>':'')+'</b><small>'+(w.price?'$'+w.price+' · ':'Free · ')+esc(w.info.replace(/^Legendary · /,''))+'</small></li>';
  $('wuMel').innerHTML=WEAPONS.filter(w=>w.slot==='mel').map(li).join('');$('wuUtl').innerHTML=WEAPONS.filter(w=>w.slot==='utl').map(li).join('')}
 function openUpdate(){fillUpdate();$('wuPop').hidden=false;try{localStorage.setItem(WU_KEY,'1')}catch(e){}}
 $('wUpd').onclick=()=>{initAudio();openUpdate()};

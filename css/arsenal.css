@@ -1,10 +1,10 @@
 /* Sarhad Siege · Melee & Utility: tabs, rarity, HUD effects, touch buttons, Weapon Update announcement */
 .wtabs{grid-template-columns:repeat(5,1fr)}
-.wtabs button{position:relative;font-size:17px;padding:7px 4px 5px}
+.wtabs button{position:relative;font-size:14px;letter-spacing:0;padding:7px 2px 5px}
 .wnew{position:absolute;top:-7px;right:-3px;font:800 8.5px/1 Inter,sans-serif;letter-spacing:.06em;padding:2px 4px;border-radius:3px;background:#ff4d3d;color:#fff;font-style:normal;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .wrow.rare{border-color:rgba(111,184,255,.55);background:linear-gradient(90deg,rgba(80,150,255,.16),rgba(20,40,80,.1))}
 .wrow.rare .wrar{background:linear-gradient(90deg,#8fd0ff,#3d8bff);color:#04162e}
-.wprice .wrar{display:inline-block;margin:0 6px 0 0;vertical-align:middle}
+.wprice .wrar{display:inline-block;margin:0 4px 0 0;vertical-align:middle;font-size:9px;padding:1px 4px;letter-spacing:.02em}
 .wcard.rare{border-left-color:#5aa8ff}.wcard.rare .wtype{color:#8fd0ff}
 /* HUD: smoke you stand in, frozen screen, flash white-out, cast bar */
 #smokeFx,#iceFx,#flashFx{position:absolute;inset:0;pointer-events:none;opacity:0}
