@@ -10,7 +10,7 @@ const DUEL_TO=5,DUEL_ROUND_PAUSE=1.2,DUEL_LOADOUT_TIME=10,DUEL_COUNT=3,DUEL_ROUN
 /* network: 30 updates a second over the direct link, 8 over the server relay (it has a message budget) */
 const DUEL_MS_P2P=33,DUEL_MS_RELAY=125;
 /* short-lived TURN logins come from our own Vercel function (api/turn.js). The app build is not on vercel.app, so it asks the live site. */
-const DUEL_TURN_URL=/\.vercel\.app$/.test(location.hostname)?'/api/turn':'https://sarhadsiege.vercel.app/api/turn';
+const DUEL_TURN_URL=/\.vercel\.app$/.test(location.hostname)?'/api/turn':'https://sarhadsiege2.vercel.app/api/turn';
 const MY_DEV=()=>(SETTINGS.touch||COARSE)?'mobile':'pc';
 ETYPE.rival={name:'Rival',hp:150,score:0,cash:0,body:0x2e4a66,trim:0x1b2c3d,visor:0x50e0ff,scale:1,speed:0,radius:.45};
 SCREENS.push('duel');
