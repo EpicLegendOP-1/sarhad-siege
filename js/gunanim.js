@@ -87,7 +87,7 @@ function tickSmoke(dt){for(const k of SMK){if(!k.sp.visible)continue;k.t+=dt;if(
  k.sp.position.addScaledVector(k.v,dt);k.v.multiplyScalar(1-dt*.8);k.sp.scale.setScalar(k.s*(.4+f*1.6));k.sp.material.opacity=.42*(1-f)*Math.min(1,k.t*12)}}
 
 /* ---------- muzzle flash: random size and spin, plus flame cards ---------- */
-const FL={mid:[.3,.9],light:[.24,.7],shotgun:[.46,1.3],sniper:[.5,1.4],launcher:[.36,.8],heavy:[.4,1.1],flare:[.3,.6],bow:[0,0],throw:[0,0]};
+const FL={mid:[.3,.9],light:[.24,.7],shotgun:[.46,1.3],sniper:[.5,1.4],launcher:[.36,.8],heavy:[.4,1.1],flare:[.52,1.5],bow:[0,0],throw:[0,0]};
 function flash(M,w){const fl=M.root.userData.flash,f=FL[w.snd]||FL.mid;
  fl.material.opacity=f[0]?1:0;fl.scale.setScalar(f[0]*(.8+Math.random()*.4));
  if(M.flameG){M.flameG.visible=f[1]>0;M.flameG.scale.setScalar(f[1]*(.75+Math.random()*.5));M.flameG.rotation.z=Math.random()*6.28;A.flT=0}}
@@ -105,7 +105,10 @@ function onShot(w){const M=G.models[w.id];if(!M)return;A.shotT=0;A.shotN++;A.ins
  flash(M,w);
  M.root.updateMatrixWorld(true);
  if(M.portO&&(M.casing==='rifle'||M.casing==='pistol'))casing(M.casing,M.portO.getWorldPosition(V(0,0,0)));
- smoke(M.root.userData.flash.getWorldPosition(V(0,0,0)),w.snd==='shotgun'||w.snd==='sniper'||w.snd==='launcher'?2:1,w.snd==='light'?.18:w.snd==='bow'||w.snd==='throw'?0:.26);
+ vmLight.color.setHex(w.id==='flare'?0xff5a18:0xffd890);
+ const muz=M.root.userData.flash.getWorldPosition(V(0,0,0));
+ if(w.id==='flare'){spark(muz,0xff8a20,4);smoke(muz,3,.36)}
+ else smoke(muz,w.snd==='shotgun'||w.snd==='sniper'||w.snd==='launcher'?2:1,w.snd==='light'?.18:w.snd==='bow'||w.snd==='throw'?0:.26);
 }
 addEventListener('keydown',e=>{if(MODE.cur!=='play'||e.repeat||e.code!==BINDS.inspect)return;const w=cw();
  if(P.rl>0||A.drawT<A.drawD||P.adsK>.2||P.burstLeft>0||P.fanLeft>0||A.shotT<.3)return;A.insp=A.insp>=0?-1:0;if(A.insp===0)snd('inspect')});
@@ -216,8 +219,8 @@ const _up=updatePlayer;
 updatePlayer=function(dt){_up(dt);try{tick(dt)}catch(e){console.error('gun anim',e)}};
 function tick(dt){
  const w=cw(),M=G.models[w.id];tickCasings(dt);tickSmoke(dt);if(!M)return;const root=M.root,a=P.ammo[w.id]||{mag:0,res:0};
- if(A.id!==w.id){A.id=w.id;A.shotT=9;A.insp=-1;A.drawT=0;A.drawD=w.equip||.55;A.rl=0;A.kT=[9,9];A.cylN=0;A.drumN=0;A.lastS=0;A.hamTarget=1;A.xbT=-1;A.xbLast=-1;snd('draw')}
- if(P.sw>0&&A.lastSw<=0&&A.drawT>.1){A.drawT=0;A.drawD=w.equip||.55;snd('draw')}A.lastSw=P.sw;
+ if(A.id!==w.id){A.id=w.id;A.shotT=9;A.insp=-1;A.drawT=0;A.drawD=.07;A.rl=0;A.kT=[9,9];A.cylN=0;A.drumN=0;A.lastS=0;A.hamTarget=1;A.xbT=-1;A.xbLast=-1;snd('draw')}
+ if(P.sw>0&&A.lastSw<=0&&A.drawT>.1){A.drawT=0;A.drawD=.07;snd('draw')}A.lastSw=P.sw;
  /* reload started? remember what it needs */
  if(P.rl>0&&(A.rl<=0||P.rl>A.rl+.001)){A.rlEmpty=a.mag===0;A.rlN=Math.min(w.mag-a.mag,a.res);A.lastK=0;A.ej=0;A.dIns=0;A.insp=-1;A.lastS=.18;A.xbFull=!(A.xbT>=XB.split*.8)}
  A.rl=P.rl;A.shotT+=dt;A.drawT+=dt;A.kT[0]+=dt;A.kT[1]+=dt;A.flT+=dt;A.breath+=dt;

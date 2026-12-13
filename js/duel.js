@@ -246,7 +246,8 @@ const DUEL={
  startRound(){
   for(const p of PPROJ)scene.remove(p.g);PPROJ.length=0;
   for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
-  for(const f of FIRES)scene.remove(f.g);FIRES.length=0;
+  for(const f of FIRES)disposeFire(f);FIRES.length=0;
+  for(const f of FIRES)disposeFire(f);FIRES.length=0;
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
   this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];this.predKill=0;this.hitT=0;mouseL=mouseR=false;P.adsK=0;$('scope').classList.remove('on');
   this.sendLoadout();hudHp();hudAmmo();this.hud();
@@ -441,6 +442,7 @@ const DUEL={
   if(this.net&&this.net.pc)try{this.net.pc.close()}catch(e){}this.net=null;this.closeRoom();this.leaveLobby();
   if(this.rival){this.rival.alive=false;scene.remove(this.rival.g);const i=ENEMIES.indexOf(this.rival);if(i>=0)ENEMIES.splice(i,1);this.rival=null;rebuildTargets()}
   for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
+  for(const f of FIRES)disposeFire(f);FIRES.length=0;
   document.body.classList.remove('induel');this.voting=false;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lgSent=false;MATCH.mode='waves';if(MATCH.state==='duel')MATCH.state='done';this.opp=null;this.rs=null;this.lockAt=null;$('boss').innerHTML='';bossSig=''},
  closeRoom(){if(this.room){const c=this.room;this.room=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
  cleanup(){for(const t of this.timers)clearTimeout(t);this.timers=[];this.closeRoom();this.leaveLobby();this.opp=null;this.net=null;this.id=null},
@@ -570,10 +572,11 @@ function slideDust(at){if(SETTINGS.gfx==='low')return;
 function tickDust(dt){for(const d of DUST){if(!d.sp.visible)continue;d.t+=dt;const f=d.t/d.life;if(f>=1){d.sp.visible=false;continue}
  d.sp.position.addScaledVector(d.v,dt);d.v.multiplyScalar(1-dt*2);d.sp.scale.setScalar(.35+f*1.1);d.sp.material.opacity=.5*(1-f)*Math.min(1,d.t*15)}}
 function updateRemoteProj(dt){for(let i=RPROJ.length-1;i>=0;i--){const p=RPROJ[i],q=p.g.position;p.v.y-=p.grav*dt;q.addScaledVector(p.v,dt);p.t-=dt;p.g.lookAt(q.clone().add(p.v));
+ if(p.k==='flare'&&Math.random()<dt*34)spark(q,Math.random()<.5?0xffc44a:0xff4e12,1);
  if(p.t<=0||q.y<=.05||pointInSolid(q)||Math.abs(q.x)>MAP.bx||Math.abs(q.z)>MAP.bz||q.distanceTo(new V3(P.pos.x,P.pos.y+.9,P.pos.z))<.7){
   if(p.k==='grenade'){SFX.boom();const s=glowSprite(0xff8a3a,1);s.position.copy(q).setY(Math.max(q.y,.6));scene.add(s);FX.push({o:s,t:.45,T:.45,r:10.8,grow:1,kill(){scene.remove(s);s.material.dispose()}});debris(q.clone().setY(.3),0x6a5a48,8);
    const pd=q.distanceTo(new V3(P.pos.x,P.pos.y+.9,P.pos.z));P.shake=Math.max(P.shake,clamp(1-pd/25,0,1)*.6)}
-  else if(p.k==='flare'){for(let j=0;j<6;j++){const s=glowSprite(j%2?0xff7a1a:0xff3a0a,rand(1.6,2.6));s.position.set(q.x+rand(-2,2),rand(.3,1),q.z+rand(-2,2));scene.add(s);FX.push({o:s,t:4,kill(){scene.remove(s);s.material.dispose()}})}SFX.boom()}
+  else if(p.k==='flare'){fireZone(q.x,q.z,true)}
   else spark(q,0xe0e8f0,2);
   scene.remove(p.g);RPROJ.splice(i,1)}}}
 

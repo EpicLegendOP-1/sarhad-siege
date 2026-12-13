@@ -46,7 +46,7 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 
 function holdJump(){if(spaceHeld&&P.ground&&MODE.cur==='play')doJump()}
 function doJump(){
- if(!P.ground){if(P.airLeft>0){P.airLeft--;P.vy=JUMP*.95;P.ff=false;SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
+ if(!P.ground){if(cw().airJump&&P.airLeft>0){P.airLeft--;P.vy=JUMP*.95;P.ff=false;SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
  let boost=1;if(P.slide>0){const f=1-P.slide/SLIDE_DUR;if(f>.45&&f<.9){boost=1.22;feed('Slide jump')}P.slide=0;P.slideCd=SLIDE_REST}
  P.vel.multiplyScalar(boost);const sp=P.vel.length();if(sp>17)P.vel.multiplyScalar(17/sp);
  P.vy=JUMP;P.ground=false;SFX.jump();
@@ -57,11 +57,12 @@ function crouchPress(){if(!P.ground){P.ff=true;return}if(Math.hypot(P.vel.x,P.ve
    stacks past SLIDE_MAX, so tapping C cannot chain slides forever or build up speed */
 const SLIDE_REST=.75,SLIDE_MAX=13.5;
 function startSlide(){if(P.slide>0||P.slideCd>0)return;const sp=Math.hypot(P.vel.x,P.vel.z);if(sp<.1)return;const n=Math.max(sp,Math.min(SLIDE_MAX,Math.max(sp+4,12.5)));P.vel.multiplyScalar(n/sp);P.slide=SLIDE_DUR;P.slideCd=SLIDE_DUR+SLIDE_REST;SFX.slide()}
-function swapTo(slot){if(P.cur===slot||P.sw>0)return;P.cur=slot;P.rl=0;P.burstLeft=0;P.fanLeft=0;P.sw=cw().equip||.55;hudAmmo()}
-function startReload(){const w=cw(),a=P.ammo[w.id];if(P.rl>0||a.mag>=w.mag||a.res<=0||P.sw>0)return;P.rl=w.reload;P.burstLeft=0;if(w.mag===1)tone(260,.14,'sine',.025,420);else SFX.reload();hudAmmo()}
+function swapTo(slot){if(P.cur===slot)return;P.cur=slot;P.rl=0;P.burstLeft=0;P.fanLeft=0;P.sw=0;hudAmmo()}
+function startReload(){const w=cw(),a=P.ammo[w.id];if(P.rl>0||a.mag>=w.mag||a.res<=0||P.sw>0)return;P.rl=w.reload;P.burstLeft=0;if(w.mag===1||w.singleReload)tone(260,.14,'sine',.025,420);else SFX.reload();hudAmmo()}
 let semiReady=true;
 function tryFire(){
  const w=cw(),a=P.ammo[w.id];
+ if(w.singleReload&&P.rl>0&&a.mag>0&&P.cool<=0&&P.sw<=0){P.rl=0;hudAmmo()}
  if(P.cool>0||P.rl>0||P.sw>0||P.burstLeft>0||P.fanLeft>0)return;
  if(!w.auto&&!semiReady)return;semiReady=false;
  if(a.mag<=0){SFX.empty();P.cool=.25;startReload();return}
@@ -110,7 +111,7 @@ function updatePlayer(dt){
  P.regen-=dt;if(P.regen<=0){P.regen=rand(3,5);if(P.hp<P.maxHp)healPlayer(Math.round(rand(2,3)),false)}
  // weapon timers
  P.cool-=dt;if(P.sw>0){P.sw-=dt;if(P.sw<=0)hudAmmo()}
- if(P.rl>0){P.rl-=dt;if(P.rl<=0){const a=P.ammo[w.id],n=Math.min(w.mag-a.mag,a.res);a.mag+=n;a.res-=n;hudAmmo()}}
+ if(P.rl>0){P.rl-=dt;if(P.rl<=0){const a=P.ammo[w.id];if(w.singleReload){if(a.mag<w.mag&&a.res>0){a.mag++;a.res--}if(a.mag<w.mag&&a.res>0){P.rl=w.reload;tone(260,.14,'sine',.025,420)}}else{const n=Math.min(w.mag-a.mag,a.res);a.mag+=n;a.res-=n}hudAmmo()}}
  if(P.burstLeft>0){P.burstT-=dt;if(P.burstT<=0){if(shootOnce(w)){P.burstLeft--;P.burstT=w.burstGap}else P.burstLeft=0;hudAmmo()}}
  holdJump();const firing=mouseL||TOUCH.fire;if(!firing)semiReady=true;else tryFire();
  /* revolver right click: fan the hammer, up to 6 quick weaker shots */
@@ -118,7 +119,7 @@ function updatePlayer(dt){
    if(alt&&!P.altHeld&&!(P.fanLeft>0)&&P.cool<=0&&P.rl<=0&&P.sw<=0&&a.mag>0){P.fanLeft=a.mag;P.fanT=0;P.fanW=P.fanW&&P.fanW.id===w.id?P.fanW:Object.assign({},w,{dmg:w.fan.dmg,head:w.fan.head,spread:w.fan.spread,adsSpread:w.fan.spread,kick:w.fan.kick})}
    if(P.fanLeft>0){P.fanT-=dt;if(P.fanT<=0){if(a.mag>0&&shootOnce(P.fanW)){hudAmmo();P.fanLeft--;P.fanT=w.fan.gap;P.cool=P.fanLeft>0?w.fan.gap:.35}else P.fanLeft=0}}
   }P.altHeld=alt}
- {const a=P.ammo[w.id];if(w.mag===1&&a&&a.mag===0&&a.res>0&&P.rl<=0&&P.cool<=0&&P.sw<=0)startReload()}
+ {const a=P.ammo[w.id];if((w.mag===1||w.singleReload)&&a&&a.mag===0&&a.res>0&&P.rl<=0&&P.cool<=0&&P.sw<=0)startReload()}
  // viewmodel
  for(const k in VM)VM[k].visible=k===w.id&&!scoped;
  const vm=VM[w.id];P.bob+=dt*Math.hypot(P.vel.x,P.vel.z)*(P.ground&&P.slide<=0?1.1:0);
