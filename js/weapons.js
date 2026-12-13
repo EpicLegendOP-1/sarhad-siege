@@ -207,7 +207,7 @@ function explode(p,r,dmg,fromPlayer,o){
    const dd=T?(e===o.direct?T[0]:d<r*.45?T[1]:T[2]):dmg*(1-clamp(d,0,r)/r*.6);dnRed=!!(T&&e===o.direct);const kd=damageEnemy(e,dd,false);dnRed=false;if(kd)k++;hitmark(false,k>0)}}
   /* blast jump: your own launcher blast throws you away from it (no self damage) */
   if(o&&o.jump){const bx=P.pos.x-p.x,by=P.pos.y+.6-p.y,bz=P.pos.z-p.z,bd=Math.hypot(bx,by,bz),R=r*1.05;
-   if(bd<R){const f=1-bd/R*.55,h=Math.hypot(bx,bz)||1,side=Math.min(1,h/R*1.6);P.vy=Math.max(P.vy,7+9*f);P.ground=false;P.vel.x+=bx/h*9*f*side;P.vel.z+=bz/h*9*f*side;P.slide=0;P.shake=Math.max(P.shake,.5)}}}
+   if(bd<R){const f=1-bd/R*.55,h=Math.hypot(bx,bz)||1,side=Math.min(1,h/R*1.6);P.vy=Math.max(P.vy,(7+9*f)*BLAST_K);P.ground=false;P.vel.x+=bx/h*9*f*side;P.vel.z+=bz/h*9*f*side;P.slide=0;P.shake=Math.max(P.shake,.5)}}}
  else if(pd<r)hurtPlayer(dmg*(1-pd/r*.6),p);
 }
 /* generous headshot zone: a sphere around each head, bigger for Sniper and Crossbow */

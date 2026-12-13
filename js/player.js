@@ -1,7 +1,11 @@
 /* Sarhad Siege · player: input, movement (sprint/toggle sprint, slide, slide-jump, fast fall), weapon handling.
    Kept as one entity object so a later 1v1 duel mode can create a second player. */
 const P={pos:new V3(),vel:new V3(),vy:0,ground:true,hp:150,maxHp:150,regen:0,slide:0,slideCd:0,ff:false,eye:1.6,camY:1.6,ammo:{},cur:'pri',sw:0,cool:0,rl:0,adsK:0,recoil:0,kick:0,kickYaw:0,shake:0,fovKick:0,bob:0,flashT:0,sprintOn:false,burstLeft:0,burstT:0,_ch:false,wasGround:true,airJumps:0,airLeft:0,aaT:0,aaTarget:null};
-const SPEED={walk:5.5,sprint:8.5,crouch:3},GRAV=21,JUMP=7.4,RAD=.4,SLIDE_DUR=.8;
+const SPEED={walk:5.5,sprint:8.5,crouch:3},GRAV=14,JUMP=6.9,RAD=.4,SLIDE_DUR=.8;
+/* floaty jumps: low gravity + a strong jump = higher (1.7 m) and about 1 s in the air (was 1.3 m, 0.7 s).
+   AIR_JUMP is the Daggers double jump (+1.1 m more, a bit higher than before but not huge). FF_GRAV keeps the C fast-fall as quick as before.
+   BLAST_K scales launcher blast-jumps so they still reach the same height as before, just with longer hang time. */
+const AIR_JUMP=5.6,FF_GRAV=67,BLAST_K=Math.sqrt(GRAV/21);
 let loadout={pri:'ar',sec:'pistol'};
 const cw=()=>W(P.cur==='pri'?loadout.pri:loadout.sec);
 function resetPlayer(x,z,faceAway){
@@ -46,7 +50,7 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 
 function holdJump(){if(spaceHeld&&P.ground&&MODE.cur==='play')doJump()}
 function doJump(){
- if(!P.ground){if(cw().airJump&&P.airLeft>0){P.airLeft--;P.vy=JUMP*.95;P.ff=false;SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
+ if(!P.ground){if(cw().airJump&&P.airLeft>0){P.airLeft--;P.vy=AIR_JUMP;P.ff=false;SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
  let boost=1;if(P.slide>0){const f=1-P.slide/SLIDE_DUR;if(f>.45&&f<.9){boost=1.22;feed('Slide jump')}P.slide=0;P.slideCd=SLIDE_REST}
  P.vel.multiplyScalar(boost);const sp=P.vel.length();if(sp>17)P.vel.multiplyScalar(17/sp);
  P.vy=JUMP;P.ground=false;SFX.jump();
@@ -86,7 +90,7 @@ function updatePlayer(dt){
  const h=(P.slide>0||crouchHold)?1.1:1.75,p=P.pos,feet0=p.y;
  const nx=p.x+P.vel.x*dt;if(!pBlocked(nx,p.z,p.y,h))p.x=nx;else{P.vel.x*=.2;if(P.slide>0){P.slide=Math.min(P.slide,.1);P.slideCd=Math.min(P.slideCd,P.slide+SLIDE_REST)}}
  const nz=p.z+P.vel.z*dt;if(!pBlocked(p.x,nz,p.y,h))p.z=nz;else{P.vel.z*=.2;if(P.slide>0){P.slide=Math.min(P.slide,.1);P.slideCd=Math.min(P.slideCd,P.slide+SLIDE_REST)}}
- P.vy-=GRAV*(P.ff?3.2:1)*dt;p.y+=P.vy*dt;
+ P.vy-=(P.ff?FF_GRAV:GRAV)*dt;p.y+=P.vy*dt;
  if(P.vy>0)for(const s of solids)if(s.y0>=feet0+h-.05&&s.y0<p.y+h&&overlap(s,p.x,p.z,RAD-.05)){p.y=s.y0-h;P.vy=0;break}
  const gh=groundAt(p.x,p.z,Math.max(p.y,feet0));
  if(p.y<=gh&&P.vy<=0){p.y=gh;P.vy=0;P.ground=true;P.ff=false;P.airLeft=P.airJumps}else P.ground=p.y-gh<.001&&P.vy<=0;
