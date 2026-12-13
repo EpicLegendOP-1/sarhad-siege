@@ -10,7 +10,7 @@ const WEAPONS=[
  {id:'revolver',name:'Revolver',type:'Hand cannon',slot:'sec',price:2000,snd:'heavy',dmg:30,head:5/3,cd:.5,mag:6,res:30,spread:.012,reload:2,speed:1,kick:.05,equip:.5,drop:[40,90,.6],noAds:true,fan:{gap:.24,dmg:20,head:2,spread:.03,kick:.025},info:'Right click: fan the hammer, 6 fast shots'},
  {id:'smg',name:'SMG',type:'Machine pistol',slot:'sec',price:1600,snd:'light',dmg:8,head:1.41,cd:.065,mag:30,res:120,auto:1,spread:.035,reload:1.5,speed:1,kick:.009,equip:.45,drop:[20,50,.5],sight:{y:0.175,z:0},zoom:.75,info:'Very fast fire, wide spread'},
  {id:'spray',name:'Spray',type:'Burst sidearm',slot:'sec',price:900,snd:'light',dmg:8,head:1.5,cd:.5,burst:3,burstGap:.06,mag:18,res:72,spread:.018,reload:1.4,speed:1.05,kick:.01,equip:.45,pierce:1,drop:[15,35,.5],sight:{y:0.105,z:-0.04},zoom:.75,info:'Armor-piercing bursts · +5% speed · fast equip'},
- {id:'flare',name:'Flare Gun',type:'Fire projectile',slot:'sec',price:1200,snd:'flare',dmg:45,proj:'flare',cd:.42,mag:1,res:3,fixedRes:1,spread:0,reload:.95,speed:1.1,kick:.03,equip:0,drop:[999,999,1],info:'1/3 fire launcher · 85/s fire (30 s) + 5 s burn · +10% speed'},
+ {id:'flare',name:'Flare Gun',type:'Fire projectile',slot:'sec',price:1200,snd:'flare',dmg:45,proj:'flare',cd:.42,mag:1,res:3,fixedRes:1,spread:0,reload:.95,speed:1.1,kick:.03,equip:0,drop:[999,999,1],info:'1/3 fire launcher · 20/0.5 s in fire (30 s) + 2–3 s burn (1/0.1 s)'},
  {id:'daggers',name:'Daggers',type:'Throwing knives',slot:'sec',price:2200,snd:'throw',dmg:20,head:1.5,proj:'dagger',burst:2,burstGap:.09,cd:.45,mag:12,res:48,spread:0,reload:1.1,speed:1.1,kick:.01,equip:0,airJump:1,drop:[999,999,1],zoom:.8,info:'Throws 2 · double jump while held · +10% speed'},
 ];
 WEAPONS.forEach(w=>{w.pellets=w.pellets||1});
@@ -93,7 +93,7 @@ const FLAME_TEX=canvasTex(64,(c,s)=>{
 const EMBER_TEX=canvasTex(32,(c,s)=>{const g=c.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);g.addColorStop(0,'rgba(255,235,170,.95)');g.addColorStop(.45,'rgba(255,120,24,.55)');g.addColorStop(1,'rgba(255,40,0,0)');c.fillStyle=g;c.fillRect(0,0,s,s)});
 const FIRE_POOL_TEX=canvasTex(128,(c,s)=>{const g=c.createRadialGradient(s/2,s/2,2,s/2,s/2,s/2);g.addColorStop(0,'rgba(255,105,22,.32)');g.addColorStop(.5,'rgba(170,45,10,.14)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,s,s)});
 const FIRE_POOL_G=new THREE.PlaneGeometry(1,1);FIRE_POOL_G.rotateX(-Math.PI/2);
-const FLARE_DUR=30,FLARE_RAD=4.2,FLARE_DPS=85,FLARE_BURN_T=5,FLARE_BURN_DPS=20;
+const FLARE_DUR=30,FLARE_RAD=4.2,FLARE_TICK_DMG=20,FLARE_TICK_MS=.5,FLARE_BURN_SHORT=2,FLARE_BURN_LONG=3,FLARE_BURN_DMG=1,FLARE_BURN_STEP=.1;
 function launchProj(w,cb,muzzle){
  const d=cb.f.clone();const g=new THREE.Group();let speed=30,grav=14;
  if(w.proj==='grenade'){d.addScaledVector(cb.u,.06).normalize();g.add(mesh(SPH,0x2f3539,.09,.09,.13,false));g.add(glowSprite(0xff5a2a,.5))}
@@ -105,7 +105,7 @@ function launchProj(w,cb,muzzle){
 }
 function projHit(p,q,e){
  if(p.kind==='grenade'){explode(q.clone(),p.w.radius,p.w.dmg,true);return}
- if(p.kind==='flare'){if(e){damageEnemy(e,p.w.dmg,false);e.burn=FLARE_BURN_T;hitmark(false,!e.alive)}fireZone(q.x,q.z);return}
+ if(p.kind==='flare'){if(e){damageEnemy(e,p.w.dmg,false);e.burn=Math.max(e.burn||0,FLARE_BURN_LONG);hitmark(false,!e.alive)}fireZone(q.x,q.z);return}
  if(p.kind==='dagger'){if(e){const head=q.y>e.g.position.y+e.height*.76;const killed=damageEnemy(e,p.w.dmg*(head?p.w.head:1),head);hitmark(head,killed);head?SFX.head():SFX.hit();spark(q,0xff6a4a,2)}else spark(q,0xe0e8f0,2)}
 }
 function fireZone(x,z,visualOnly){
@@ -144,6 +144,7 @@ function updatePlayerProjectiles(dt){
   let hit=p.t<=0||q.y<=.05||pointInSolid(q)||Math.abs(q.x)>MAP.bx||Math.abs(q.z)>MAP.bz,he=null;
   if(!hit)for(const e of ENEMIES){const c=e.g.position,r=e.radius+.25;if(Math.hypot(q.x-c.x,q.z-c.z)<r&&q.y>c.y-.2&&q.y<c.y+e.height){hit=true;he=e;break}}
   if(hit){projHit(p,q.clone().setY(Math.max(q.y,.05)),he);scene.remove(p.g);PPROJ.splice(i,1)}}
+ const inFireSet=new Set();
  for(let i=FIRES.length-1;i>=0;i--){const f=FIRES[i];f.t-=dt;
   const fade=clamp(f.t/2.5,0,1),pulse=.86+.14*Math.sin(now*7+f.x);
   if(f.pool)f.pool.material.opacity=.32*fade*pulse;
@@ -166,9 +167,27 @@ function updatePlayerProjectiles(dt){
    em.sp.position.z=em.bz+Math.cos(now*2.8+em.ph+em.sp.position.y)*.32;
    em.sp.material.opacity=.48*Math.min(1,life*1.6)*fade;
   }
-  if(!f.visual)for(const e of ENEMIES.slice()){const c=e.g.position;if(c.y<2.4&&Math.hypot(c.x-f.x,c.z-f.z)<f.r+e.radius){e.burn=FLARE_BURN_T;damageEnemy(e,FLARE_DPS*dt,false)}}
+  if(!f.visual)for(const e of ENEMIES.slice()){const c=e.g.position;if(c.y<2.4&&Math.hypot(c.x-f.x,c.z-f.z)<f.r+e.radius)inFireSet.add(e)}
   if(f.t<=0){disposeFire(f);FIRES.splice(i,1)}}
- for(const e of ENEMIES.slice())if(e.burn>0){e.burn-=dt;damageEnemy(e,FLARE_BURN_DPS*dt,false);if(Math.random()<dt*10)spark(e.g.position.clone().setY(e.g.position.y+rand(.3,e.height)),Math.random()<.5?0xffb830:0xff5510,1)}
+ /* fire damage: 20 dmg every 500 ms while inside fire; stepping out burns 2 s (<500 ms in fire) or 3 s (>=500 ms) at 1 dmg every 100 ms */
+ for(const e of ENEMIES.slice()){
+  if(inFireSet.has(e)){
+   e.inFireT=(e.inFireT||0)+dt;
+   e.fireTick=(e.fireTick||0)+dt;
+   e.burn=Math.max(e.burn||0,e.inFireT>=FLARE_TICK_MS?FLARE_BURN_LONG:FLARE_BURN_SHORT);
+   e.burnTick=0;
+   while(e.fireTick>=FLARE_TICK_MS){e.fireTick-=FLARE_TICK_MS;if(e.alive)damageEnemy(e,FLARE_TICK_DMG,false)}
+   if(Math.random()<dt*10)spark(e.g.position.clone().setY(e.g.position.y+rand(.3,e.height)),0xffa830,1);
+  }else{
+   e.inFireT=0;e.fireTick=0;
+   if(e.burn>0){
+    e.burn=Math.max(0,e.burn-dt);
+    e.burnTick=(e.burnTick||0)+dt;
+    while(e.burnTick>=FLARE_BURN_STEP){e.burnTick-=FLARE_BURN_STEP;if(e.alive)damageEnemy(e,FLARE_BURN_DMG,false)}
+    if(Math.random()<dt*8)spark(e.g.position.clone().setY(e.g.position.y+rand(.3,e.height)),Math.random()<.5?0xffb830:0xff5510,1);
+   }else e.burnTick=0;
+  }
+ }
 }
 function explode(p,r,dmg,fromPlayer){
  SFX.boom();const s=glowSprite(0xff8a3a,1);s.position.copy(p).setY(Math.max(p.y,.6));scene.add(s);FX.push({o:s,t:.45,T:.45,r:r*2.4,grow:1,kill(){scene.remove(s);s.material.dispose()}});

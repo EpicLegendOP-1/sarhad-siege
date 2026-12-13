@@ -25,9 +25,11 @@ function vnoise(N,cells,rnd){const g=new Float32Array(cells*cells);for(let i=0;i
 function fbm(N,base,oct,seed,pers=.5){const rnd=gRand(seed),o=new Float32Array(N*N);let amp=1,tot=0;
  for(let i=0;i<oct;i++){const c=base<<i;if(c>N)break;const n=vnoise(N,c,rnd);for(let j=0;j<o.length;j++)o[j]+=n[j]*amp;tot+=amp;amp*=pers}
  for(let j=0;j<o.length;j++)o[j]/=tot;return o}
+function texAniso(){const mx=renderer.capabilities.getMaxAnisotropy();return Math.min(mx,SETTINGS.gfx==='ultra'?16:SETTINGS.gfx==='epic'?12:SETTINGS.gfx==='high'?8:4)}
 function texFrom(N,fill){const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N);fill(im.data);x.putImageData(im,0,0);
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());return t}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=texAniso();return t}
 function albedoTex(N,a){return texFrom(N,d=>{for(let i=0;i<N*N;i++){const v=clamp(a[i],0,1)*255;d[i*4]=d[i*4+1]=d[i*4+2]=v;d[i*4+3]=255}})}
+function colorTex(N,fn){return texFrom(N,d=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,c=fn(x,y,i);d[i*4]=clamp(c[0],0,1)*255;d[i*4+1]=clamp(c[1],0,1)*255;d[i*4+2]=clamp(c[2],0,1)*255;d[i*4+3]=255}})}
 function normalTex(N,h,str){return texFrom(N,d=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){
  const dx=(h[y*N+(x+1)%N]-h[y*N+(x-1+N)%N])*str,dy=(h[((y+1)%N)*N+x]-h[((y-1+N)%N)*N+x])*str,l=Math.hypot(dx,dy,1),i=(y*N+x)*4;
  d[i]=(-dx/l*.5+.5)*255;d[i+1]=(-dy/l*.5+.5)*255;d[i+2]=(1/l*.5+.5)*255;d[i+3]=255}})}
@@ -36,49 +38,69 @@ function blobs(N,h,a,n,rmin,rmax,seed,dh,da){const r=gRand(seed);for(let k=0;k<n
 const SURF={};
 function makeSurfaces(N){
  const s=N/256,out={};
- { /* concrete / plaster */
-  const h=fbm(N,4,6,11),f=fbm(N,32,3,12),st=fbm(N,2,4,13),a=new Float32Array(N*N);
-  for(let i=0;i<N*N;i++){h[i]=h[i]*.7+f[i]*.3;a[i]=.86+(f[i]-.5)*.16+(h[i]-.5)*.18-(st[i]>.58?(st[i]-.58)*.9:0)}
-  blobs(N,h,a,Math.round(30*s*s),.6,1.4*s,14,-.12,-.12);
-  out.concrete={map:albedoTex(N,a),normal:normalTex(N,h,2.2*s),rough:.92,T:2.6}}
- { /* paving slabs with joints (parade ground) */
-  const h=fbm(N,4,5,21),f=fbm(N,48,2,22),a=new Float32Array(N*N),J=N/2;
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,jx=Math.min(x%J,J-x%J),jy=Math.min(y%J,J-y%J),j=Math.min(jx,jy);const gap=j<1.6*s?1:0;
-   h[i]=h[i]*.5+f[i]*.2-(gap?.5:0);a[i]=.84+(f[i]-.5)*.14+(h[i]-.3)*.15-(gap?.22:0)+(((x/J|0)+(y/J|0))%2?.03:-.02)}
-  out.slab={map:albedoTex(N,a),normal:normalTex(N,h,2.6*s),rough:.85,T:4}}
- { /* sand with wind ripples */
-  const w=fbm(N,4,3,31),f=fbm(N,64,2,32),m=fbm(N,2,3,33),h=new Float32Array(N*N),a=new Float32Array(N*N);
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,r=.5+.5*Math.sin(2*Math.PI*(x/N*7+y/N*2)+w[i]*7);h[i]=r*.6+f[i]*.4;a[i]=.8+(f[i]-.5)*.12-(1-r)*.05+(m[i]-.5)*.12}
-  out.sand={map:albedoTex(N,a),normal:normalTex(N,h,1.6*s),rough:.96,T:5}}
- { /* dirt and gravel */
-  const h=fbm(N,6,6,41),f=fbm(N,5,4,42),a=new Float32Array(N*N);
-  for(let i=0;i<N*N;i++)a[i]=.82+(f[i]-.5)*.32+(h[i]-.5)*.12;
-  blobs(N,h,a,Math.round(120*s*s),1*s,3.2*s,43,.35,.3);
-  out.dirt={map:albedoTex(N,a),normal:normalTex(N,h,2.8*s),rough:.95,T:4}}
- { /* rough rock */
-  const h=fbm(N,3,7,51,.58),f=fbm(N,24,3,52),a=new Float32Array(N*N);
-  for(let i=0;i<N*N;i++){const rd=1-Math.abs(f[i]-.5)*2;a[i]=.78+(h[i]-.5)*.4+(rd-.5)*.08;h[i]=h[i]+rd*rd*.18}
-  out.rock={map:albedoTex(N,a),normal:normalTex(N,h,4*s),rough:.9,T:6}}
- { /* painted metal, ridged (train cars, containers) */
-  const f=fbm(N,8,4,61),st=fbm(N,3,4,62),h=new Float32Array(N*N),a=new Float32Array(N*N);
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,u=x/N*8%1,r=u<.12||u>.88?0:u<.2?(u-.12)/.08:u>.8?(.88-u)/.08:1;h[i]=r*.5+f[i]*.05;a[i]=.9+(f[i]-.5)*.08-(st[i]>.62?(st[i]-.62)*1.2:0)}
-  out.ribbed={map:albedoTex(N,a),normal:normalTex(N,h,3*s),rough:.55,metal:.35,T:3}}
- { /* smooth painted metal with light wear (vehicle cabs, rims, fittings) */
-  const f=fbm(N,6,4,63),st=fbm(N,4,3,64),h=new Float32Array(N*N),a=new Float32Array(N*N);
-  for(let i=0;i<N*N;i++){h[i]=f[i]*.04;a[i]=.94+(f[i]-.5)*.05-(st[i]>.7?(st[i]-.7)*1.1:0)}
-  out.paint={map:albedoTex(N,a),normal:normalTex(N,h,1.5*s),rough:.4,metal:.3,T:2}}
- { /* wooden planks with grain and dark seams (crates) */
-  const f=fbm(N,4,4,101),gr=fbm(N,16,4,102),h=new Float32Array(N*N),a=new Float32Array(N*N),P=N/4;
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,py=y%P,e=Math.min(py,P-py),pl=y/P|0,seam=e<1.6*s,
-   st=.5+.5*Math.sin((x/N*2+gr[i]*1.3+pl*.31)*Math.PI*18),bev=e<5*s?(5*s-e)/(5*s):0;
-   h[i]=.55+st*.12+f[i]*.12-(seam?.55:bev*.18);a[i]=.84+(st-.5)*.15+(f[i]-.5)*.16+((pl*37)%5-2)*.03-(seam?.32:bev*.06)}
-  blobs(N,h,a,Math.round(10*s*s),1*s,2.4*s,103,-.25,-.35); /* knots */
-  out.wood={map:albedoTex(N,a),normal:normalTex(N,h,2.4*s),rough:.82,T:1.6}}
- { /* woven sack cloth (sandbags) */
+ { /* poured concrete: weathered formwork panels, dark rain streaks, recessed seams, rust tie-rods, hairline cracks & roughness variation */
+  const h=fbm(N,4,6,11),f=fbm(N,32,3,12),st=fbm(N,2,4,13),strk=fbm(N,16,3,15),cr=fbm(N,8,4,16),a=new Float32Array(N*N),rg=new Float32Array(N*N),rust=new Float32Array(N*N),H2=N/2,H4=N/4;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;
+   const py=Math.min(y%H2,H2-y%H2),px=Math.min(x%H2,H2-x%H2),seam=(py<1.6*s||px<1.4*s)?1:0,bev=!seam&&(py<3.8*s||px<3.4*s)?1:0;
+   const tx=(x%H2)-H4,ty=(y%H2)-H4,td=tx*tx+ty*ty,tie=td<(2.7*s)*(2.7*s)?1:0,tieHalo=!tie&&td<(7*s)*(7*s)?Math.max(0,1-Math.sqrt(td)/(7*s)):0;
+   const rain=Math.max(0,strk[((y>>2)%N)*N+x]-.5)*1.45,crack=Math.abs(cr[i]-.5)<.011?1:0;
+   h[i]=h[i]*.62+f[i]*.38-(seam?.6:bev?.12:0)-(tie?.7:0)-(crack?.4:0);
+   const base=.9+(f[i]-.5)*.24+(h[i]-.5)*.28-(st[i]>.52?(st[i]-.52)*1.2:0)-rain*.48-(seam?.28:bev?.06:0)-(tie?.34:0)-(crack?.24:0);
+   a[i]=base;rust[i]=tieHalo*.45+rain*.22;rg[i]=clamp(.78+(1-base)*.35+(seam?.18:0)-(f[i]-.5)*.15,.45,1)}
+  blobs(N,h,a,Math.round(52*s*s),.7,2.0*s,14,-.18,-.22);
+  out.concrete={map:colorTex(N,(x,y,i)=>{const v=a[i],ru=rust[i];return[v*(1+ru*.18),v*(1-ru*.06),v*(1-ru*.22)]}),normal:normalTex(N,h,3.6*s),rmap:albedoTex(N,rg),rough:1,T:2.6}}
+ { /* architectural weathered stone paving slabs: deep charcoal mortar joints, per-slab natural stone tint, micro-cracks & worn sheen */
+  const h=fbm(N,4,5,21),f=fbm(N,48,2,22),cr=fbm(N,10,3,23),a=new Float32Array(N*N),rg=new Float32Array(N*N),tint=new Float32Array(N*N),J=N/2;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,jx=Math.min(x%J,J-x%J),jy=Math.min(y%J,J-y%J),j=Math.min(jx,jy);
+   const gap=j<2.2*s?1:0,bev=!gap&&j<5.5*s?(5.5*s-j)/(3.3*s):0,crack=!gap&&Math.abs(cr[i]-.5)<.009?1:0;
+   const sx=(x/J|0),sy=(y/J|0),tileTone=(((sx*13+sy*29)%7)-3)*.024,warm=(((sx*7+sy*19)%5)-2)*.028;
+   h[i]=h[i]*.46+f[i]*.26-(gap?.82:bev*.28)-(crack?.35:0);
+   a[i]=.88+(f[i]-.5)*.22+(h[i]-.32)*.24+tileTone-(gap?.42:bev*.1)-(crack?.22:0);
+   tint[i]=warm-(gap?.06:0);rg[i]=clamp(.68+(gap?.3:0)+(1-h[i])*.28,.42,1)}
+  blobs(N,h,a,Math.round(35*s*s),.8,2.2*s,24,-.12,-.16);
+  out.slab={map:colorTex(N,(x,y,i)=>{const v=a[i],w=tint[i];return[v*(1+w),v*(1+w*.2),v*(1-w*1.1)]}),normal:normalTex(N,h,3.8*s),rmap:albedoTex(N,rg),rough:1,T:4}}
+ { /* wind-sculpted desert sand ripples with sunlit warm crests, shaded ochre troughs and sparkling quartz mineral grains */
+  const w=fbm(N,4,3,31),f=fbm(N,64,2,32),m=fbm(N,2,3,33),h=new Float32Array(N*N),a=new Float32Array(N*N),crA=new Float32Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,ph=2*Math.PI*(x/N*7+y/N*2)+w[i]*6.5,r=.5+.5*Math.sin(ph),crest=Math.pow(r,1.65);
+   const glint=f[i]>.84?.14:0;
+   h[i]=crest*.74+f[i]*.26;a[i]=.82+(f[i]-.5)*.18+(crest-.5)*.22+(m[i]-.5)*.18+glint;crA[i]=crest}
+  out.sand={map:colorTex(N,(x,y,i)=>{const v=a[i],c=crA[i];return[v*(1.03+c*.04),v*(.98+c*.02),v*(.88+c*.06)]}),normal:normalTex(N,h,2.8*s),rough:.92,T:5}}
+ { /* compacted frontier dirt with rich earthy patches, dark dry soil cracks and multi-tone embedded pebbles */
+  const h=fbm(N,6,6,41),f=fbm(N,10,4,42),g=fbm(N,32,2,44),a=new Float32Array(N*N);
+  for(let i=0;i<N*N;i++){const cr=Math.abs(f[i]-.5)<.02?1:0;h[i]=h[i]*.68+g[i]*.32-(cr?.42:0);a[i]=.82+(f[i]-.5)*.4+(h[i]-.5)*.22-(cr?.24:0)}
+  blobs(N,h,a,Math.round(180*s*s),1.0*s,3.5*s,43,.52,.44);
+  out.dirt={map:colorTex(N,(x,y,i)=>{const v=a[i],e=f[i]-.5;return[v*(1.04+e*.14),v*(.98+e*.04),v*(.88-e*.12)]}),normal:normalTex(N,h,4.0*s),rough:.93,T:4}}
+ { /* rugged sedimentary rock with warm/cool mineral strata layers and deep fractured crevices */
+  const h=fbm(N,3,7,51,.58),f=fbm(N,24,3,52),a=new Float32Array(N*N),stA=new Float32Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,rd=1-Math.abs(f[i]-.5)*2,strata=.5+.5*Math.sin((y/N*10+h[i]*3.8)*Math.PI*2);
+   a[i]=.76+(h[i]-.5)*.48+(strata-.5)*.2+(rd-.5)*.16;h[i]=h[i]*.72+strata*.28+rd*rd*.28;stA[i]=strata}
+  out.rock={map:colorTex(N,(x,y,i)=>{const v=a[i],st=stA[i]-.5;return[v*(1.03+st*.16),v*(.99+st*.04),v*(.93-st*.14)]}),normal:normalTex(N,h,5.6*s),rough:.86,T:6}}
+ { /* corrugated steel containers & railcars: deep ribs, specular bevels, weld seams and realistic rust streaks */
+  const f=fbm(N,8,4,61),st=fbm(N,3,4,62),h=new Float32Array(N*N),a=new Float32Array(N*N),ru=new Float32Array(N*N),rg=new Float32Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,u=x/N*8%1,r=u<.12||u>.88?0:u<.22?(u-.12)/.1:u>.78?(.88-u)/.1:1;
+   const bevel=(u>.12&&u<.22)||(u>.78&&u<.88)?1:0,seam=y<2.2*s||y>N-2.2*s?1:0,rustAmt=st[i]>.56?(st[i]-.56)*2.1:0;
+   h[i]=r*.75+f[i]*.06-(seam?.45:0);a[i]=.92+(f[i]-.5)*.12+(bevel?.08:0)-(r<.1?.14:0)-rustAmt*.55-(seam?.24:0);
+   ru[i]=rustAmt;rg[i]=clamp(.42+rustAmt*.55+(r<.1?.15:0),.25,1)}
+  out.ribbed={map:colorTex(N,(x,y,i)=>{const v=a[i],r=ru[i];return[v*(1+r*.38),v*(1-r*.16),v*(1-r*.48)]}),normal:normalTex(N,h,4.4*s),rmap:albedoTex(N,rg),rough:1,metal:.44,T:3}}
+ { /* painted steel vehicle cabs & fittings with brushed metal sheen and subtle chipped wear */
+  const f=fbm(N,6,4,63),st=fbm(N,4,3,64),h=new Float32Array(N*N),a=new Float32Array(N*N),rg=new Float32Array(N*N);
+  for(let i=0;i<N*N;i++){const wear=st[i]>.65?(st[i]-.65)*1.4:0;h[i]=f[i]*.06;a[i]=.94+(f[i]-.5)*.08-wear;rg[i]=clamp(.32+wear*.5,.22,.92)}
+  out.paint={map:albedoTex(N,a),normal:normalTex(N,h,2.2*s),rmap:albedoTex(N,rg),rough:1,metal:.38,T:2}}
+ { /* wooden crate planks with rich grain contrast, deep bevel seams, knots and dark iron nails */
+  const f=fbm(N,4,4,101),gr=fbm(N,16,4,102),h=new Float32Array(N*N),a=new Float32Array(N*N),plTone=new Float32Array(N*N),P=N/4;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,py=y%P,e=Math.min(py,P-py),pl=y/P|0,seam=e<2.0*s,
+   st=.5+.5*Math.sin((x/N*2+gr[i]*1.5+pl*.31)*Math.PI*22),bev=e<6*s?(6*s-e)/(6*s):0;
+   const nx=Math.min(x%(N/2),(N/2)-x%(N/2)),nail=!seam&&nx<3.4*s&&Math.abs(py-P*.5)<2.8*s?1:0;
+   h[i]=.55+st*.18+f[i]*.14-(seam?.75:bev*.26)-(nail?.3:0);
+   a[i]=.86+(st-.5)*.24+(f[i]-.5)*.2+((pl*37)%5-2)*.045-(seam?.46:bev*.12)-(nail?.36:0);
+   plTone[i]=((pl*23)%5-2)*.035}
+  blobs(N,h,a,Math.round(14*s*s),1.1*s,2.8*s,103,-.34,-.46);
+  out.wood={map:colorTex(N,(x,y,i)=>{const v=a[i],t=plTone[i];return[v*(1.04+t),v*(.97+t*.3),v*(.86-t*.5)]}),normal:normalTex(N,h,3.5*s),rough:.78,T:1.6}}
+ { /* woven burlap sandbag fabric with crisp cross-weave threads and dusty creases */
   const f=fbm(N,4,4,111),g=fbm(N,32,2,112),h=new Float32Array(N*N),a=new Float32Array(N*N),W=N/48;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,cx=(x/W|0),cy=(y/W|0),u=(x%W)/W,v=(y%W)/W,over=(cx+cy)%2,
-   t=over?Math.sin(u*Math.PI):Math.sin(v*Math.PI);h[i]=t*.5+g[i]*.2+f[i]*.2;a[i]=.8+(t-.5)*.14+(f[i]-.5)*.22+(g[i]-.5)*.08}
-  out.cloth={map:albedoTex(N,a),normal:normalTex(N,h,2*s),rough:.96,T:.9}}
+   t=over?Math.sin(u*Math.PI):Math.sin(v*Math.PI);h[i]=t*.66+g[i]*.2+f[i]*.2;a[i]=.82+(t-.5)*.28+(f[i]-.5)*.28+(g[i]-.5)*.1}
+  out.cloth={map:albedoTex(N,a),normal:normalTex(N,h,3.0*s),rough:.95,T:.9}}
  /* large-scale patchiness so the ground never looks like one repeated tile */
  out.macro=albedoTex(128,fbm(128,2,4,71));
  return out}
@@ -103,7 +125,7 @@ function addDetail(m,kind){
   /* far pixels skip the lookup entirely */
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tDet;uniform float uDetK,uDetOn;')
    .replace('#include <map_fragment>','#include <map_fragment>\nfloat detF=(1.0-smoothstep(2.0,12.0,1.0/gl_FragCoord.w))*uDetOn;vec4 detT=vec4(0.5,0.5,1.0,0.5);if(detF>0.001){detT=texture2D(tDet,vUv*uDetK);diffuseColor.rgb*=mix(1.0,0.84+0.32*detT.a,detF*0.5);}');
-  if(!lam)sh.fragmentShader=sh.fragmentShader.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale;mapN.xy+=(detT.xy*2.0-1.0)*detF*0.4;')};
+  if(!lam)sh.fragmentShader=sh.fragmentShader.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale;mapN.xy+=(detT.xy*2.0-1.0)*detF*0.58;')};
  const base=pk&&pk!==THREE.Material.prototype.customProgramCacheKey?pk():'';m.customProgramCacheKey=()=>base+'ssdet';
  m.needsUpdate=true;return m}
 /* chain-link fence panel */
@@ -113,8 +135,8 @@ const LINK_TEX=(()=>{const t=canvasTex(128,(c,s)=>{c.clearRect(0,0,s,s);c.stroke
 /* ---------- world materials ---------- */
 const GMC={},GEOC={};
 function surfMat(kind,color,o={}){const k=SETTINGS.gfx+kind+color+(o.flat?'f':'');if(GMC[k])return GMC[k];const S=surfaces()[kind];
- const m=gq().lam?new THREE.MeshLambertMaterial({color,map:S.map}):new THREE.MeshStandardMaterial({color,map:S.map,normalMap:S.normal,roughness:S.rough,metalness:S.metal||0,flatShading:!!o.flat,envMapIntensity:.4});
- if(m.normalScale)m.normalScale.set(1,1);m.userData.surf=[kind,!!o.flat];addDetail(m,kind);return GMC[k]=m}
+ const m=gq().lam?new THREE.MeshLambertMaterial({color,map:S.map}):new THREE.MeshStandardMaterial({color,map:S.map,normalMap:S.normal,roughnessMap:S.rmap||null,roughness:S.rough,metalness:S.metal||0,flatShading:!!o.flat,envMapIntensity:.52});
+ if(m.normalScale)m.normalScale.set(1.3,1.3);m.userData.surf=[kind,!!o.flat];addDetail(m,kind);return GMC[k]=m}
 /* box UVs sized in metres, so a big wall and a small crate show the same texture scale */
 function uvBox(sx,sy,sz,T){const k='b'+[sx,sy,sz,T].map(v=>v.toFixed(2)).join('|');if(GEOC[k])return GEOC[k];
  const g=BOXG.clone(),uv=g.attributes.uv,o=((sx*7.13+sy*3.7+sz*1.9)%1);
@@ -163,16 +185,17 @@ const DECOR={g:null};
 const TUFT_TEX=canvasTex(128,(c,s)=>{c.clearRect(0,0,s,s);const r=gRand(9);for(let i=0;i<26;i++){const x=s*.2+r()*s*.6,h=s*(.45+r()*.5),bend=(r()-.5)*s*.35;
  c.strokeStyle='rgba('+(200+r()*55|0)+','+(200+r()*55|0)+','+(170+r()*60|0)+',1)';c.lineWidth=2+r()*3;c.beginPath();c.moveTo(x,s);c.quadraticCurveTo(x+bend*.3,s-h*.5,x+bend,s-h);c.stroke()}});
 TUFT_TEX.wrapS=TUFT_TEX.wrapT=THREE.ClampToEdgeWrapping;
-/* three crossed cards, each with a front and a back copy that both face the sky for lighting, so no side looks black */
-const TUFT_GEO=(()=>{const a=new THREE.PlaneGeometry(1,1).translate(0,.5,0),gs=[];for(const r of[0,Math.PI/2,Math.PI/4])for(const f of[0,Math.PI])gs.push(a.clone().rotateY(r+f));
+/* three crossed cards (double-sided) = half the vertices of 6 planes for the exact same look */
+const TUFT_GEO=(()=>{const a=new THREE.PlaneGeometry(1,1).translate(0,.5,0),gs=[];for(const r of[0,Math.PI/3,Math.PI*2/3])gs.push(a.clone().rotateY(r));
  const pos=[],uv=[],nor=[];for(const g of gs){pos.push(...g.attributes.position.array);uv.push(...g.attributes.uv.array);for(let i=0;i<g.attributes.position.count;i++)nor.push(0,1,0)}
  const idx=[];gs.forEach((g,n)=>{for(const i of g.index.array)idx.push(i+n*4)});const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));G.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));G.setIndex(idx);return G})();
 const GRASS_COL={wagah:0x77804a,khokhrapar:0x9c875a,torkham:0x6c7643,taftan:0x8c7f5c};
 const GRASS_IN={wagah:.12,khokhrapar:.5,torkham:.7,taftan:.35}; /* how much grows inside the arena vs outside the fence */
 const WIND={value:0};
-function grassMat(c){const k='grass'+c;if(GMC[k])return GMC[k];const m=new THREE.MeshLambertMaterial({color:c,map:TUFT_TEX,alphaTest:.5});
- m.onBeforeCompile=sh=>{sh.uniforms.uWind=WIND;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;').replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wp0=instanceMatrix*vec4(0.,0.,0.,1.);float sway=sin(uWind*1.7+wp0.x*.35+wp0.z*.21)*.09*position.y;transformed.x+=sway;transformed.z+=sway*.6;')};
- m.customProgramCacheKey=()=>'ssgrass';return GMC[k]=m}
+function grassMat(c){const k='grass'+c;if(GMC[k])return GMC[k];const m=new THREE.MeshLambertMaterial({color:c,map:TUFT_TEX,alphaTest:.5,side:THREE.DoubleSide});
+ m.onBeforeCompile=sh=>{sh.uniforms.uWind=WIND;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;').replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wp0=instanceMatrix*vec4(0.,0.,0.,1.);float sway=sin(uWind*1.7+wp0.x*.35+wp0.z*.21)*.09*position.y;transformed.x+=sway;transformed.z+=sway*.6;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);')};
+ m.customProgramCacheKey=()=>'ssgrass2';return GMC[k]=m}
 function buildDecor(){
  if(DECOR.g){scene.remove(DECOR.g);DECOR.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.own){o.geometry.dispose();if(o.material.map&&o.material.map!==LINK_TEX)o.material.map.dispose();o.material.dispose()}if(o.userData.ownMat)o.material.dispose()});DECOR.g=null}
  const q=gq();if(!q.pbr||!world)return;const g=new THREE.Group(),m=MAP,r=gRand(m.id.length*977+q.grass),S=MAP_SURF[m.id]||{};
@@ -180,7 +203,7 @@ function buildDecor(){
  const lm=q.lam?new THREE.MeshLambertMaterial({map:LINK_TEX,color:0xb8c0c8,alphaTest:.45,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({map:LINK_TEX,color:0xb8c0c8,metalness:.7,roughness:.45,alphaTest:.45,side:THREE.DoubleSide,transparent:false});
  for(const s of solids.filter(s=>s.wall)){const w=s.x1-s.x0,d=s.z1-s.z0,h=s.y1-s.y0,len=Math.max(w,d),along=w>d;
   const t=LINK_TEX.clone();t.needsUpdate=true;t.repeat.set(len/1.1,h/1.1);const mm=lm.clone();mm.map=t;
-  const p=new THREE.Mesh(new THREE.PlaneGeometry(len,h),mm);p.position.set((s.x0+s.x1)/2,s.y0+h/2,(s.z0+s.z1)/2);if(!along)p.rotation.y=Math.PI/2;p.castShadow=true;p.userData.own=1;g.add(p);
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(len,h),mm);p.position.set((s.x0+s.x1)/2,s.y0+h/2,(s.z0+s.z1)/2);if(!along)p.rotation.y=Math.PI/2;p.castShadow=!q.lam&&!COARSE;p.userData.own=1;g.add(p);
   const rail=new THREE.Mesh(CYL,surfMat('concrete',0x6a737b));rail.scale.set(.05,len,.05);rail.rotation[along?'z':'x']=Math.PI/2;rail.position.set(p.position.x,s.y1,p.position.z);g.add(rail)}
  /* grass tufts across the arena (they never block anything) */
  const n=q.grass*(m.id==='khokhrapar'||m.id==='taftan'?.45:1)*(m.bx*m.bz/900);
@@ -194,13 +217,17 @@ function buildDecor(){
  {const pn=q.rocks*8,im=new THREE.InstancedMesh(pg,rk,pn),o=new THREE.Object3D();let k=0;
   for(let i=0;i<pn*3&&k<pn;i++){const x=(r()*2-1)*m.bx,z=(r()*2-1)*m.bz;if(inSolid(x,z,.3,.5))continue;const s=.05+r()*.13;o.position.set(x,s*.2,z);o.rotation.set(r()*3,r()*3,r()*3);o.scale.set(s*1.4,s*.7,s);o.updateMatrix();im.setMatrixAt(k++,o.matrix)}
   im.count=k;im.receiveShadow=true;g.add(im)}
- for(let i=0;i<q.rocks;i++){const a=r()*Math.PI*2,R=Math.max(m.bx,m.bz)+4+r()*30,x=clamp(Math.cos(a)*R,-(m.bx+40),m.bx+40),z=clamp(Math.sin(a)*R,-(m.bz+40),m.bz+40);
-  if(Math.abs(x)<m.bx+2&&Math.abs(z)<m.bz+2)continue;const s=.8+r()*3.2,b=new THREE.Mesh(uvScaled(ICO,2,1.5),rk);b.scale.set(s*(1+r()*.6),s*(.5+r()*.5),s*(1+r()*.6));b.position.set(x,s*.15,z);b.rotation.set(r(),r()*6,r()*.4);b.castShadow=b.receiveShadow=true;g.add(b)}
- /* far hills: a ring of soft silhouettes that blend into the haze (no fog so they stay visible as a skyline) */
- if(q.hills){const fogC=new THREE.Color(m.fog[0]),base=new THREE.Color(m.id==='torkham'?0x5a5348:m.id==='khokhrapar'?0xc6a06a:0x8a7a64);
-  for(let ring=0;ring<2;ring++){const hm=new THREE.MeshBasicMaterial({color:base.clone().lerp(fogC,ring?.72:.5),fog:false});
+ /* instanced boulders beyond the fence: 1 draw call instead of up to 48 */
+ if(q.rocks>0){const bg=uvScaled(ICO,2,1.5),im=new THREE.InstancedMesh(bg,rk,q.rocks),o=new THREE.Object3D();let k=0;
+  for(let i=0;i<q.rocks;i++){const a=r()*Math.PI*2,R=Math.max(m.bx,m.bz)+4+r()*30,x=clamp(Math.cos(a)*R,-(m.bx+40),m.bx+40),z=clamp(Math.sin(a)*R,-(m.bz+40),m.bz+40);
+   if(Math.abs(x)<m.bx+2&&Math.abs(z)<m.bz+2)continue;const s=.8+r()*3.2;o.scale.set(s*(1+r()*.6),s*(.5+r()*.5),s*(1+r()*.6));o.position.set(x,s*.15,z);o.rotation.set(r(),r()*6,r()*.4);o.updateMatrix();im.setMatrixAt(k++,o.matrix)}
+  im.count=k;im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;im.castShadow=!q.lam&&!COARSE;im.receiveShadow=true;g.add(im)}
+ /* instanced far hills: 2 draw calls instead of 44 */
+ if(q.hills){const fogC=new THREE.Color(m.fog[0]),base=new THREE.Color(m.id==='torkham'?0x5a5348:m.id==='khokhrapar'?0xc6a06a:0x8a7a64),o=new THREE.Object3D();
+  for(let ring=0;ring<2;ring++){const hm=new THREE.MeshBasicMaterial({color:base.clone().lerp(fogC,ring?.72:.5),fog:false}),im=new THREE.InstancedMesh(ICO,hm,22);
    for(let i=0;i<22;i++){const a=(i+r()*.6)/22*Math.PI*2,R=170+ring*45+r()*20,hh=(m.id==='torkham'?40:m.id==='khokhrapar'||m.id==='taftan'?12:18)*(.6+r()*.9)*(ring?1.4:1);
-    const h=new THREE.Mesh(ICO,hm);h.scale.set(30+r()*30,hh,22+r()*16);h.position.set(Math.cos(a)*R,-hh*.25,Math.sin(a)*R);h.rotation.y=-a;h.renderOrder=.9;h.userData.ownMat=1;g.add(h)}}}
+    o.scale.set(30+r()*30,hh,22+r()*16);o.position.set(Math.cos(a)*R,-hh*.25,Math.sin(a)*R);o.rotation.set(0,-a,0);o.updateMatrix();im.setMatrixAt(i,o.matrix)}
+   im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;im.renderOrder=.9;im.userData.ownMat=1;g.add(im)}}
  scene.add(g);DECOR.g=g;
 }
 
@@ -243,10 +270,12 @@ function setupPost(){
  if(!composer){let rt;const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat};
   if(renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget){rt=new THREE.WebGLMultisampleRenderTarget(w*pr,h*pr,o);rt.samples=msaaN()}else rt=new THREE.WebGLRenderTarget(w*pr,h*pr,o);
   composer=new THREE.EffectComposer(renderer,rt);composer.addPass(new THREE.RenderPass(scene,camera));
-  bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(w,h),.38,.45,.9);composer.addPass(bloomPass);
+  bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(Math.max(1,Math.floor(w*.5)),Math.max(1,Math.floor(h*.5))),.38,.45,.9);composer.addPass(bloomPass);
   gradePass=new THREE.ShaderPass(GRADE);composer.addPass(gradePass)}
  if(composer.renderTarget1.samples!==undefined)composer.renderTarget1.samples=composer.renderTarget2.samples=msaaN();
- composer.setPixelRatio(pr);composer.setSize(w,h);bloomPass.strength=q.post>1?.45:.38;
+ composer.setPixelRatio(pr);composer.setSize(w,h);
+ if(bloomPass)bloomPass.setSize(Math.max(1,Math.floor(w*.5)),Math.max(1,Math.floor(h*.5)));
+ bloomPass.strength=q.post>1?.45:.38;
 }
 const _render=renderer.render.bind(renderer);
 renderer.render=function(s,c){if(composer&&s===scene&&c===camera&&!inComposer){inComposer=true;try{composer.render()}finally{inComposer=false}}else _render(s,c)};
@@ -257,29 +286,33 @@ const RES={scale:1};
 /* Sharpness setting: auto = the screen's own resolution (capped per level) and auto resolution only steps in when FPS really falls;
    full = always the screen's resolution; fast = the older lower caps (softer, fastest). */
 const SHARP_CAP={low:1,medium:1.5,high:1.5,epic:1.5,ultra:2};
-function basePR(){const q=gq(),d=devicePixelRatio||1,m=SETTINGS.sharp||'auto';if(m==='fast')return Math.min(d,q.pr);return Math.min(d,m==='full'?(SETTINGS.gfx==='low'?1.5:2):(SHARP_CAP[SETTINGS.gfx]||1.5))}
-function applyRes(){const q=gq();renderer.setPixelRatio(basePR()*RES.scale);renderer.setSize(innerWidth,innerHeight);
- if(composer){if(composer.renderTarget1.samples!==undefined)composer.renderTarget1.samples=composer.renderTarget2.samples=msaaN();composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight)}}
+const SHARP_CAP_M={low:1,medium:1.15,high:1.25,epic:1.4,ultra:1.6};
+function basePR(){const q=gq(),d=devicePixelRatio||1,m=SETTINGS.sharp||'auto';if(m==='fast')return Math.min(d,q.pr);const cap=(COARSE?SHARP_CAP_M:SHARP_CAP)[SETTINGS.gfx]||1.5;return Math.min(d,m==='full'?(SETTINGS.gfx==='low'?1.5:2):cap)}
+function applyRes(){const pr=basePR()*RES.scale;renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);
+ if(composer){if(composer.renderTarget1.samples!==undefined)composer.renderTarget1.samples=composer.renderTarget2.samples=msaaN();composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight);
+  if(bloomPass)bloomPass.setSize(Math.max(1,Math.floor(innerWidth*.5)),Math.max(1,Math.floor(innerHeight*.5)))}}
+let _lastGfx='';
 function applyGfx(){
- const q=gq();
- renderer.setPixelRatio(basePR()*RES.scale);renderer.setSize(innerWidth,innerHeight);
- const on=q.shadow>0;renderer.shadowMap.enabled=sun.castShadow=on;
+ const q=gq(),changed=_lastGfx!==SETTINGS.gfx;_lastGfx=SETTINGS.gfx;
+ applyRes();
+ const shSize=COARSE&&q.shadow>1536?1536:q.shadow;
+ const on=shSize>0;renderer.shadowMap.enabled=sun.castShadow=on;
  if(on){renderer.shadowMap.type=q.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
-  if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
+  if(sun.shadow.mapSize.x!==shSize){sun.shadow.mapSize.set(shSize,shSize);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
   Object.assign(sun.shadow.camera,{left:-q.ext,right:q.ext,top:q.ext,bottom:-q.ext,near:1,far:200});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0004;sun.shadow.normalBias=.03}
  if(MAP&&scene.fog){scene.fog.near=MAP.fog[1]*q.fogK;scene.fog.far=MAP.fog[2]*q.fogK}
  SKY_MAT.uniforms.uClouds.value=q.clouds;
- if(MAP){upgradeWorld();buildEnv()}
+ if(MAP&&changed){upgradeWorld();buildEnv()}else if(MAP&&!scene.environment&&q.env)buildEnv();
  hemi.intensity=MAP?MAP.hemi[2]*(q.env?.8:1):hemi.intensity;
  setupPost();
- scene.traverse(o=>{if(o.material&&o.material.needsUpdate!==undefined)o.material.needsUpdate=true});
+ if(changed)scene.traverse(o=>{if(o.material&&o.material.needsUpdate!==undefined)o.material.needsUpdate=true});
 }
 const _bm2=buildMap;
 buildMap=function(m){
  _bm2(m);SKY_MAT.uniforms.uCover.value=CLOUD_COVER[m.id]??.4;
   upgradeWorld();buildDecor();buildEnv();
 };
-function setGfx(level){if(!GFX[level])return;SETTINGS.gfx=level;RES.scale=1;saveSettings();if(MAP){upgradeWorld();buildDecor()}applyQuality()}
+function setGfx(level){if(!GFX[level])return;SETTINGS.gfx=level;RES.scale=1;_lastGfx='';saveSettings();if(MAP){upgradeWorld();buildDecor()}applyQuality()}
 
 /* the sun's shadow box follows the player, so shadows stay sharp on every map size */
 const _sv=new V3();

@@ -347,16 +347,45 @@ B.revolver=M=>{const S=M.S,m=MT;
  const ld=new THREE.Group();A(ld,tube(.034,.034,-.04,-.015,0,0,20),m.blk);for(let k=0;k<6;k++){const b=k*Math.PI/3;A(ld,tube(.0105,.0105,-.015,.03,Math.cos(b)*.029,Math.sin(b)*.029,10),m.brass)}M.held.loader=ld;M.heldAt={loader:[.0,.0,-.06]};
 };
 B.flare=M=>{const S=M.S,m=MT;
- A(S,ext([[-.065,-.035],[.07,-.035],[.075,.04,.015],[-.04,.048,.015],[-.072,.022]],.064),m.orange);
- A(S,ext([[-.02,-.03],[-.078,-.03],[-.136,-.2,.03],[-.06,-.208,.02],[-.032,-.08]],.062),m.orange);
- A(S,ext([[-.04,-.035],[.07,-.035],[.07,-.095,.03],[-.03,-.095,.02]],.02,{holes:[[[-.03,-.043],[.058,-.043],[.058,-.085,.02],[-.022,-.085,.012]]]}),m.orange);
- A(S,box(.012,.02,.03,-.034,.025,.0,.004),m.blk);
- const br=M.part('brl',[0,-.02,.07]);A(br,tube(.045,.045,.07,.3,.012,0,22),m.orange);A(br,lathe([[.034,.29],[.05,.29],[.05,.31],[.034,.31]],22,.012),m.blk);A(br,disc(.034,0,.012,.305,false,20),m.dark);
- A(br,box(.03,.02,.03,0,-.03,.085,.004),m.blk);A(br,disc(.034,0,.012,.0695,true,20),m.dark);A(br,ring(.026,.034,0,.012,.071,22).rotateY(Math.PI),m.brass);A(br,disc(.026,0,.012,.0712,true,20),m.red);
- const ham=M.part('hammer',[0,.035,-.05]);A(ham,ext([[-.045,.03],[-.06,.07,.005],[-.08,.078,.006],[-.084,.066],[-.062,.03]],.016),m.blk);
+ /* chunky two-tone signal launcher: vivid orange receiver & flared barrel, matte black ribbed grip & steel hardware */
+ A(S,ext([[-.078,-.036],[.078,-.036],[.086,.048,.014],[-.042,.058,.014],[-.086,.024,.01]],.068),m.orange);
+ A(S,box(.072,.026,.09,0,.042,-.01,.005),m.blk); /* dark top breech cap */
+ for(const sx of[-1,1]){
+  A(S,box(.008,.018,.085,sx*.035,.012,.005,.003),m.blk); /* side accent strips */
+  A(S,new THREE.CylinderGeometry(.012,.012,.076,14).rotateZ(Math.PI/2).translate(0,-.02,-.07),m.steel); /* barrel hinge pin */
+ }
+ /* rear notched iron sight */
+ for(const sx of[-1,1])A(S,box(.012,.018,.024,sx*.016,.064,-.045,.003),m.blk);
+ /* dark ergonomic ribbed pistol grip + orange backstrap + lanyard ring */
+ A(S,ext([[-.018,-.032],[-.082,-.032],[-.142,-.212,.024],[-.056,-.22,.02],[-.028,-.082]],.064),m.grip);
+ A(S,ext([[-.068,-.034],[-.084,-.034],[-.144,-.206,.016],[-.122,-.212,.014]],.056),m.orange);
+ for(let i=0;i<4;i++)A(S,box(.068,.01,.014,0,-.082-i*.03,-.052-i*.012,.003),m.rubber);
+ A(S,new THREE.TorusGeometry(.015,.0045,8,16).rotateY(Math.PI/2).translate(0,-.222,.108),m.steel);
+ /* matte black trigger guard & curved steel trigger */
+ A(S,ext([[-.042,-.034],[.076,-.034],[.076,-.098,.028],[-.032,-.098,.02]],.022,{holes:[[[-.03,-.044],[.062,-.044],[.062,-.086,.018],[-.02,-.086,.012]]]}),m.blk);
+ A(S,ext([[.018,-.042],[.028,-.042],[.018,-.078,.006],[.008,-.074,.004]],.012),m.steel);
+ A(S,box(.014,.024,.034,-.038,.026,.004,.004),m.blk); /* break-open thumb latch */
+ /* chunky break-action flared barrel with cooling bands, top sight rib & deep bore */
+ const br=M.part('brl',[0,-.02,.07]);
+ A(br,tube(.048,.052,.07,.27,.014,0,22),m.orange);
+ A(br,lathe([[.036,.265],[.054,.265],[.064,.308],[.064,.33],[.036,.33]],24,.014),m.blk); /* flared muzzle collar */
+ A(br,lathe([[.052,.28],[.058,.28],[.061,.298],[.055,.298]],22,.014),m.orange); /* orange muzzle ring accent */
+ A(br,disc(.036,0,.014,.331,false,22),m.dark);
+ A(br,lathe([[.047,.12],[.055,.12],[.055,.142],[.047,.142]],22,.014),m.blk); /* mid barrel band */
+ A(br,box(.022,.016,.19,0,.064,.168,.004),m.blk); /* top sight rib */
+ A(br,box(.01,.02,.024,0,.076,.268,.003),m.blk); /* front sight post */
+ A(br,box(.008,.008,.008,0,.083,.272),m.glow); /* glowing front sight dot */
+ A(br,box(.038,.028,.058,0,-.026,.098,.005),m.blk); /* under-barrel hinge lug */
+ A(br,disc(.036,0,.014,.0695,true,22),m.dark);
+ A(br,ring(.028,.036,0,.014,.071,22).rotateY(Math.PI),m.brass);
+ A(br,disc(.028,0,.014,.0712,true,22),m.red);
+ /* sculpted external hammer with steel thumb spur */
+ const ham=M.part('hammer',[0,.038,-.05]);
+ A(ham,ext([[-.046,.032],[-.066,.078,.006],[-.092,.088,.007],[-.098,.074],[-.068,.032]],.018),m.blk);
+ A(ham,box(.024,.012,.02,0,.082,-.086,.004),m.steel);
  M.trig=[0,-.055,.02];M.R.home=M.pose(0,-.075,-.075,-.36);M.L.home=M.pose(-.006,-.075,-.075,-.36);M.L.low=M.pose(-.12,-.45,-.05,-.5,0,.4);M.L.breech=M.pose(-.04,-.03,.02,-1.3,.2,.5);
- M.muz=[0,.012,-.32];M.port=null;M.casing=null;M.reload='flare';M.grip='grip';M.lgrip='support';M.hip=[.19,-.18,-.44];M.tilt=[-.02,.05,0,.25,.2,.3];
- const c=new THREE.Group();A(c,tube(.026,.026,-.02,.05,0,0,16),m.red);A(c,tube(.031,.031,-.026,-.02,0,0,16),m.brass);M.held.flare=c;M.heldAt={flare:[0,0,-.07]};
+ M.muz=[0,.014,-.34];M.port=null;M.casing=null;M.reload='flare';M.grip='grip';M.lgrip='support';M.hip=[.19,-.18,-.44];M.tilt=[-.02,.05,0,.25,.2,.3];
+ const c=new THREE.Group();A(c,tube(.028,.028,-.02,.054,0,0,18),m.red);A(c,tube(.033,.033,-.028,-.02,0,0,18),m.brass);M.held.flare=c;M.heldAt={flare:[0,0,-.07]};
 };
 B.daggers=M=>{const m=MT;
  for(const s of[1,-1]){const k=M.part(s>0?'kR':'kL',[s*.16,-.06,.05]);const x=s*.16,y=-.06;
