@@ -56,7 +56,7 @@ function px(S,P,F,x,y,w,h){
   if(cut==='spike'){if(y<2||(front&&y===2&&x%2===0)||(!front&&y<4))return shade(hairC,grain*(x%2?.85:1))}
   if(!front)return shade(S.skin,grain*(F==='k'?.92:.96));
   /* the face */
-  if(S.pat==='el'){if(y===3&&(x===1||x===2||x===5||x===6))return S.eyes;if(x===5&&y>=4&&y<=6)return y===6?shade(S.drip,.72):S.drip;if(y===5&&x===4)return shade(S.drip,.85);return shade(S.skin,grain)}
+  if(S.pat==='el'){if(y===3&&(x===1||x===2||x===5||x===6))return S.eyes;if(x===5&&y>=4&&y<=6)return y===6?shade(S.drip,.72):S.drip;return shade(S.skin,grain)}
   if(S.screen){if(x===0||x===w-1||y===1||y===7)return shade(0x3e444a,grain);if(y===3&&(x===2||x===5))return S.screen;if(y===5&&x>=2&&x<=5)return mix(S.screen,0x0a2a1a,.35);return 0x0d1a14}
   if(S.visor&&y>=3&&y<=4)return y===3?S.visor:shade(S.visor,.7);
   if(S.goggles&&y===3&&x>=1&&x<=6)return x===1||x===6||x===3||x===4?0x2a2a2a:S.goggles;
