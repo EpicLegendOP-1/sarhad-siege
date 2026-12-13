@@ -5,7 +5,7 @@ const SPEED={walk:5.5,sprint:8.5,crouch:3},GRAV=21,JUMP=7.4,RAD=.4,SLIDE_DUR=.8;
 let loadout={pri:'ar',sec:'pistol'};
 const cw=()=>W(P.cur==='pri'?loadout.pri:loadout.sec);
 function resetPlayer(x,z,faceAway){
- Object.assign(P,{vy:0,hp:P.maxHp,regen:rand(3,5),slide:0,cur:'pri',rl:0,sw:0,cool:0,camY:0,kick:0,kickYaw:0,shake:0,burstLeft:0,sprintOn:false,ff:false});
+ Object.assign(P,{vy:0,hp:P.maxHp,regen:rand(3,5),slide:0,cur:'pri',rl:0,sw:0,cool:0,camY:0,kick:0,kickYaw:0,shake:0,burstLeft:0,sprintOn:false,ff:false,heat:0,vent:0});
  if(MAP)[x,z]=freeSpot(x,z,0,1.75);P.pos.set(x,0,z);P.vel.set(0,0,0);rig.rotation.set(0,faceAway?Math.PI:0,0);pitchO.rotation.set(0,0,0);
  for(const id of[loadout.pri,loadout.sec]){const w=W(id);P.ammo[id]={mag:w.mag,res:resMax(w)}}
  P.airJumps=[loadout.pri,loadout.sec].filter(id=>W(id).airJump).length;P.airLeft=P.airJumps;
@@ -110,6 +110,9 @@ function updatePlayer(dt){
  $('scope').classList.toggle('on',!!scoped);$('xh').style.opacity=scoped||P.adsK>.5?0:1;$('slideFx').style.opacity=P.slide>0?1:0;
  P.regen-=dt;if(P.regen<=0){P.regen=rand(3,5);if(P.hp<P.maxHp)healPlayer(Math.round(rand(2,3)),false)}
  // weapon timers
+ /* Energy Pistols: heat builds while firing and cools off when you stop; a full bar vents for a moment */
+ if(P.vent>0){P.vent-=dt;if(P.vent<=0){P.vent=0;P.heat=0}}else if(P.heat>0&&!(w.infinite&&(mouseL||TOUCH.fire)))P.heat=Math.max(0,P.heat-dt*.55);
+ if(w.infinite)hudHeat(w);
  P.cool-=dt;if(P.sw>0){P.sw-=dt;if(P.sw<=0)hudAmmo()}
  if(P.rl>0){P.rl-=dt;if(P.rl<=0){const a=P.ammo[w.id];if(w.singleReload){if(a.mag<w.mag&&a.res>0){a.mag++;a.res--}if(a.mag<w.mag&&a.res>0){P.rl=w.reload;tone(260,.14,'sine',.025,420)}}else{const n=Math.min(w.mag-a.mag,a.res);a.mag+=n;a.res-=n}hudAmmo()}}
  if(P.burstLeft>0){P.burstT-=dt;if(P.burstT<=0){if(shootOnce(w)){P.burstLeft--;P.burstT=w.burstGap}else P.burstLeft=0;hudAmmo()}}

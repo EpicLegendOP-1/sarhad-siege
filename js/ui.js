@@ -6,7 +6,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function feed(t){const d=document.createElement('div');d.textContent=t;$('feed').prepend(d);setTimeout(()=>d.remove(),1600)}
 let msgT=0;function bigMsg(t,s){const m=$('msg');m.textContent=t;if(s){const sm=document.createElement('small');sm.textContent=s;m.appendChild(sm)}m.style.opacity=1;msgT=2.2}
 function hudHp(){$('hHpN').textContent=Math.ceil(P.hp);$('hHpB').style.width=(P.hp/P.maxHp*100)+'%'}
-function hudAmmo(){const w=cw(),a=P.ammo[w.id];if(!a)return;$('hWep').textContent=w.name;$('hAmmo').textContent=a.mag;$('hRes').textContent='/ '+a.res;$('tAim').textContent=w.fan?'FAN':w.scope?'SCOPE':'AIM';$('hRl').textContent=P.rl>0?'Reloading':a.mag===0?(a.res?'Press R':(SETTINGS.touch?'Out of ammo: pause to buy ($'+AMMO_REFILL+')':'Out of ammo: press B to buy ($'+AMMO_REFILL+')')):a.res===0?'Low ammo: B buys more':''}
+function hudAmmo(){const w=cw(),a=P.ammo[w.id];if(!a)return;if(w.infinite){$('hWep').textContent=w.name;$('tAim').textContent='AIM';hudHeat(w,1);return}$('hWep').textContent=w.name;$('hAmmo').textContent=a.mag;$('hRes').textContent='/ '+a.res;$('tAim').textContent=w.fan?'FAN':w.scope?'SCOPE':'AIM';$('hRl').textContent=P.rl>0?'Reloading':a.mag===0?(a.res?'Press R':(SETTINGS.touch?'Out of ammo: pause to buy ($'+AMMO_REFILL+')':'Out of ammo: press B to buy ($'+AMMO_REFILL+')')):a.res===0?'Low ammo: B buys more':''}
+let heatSig='';
+function hudHeat(w,force){const h=Math.round((P.heat||0)*20),sig=w.id+h+(P.vent>0);if(!force&&sig===heatSig)return;heatSig=sig;
+ $('hAmmo').textContent='\u221e';$('hRes').innerHTML='<i class="heat'+(P.vent>0?' hot':'')+'"><b style="width:'+(P.vent>0?100:h*5)+'%"></b></i>';$('hRl').textContent=P.vent>0?'Overheated: cooling down':''}
 function hudTop(){if(!MATCH.map)return;$('hMap').textContent=MATCH.map.name;$('hWave').textContent=MATCH.state==='done'?'Border secured':'Wave '+Math.max(1,MATCH.wave)+' of '+WAVES+' · '+(ENEMIES.length+MATCH.queue.length)+' hostiles';$('hScore').textContent=MATCH.score;$('hCashN').textContent='+$'+MATCH.cash}
 let bossSig='';
 function hudBoss(){const bs=ENEMIES.filter(e=>e.boss);const sig=bs.map(e=>e.type+Math.ceil(e.hp)+'/'+Math.ceil(e.shield||0)).join();if(sig===bossSig)return;bossSig=sig;
