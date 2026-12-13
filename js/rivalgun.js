@@ -8,7 +8,7 @@ const CACHE={};
 function worldGun(id){if(CACHE[id])return CACHE[id];const M=G.models[id];if(!M)return null;
  const tmp=new THREE.Group(),hand=c=>{for(let a=c;a;a=a.parent)if(a===M.rh||a===M.lh||a===M.lh2)return true;return false},add=o=>{o.updateMatrixWorld(true);o.traverse(c=>{if(c.isMesh&&!hand(c)){const m=new THREE.Mesh(c.geometry,(c.userData&&c.userData.hiMat)||c.material);m.matrix.copy(c.matrixWorld);m.matrix.decompose(m.position,m.quaternion,m.scale);tmp.add(m)}})};
  const root=M.root,saved=[root.position.clone(),root.quaternion.clone(),root.scale.clone(),root.parent];root.parent&&root.parent.remove(root);root.position.set(0,0,0);root.quaternion.identity();root.scale.set(1,1,1);root.updateMatrixWorld(true);
- add(M.S);for(const k in M.parts){const p=M.parts[k];p.position.copy(p.userData.home.p);p.quaternion.copy(p.userData.hq);add(p)}
+ add(M.S);if(!M.custom)for(const k in M.parts){const p=M.parts[k];p.position.copy(p.userData.home.p);p.quaternion.copy(p.userData.hq);add(p)}
  root.position.copy(saved[0]);root.quaternion.copy(saved[1]);root.scale.copy(saved[2]);if(saved[3])saved[3].add(root);
  G.bake(tmp);tmp.traverse(o=>{o.castShadow=true;o.receiveShadow=false});return CACHE[id]=tmp}
 /* gun lies along the right forearm: barrel down the arm (forward when aiming), top of the gun up, grip in the hand */

@@ -14,8 +14,22 @@ const WEAPONS=[
  {id:'flare',name:'Flare Gun',type:'Fire projectile',slot:'sec',price:3000,snd:'flare',dmg:45,proj:'flare',cd:.42,mag:1,res:3,fixedRes:1,spread:0,reload:.95,speed:1.1,kick:.03,equip:0,drop:[999,999,1],info:'1/3 fire launcher · 20/0.5 s in fire (30 s) + 2–3 s burn (1/0.1 s)'},
  {id:'daggers',name:'Daggers',type:'Throwing knives',slot:'sec',price:4500,snd:'throw',dmg:20,head:1.5,proj:'dagger',burst:2,burstGap:.09,cd:.45,mag:12,res:48,spread:0,reload:1.1,speed:1.1,kick:.01,equip:0,airJump:1,drop:[999,999,1],zoom:.8,info:'Throws 2 · double jump while held · +10% speed'},
  {id:'energy',name:'Energy Pistols',type:'Legendary twin pistols',rarity:'legendary',slot:'sec',price:40000,snd:'energy',dmg:15,head:1.6,cd:.1,mag:1,res:0,fixedRes:1,infinite:1,heat:.045,cool:.55,vent:1.3,auto:1,dual:1,adsDot:1,spread:.006,adsSpread:.002,reload:1.3,speed:1.1,kick:.007,equip:.35,beam:0x46e8ff,drop:[999,999,1],zoom:.82,info:'Legendary · instant light beams, never run out of ammo · overheats if you hold fire too long · red dot when aiming · +10% speed'},
+ /* ---------- Melee (slot 3) and Utility (slot 4): no ammo, each has a left-click attack and a right-click ability.
+    Distances are metres (the player is 1.75 m tall). Logic, models and effects live in js/arsenal.js. ---------- */
+ {id:'fists',name:'Fists',type:'Melee',slot:'mel',melee:1,price:0,dmg:30,cd:.35,equip:.55,reach:2.2,speed:1.05,airJump:1,noAds:1,ability:'Double jump',info:'Fast punches · double jump while held · +5% speed'},
+ {id:'knife',name:'Knife',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:4000,dmg:40,crit:150,cd:.6,heavyCd:1.25,equip:.45,reach:2.2,heavyReach:2.8,speed:1.1,noAds:1,ability:'Backstab',info:'Right click: heavy lunge · from behind it hits for 150 · +10% speed'},
+ {id:'chainsaw',name:'Chainsaw',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:3000,dmg:60,cd:.6,equip:.6,reach:2.3,fuel:150,revDps:180,revSpeed:1.85,speed:.9,noAds:1,ability:'Rev & rush',info:'Hold right click: rev it, rush +85% faster and shred anything in front (180 damage a second) · -10% speed'},
+ {id:'katana',name:'Katana',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:9000,dmg:45,cd:.7,equip:.65,reach:2.3,speed:1,deflect:1,deflectCd:4,noAds:1,ability:'Deflect',info:'Right click: 1 s guard that sends bullets back at the shooter (not explosions, fire or melee)'},
+ {id:'scythe',name:'Scythe',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:8000,dmg:35,cd:.7,equip:1,reach:2.5,arc:1,speed:1,dashCd:4,noAds:1,ability:'Dash',info:'Wide sweep that hits everyone in front · right click: dash where you look (also up)'},
+ {id:'trowel',name:'Trowel',type:'Legendary melee',slot:'mel',melee:1,rarity:'legendary',price:40000,dmg:50,cd:.6,equip:.6,reach:2.2,speed:1.1,buildCd:4,buildRange:17,maxBricks:25,brickLife:30,noAds:1,ability:'Build wall',info:'Legendary · right click: throw up a brick wall up to 17 m away (25 bricks, 30 s, bullets break them) · +10% speed'},
+ {id:'grenade',name:'Grenade',type:'Utility',slot:'utl',util:1,price:0,dmg:75,radius:5.5,cd:3,fuse:2,equip:.4,speed:1,noAds:1,ability:'Cook & throw',info:'Hold to cook the 2 s fuse, let go to throw · right click: short lob · blast jumps cost a little health'},
+ {id:'smoke',name:'Smoke Grenade',type:'Utility',slot:'utl',util:1,rarity:'rare',price:2000,dmg:0,radius:6.5,life:30,cd:.5,charges:3,recharge:15,equip:.4,speed:1,noAds:1,ability:'Smoke screen',info:'3 charges · a thick 30 s cloud that hides you and blocks aim · puts out fires'},
+ {id:'flash',name:'Flashbang',type:'Utility',slot:'utl',util:1,rarity:'rare',price:3000,dmg:0,radius:16,fuse:1.5,blind:4,cd:.5,charges:2,recharge:12,equip:.4,speed:1,noAds:1,ability:'Flash blind',info:'2 charges · blinds anyone looking at it for up to 4 s (you too!) · stuns bots'},
+ {id:'satchel',name:'Satchel',type:'Utility',slot:'utl',util:1,rarity:'rare',price:7000,dmg:25,crit:50,radius:4.6,life:90,cd:.5,charges:3,recharge:8,equip:0,speed:1,noAds:1,ability:'Remote detonate',info:'3 sticky charges · right click blows them all · 50 when stuck to something, 25 in the air · shoot one to set it off'},
+ {id:'freeze',name:'Freeze Ray',type:'Utility',slot:'utl',util:1,rarity:'rare',price:9000,dmg:0,radius:4.5,freeze:3.75,slow:2.5,cd:.4,charges:1,recharge:15,equip:.45,speed:1,noAds:1,ability:'Cryo freeze',info:'Freezes everyone in the burst for 3.75 s · the first hit on a frozen target breaks the ice at half damage'},
+ {id:'medkit',name:'Medkit',type:'Legendary utility',slot:'utl',util:1,rarity:'legendary',price:45000,dmg:0,quick:25,quickT:.45,long:70,longT:6,cd:90,equip:.9,speed:.9,noAds:1,ability:'Self heal',info:'Legendary · tap for +25 HP, hold 6 s for +70 HP · 90 s cooldown · getting hit cancels it · -10% speed'},
 ];
-WEAPONS.forEach(w=>{w.pellets=w.pellets||1});
+WEAPONS.forEach(w=>{w.pellets=w.pellets||1;if(w.melee||w.util){w.mag=1;w.res=0;w.reload=1;w.drop=[999,999,1];w.snd='throw';w.spread=0;w.kick=0}});
 const W=id=>WEAPONS.find(w=>w.id===id)||WEAPONS[0];
 
 /* ---------- viewmodels: original designs built from primitives ---------- */
@@ -57,7 +71,7 @@ function buildVM(id){
  g.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=false}});
  g.scale.setScalar(.62);g.visible=false;camera.add(g);VM[id]=g;
 }
-WEAPONS.forEach(w=>buildVM(w.id));
+WEAPONS.forEach(w=>{if(!w.melee&&!w.util)buildVM(w.id)});
 const vmLight=new THREE.PointLight(0xffd890,0,8);vmLight.position.set(.2,-.1,-1);camera.add(vmLight);
 
 /* ---------- firing ---------- */
@@ -84,7 +98,7 @@ function shootOnce(w){
   const e=h.object.userData.enemy;
   if(e&&e.alive){let dmg=w.dmg;const dist=h.distance;if(dist>w.drop[0])dmg*=lerp(1,w.drop[2],clamp((dist-w.drop[0])/(w.drop[1]-w.drop[0]),0,1));
    const isHead=!!h.object.userData.head;if(isHead)dmg*=w.head;if(e.boss&&!w.pierce&&!(isHead&&w.scope))dmg*=.75;hitAny=true;head=head||isHead;if(damageEnemy(e,dmg,isHead))killed=true;spark(h.point,0xff6a4a,2)}
-  else spark(h.point,0xffe08a,1);
+  else{const oh=h.object.userData.onHit;if(oh)oh(w.dmg,h.point);spark(h.point,0xffe08a,1)}
  }
  if(hitAny){hitmark(head,killed);head?SFX.head():SFX.hit()}
  return true;

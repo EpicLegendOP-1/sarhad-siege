@@ -226,7 +226,7 @@ const O={gp:V(0,0,0),gr:V(0,0,0),L:null,R:null};
 const _up=updatePlayer;
 updatePlayer=function(dt){_up(dt);try{tick(dt)}catch(e){console.error('gun anim',e)}};
 function tick(dt){
- const w=cw(),M=G.models[w.id];tickCasings(dt);tickSmoke(dt);if(!M)return;const root=M.root,a=P.ammo[w.id]||{mag:0,res:0};
+ const w=cw(),M=G.models[w.id];tickCasings(dt);tickSmoke(dt);if(!M||M.custom)return;const root=M.root,a=P.ammo[w.id]||{mag:0,res:0};
  if(A.id!==w.id){A.id=w.id;A.shotT=9;A.insp=-1;A.drawT=0;A.drawD=DRAW_D;A.rl=0;A.kT=[9,9];A.cylN=0;A.drumN=0;A.lastS=0;A.hamTarget=1;A.xbT=-1;A.xbLast=-1;snd('draw')}
  if(P.sw>0&&A.lastSw<=0&&A.drawT>.1){A.drawT=0;A.drawD=DRAW_D;snd('draw')}
  if(A.shotT<A.drawT&&A.drawT<A.drawD)A.drawT=A.drawD; /* shooting ends the equip flourish at once */A.lastSw=P.sw;

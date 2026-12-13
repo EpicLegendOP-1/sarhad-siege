@@ -15,7 +15,7 @@ const ADMIN={timer:null,rows:[],bans:[],arm:null,
  renderGive(){const p=this.gp;if(!p){$('adGive').innerHTML='';return}
   const isBanned=this.bans.some(b=>b.id===p.id);
   $('adGive').innerHTML='<div class="w"><b>'+esc(p.name)+'</b><div class="act">'+(p.id===AUTH.uid?'':isBanned?'<button class="btn sm" data-unban="'+esc(p.id)+'">Unban</button>':'<button class="btn sm warn" data-ban="'+esc(p.id)+'">Ban account</button>')+'</div><span class="st">'+(isBanned?'Banned':'Account')+'</span></div><p class="note">Weapons for <b>'+esc(p.name)+'</b>. Given weapons are free for them. Taking one back removes it only if you gave it.</p>'+
-   WEAPONS.filter(w=>w.price>0).map(w=>{const has=p.gifts.includes(w.id);return '<div class="w"><b>'+esc(w.name)+'</b><div class="act"><button class="btn sm'+(has?'':' pri')+'" data-gw="'+w.id+'" data-on="'+(has?0:1)+'">'+(has?'Take back':'Give')+'</button></div><span class="st">'+(w.slot==='pri'?'Primary':'Secondary')+(has?' · given':'')+'</span></div>'}).join('')},
+   WEAPONS.filter(w=>w.price>0).map(w=>{const has=p.gifts.includes(w.id);return '<div class="w"><b>'+esc(w.name)+'</b><div class="act"><button class="btn sm'+(has?'':' pri')+'" data-gw="'+w.id+'" data-on="'+(has?0:1)+'">'+(has?'Take back':'Give')+'</button></div><span class="st">'+({pri:'Primary',sec:'Secondary',mel:'Melee',utl:'Utility'}[w.slot])+(has?' · given':'')+'</span></div>'}).join('')},
  render(){
   if(!$('admin').classList.contains('on'))return;
   const rows=this.rows,banned=new Set(this.bans.map(b=>b.id));
