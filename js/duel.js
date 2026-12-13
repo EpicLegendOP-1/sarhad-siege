@@ -251,7 +251,7 @@ const DUEL={
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
   this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];this.predKill=0;this.hitT=0;mouseL=mouseR=false;P.adsK=0;$('scope').classList.remove('on');
   this.sendLoadout();hudHp();hudAmmo();this.hud();
-  const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
+  const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.inFireT=0;r.fireTick=0;r.burnTick=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
   bigMsg('Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
   let n=DUEL_COUNT;const tick=()=>{if(!this.active||this.state!=='count')return;if(n>0){$('hWave').textContent='Starting in '+n;SFX.click();n--;this.later(tick,1000)}else{this.state='fight';this.lockAt=null;this.roundEnd=performance.now()+DUEL_ROUND_TIME*1000;this.toSent=false;feed('Fight!');SFX.siren();this.hud()}};tick();
  },
