@@ -107,7 +107,7 @@ function updatePlayer(dt){
  P.fovKick=lerp(P.fovKick,P.slide>0?9:sprint&&P.ground?4:0,Math.min(1,dt*8));
  const scoped=w.scope&&P.adsK>.7;
  camera.fov=SETTINGS.fov*(scoped?w.scopeZoom:lerp(1,w.zoom||.82,P.adsK))+(scoped?0:P.fovKick);camera.updateProjectionMatrix();
- $('scope').classList.toggle('on',!!scoped);$('xh').style.opacity=scoped||P.adsK>.5?0:1;$('slideFx').style.opacity=P.slide>0?1:0;
+ $('scope').classList.toggle('on',!!scoped);$('xh').style.opacity=scoped||P.adsK>.5?0:1;$('rdot').style.opacity=w.adsDot&&P.adsK>.5?1:0;$('slideFx').style.opacity=P.slide>0?1:0;
  P.regen-=dt;if(P.regen<=0){P.regen=rand(3,5);if(P.hp<P.maxHp)healPlayer(Math.round(rand(2,3)),false)}
  // weapon timers
  /* Energy Pistols: heat builds while firing and cools off when you stop; a full bar vents for a moment */

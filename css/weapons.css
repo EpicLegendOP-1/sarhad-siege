@@ -171,3 +171,6 @@
 .heat{display:inline-block;width:64px;height:7px;margin-left:6px;vertical-align:middle;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
 .heat b{display:block;height:100%;background:linear-gradient(90deg,#46e8ff,#ffb02e,#ff4a2a);background-size:64px 100%;transition:width .08s}
 .heat.hot b{animation:lowp .5s ease-in-out infinite}
+/* launcher direct hit: red damage number; Energy Pistols red dot when aiming */
+.dnum.red{color:#ff3b30!important;font-size:1.25em;text-shadow:0 0 10px rgba(255,40,20,.8),0 2px 3px #000}
+#rdot{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#ff2a1a;box-shadow:0 0 6px 2px rgba(255,40,20,.75),0 0 0 1px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .08s}

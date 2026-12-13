@@ -5,7 +5,7 @@ const WEAPONS=[
  {id:'shotgun',name:'Shotgun',type:'Shotgun',slot:'pri',price:3500,snd:'shotgun',dmg:8,pellets:10,head:1.5,cd:.75,mag:6,res:30,spread:.07,reload:2.1,speed:1,kick:.05,drop:[10,25,.35],sight:{y:0.135,z:0.05},zoom:.75,info:'10 pellets, brutal up close'},
  {id:'crossbow',name:'Crossbow',type:'Precision bow',slot:'pri',price:6700,snd:'bow',dmg:37.5,head:2,cd:.25,mag:1,res:29,spread:.02,adsSpread:0,reload:.42,scopeSens:.8,speed:1,kick:.02,scope:1,scopeZoom:.5,adsRate:22,drop:[999,999,1],info:'Instant bolt, fast scope, big headshot zone'},
  {id:'sniper',name:'Sniper',type:'Sniper',slot:'pri',price:7500,snd:'sniper',dmg:50,head:3,cd:1.08,scopeSens:.667,mag:4,res:20,spread:.05,adsSpread:0,reload:3,speed:.8,kick:.06,scope:1,scopeZoom:.33,adsRate:11,drop:[999,999,1],info:'Quick scope, big headshot zone, 150 headshot, -20% speed'},
- {id:'wildcat',name:'Wildcat',type:'Compact SMG',slot:'pri',price:10000,snd:'wildcat',dmg:10,head:1.5,cd:.058,mag:32,res:128,auto:1,spread:.026,adsSpread:.012,reload:1.55,speed:1.08,kick:.008,drop:[22,55,.6],sight:{y:0.17,z:0.01},zoom:.78,info:'Very fast fire, light and quick · +8% speed'},
+ {id:'wildcat',name:'Wildcat',type:'Compact SMG',slot:'pri',price:10000,snd:'wildcat',dmg:10,head:1.5,cd:.046,climb:.0035,mag:32,res:128,auto:1,spread:.026,adsSpread:.012,reload:1.55,speed:1.12,kick:.011,drop:[22,55,.6],sight:{y:0.17,z:0.01},zoom:.78,info:'Extremely fast fire, the aim climbs as you shoot · +12% speed'},
  {id:'gl',name:'Grenade Launcher',type:'Legendary launcher',rarity:'legendary',slot:'pri',price:45000,snd:'launcher',dmg:100,tiers:[100,50,30],radius:5,proj:'grenade',cd:.6,mag:6,res:30,spread:0,reload:2.4,speed:.95,kick:.05,blastJump:1,drop:[999,999,1],sight:{y:0.195,z:0.02},zoom:.75,info:'Legendary · 100 direct hit, 50 close, 30 at the edge · blast yourself into the air'},
  {id:'pistol',name:'Pistol',type:'Pistol',slot:'sec',price:0,snd:'light',dmg:16,head:1.5,cd:.2,mag:13,res:52,spread:.01,reload:1.2,speed:1,kick:.015,equip:.4,drop:[40,80,.6],sight:{y:0.1,z:-0.02},zoom:.75,info:'Quick to draw'},
  {id:'revolver',name:'Revolver',type:'Hand cannon',slot:'sec',price:5000,snd:'heavy',dmg:30,head:5/3,cd:.5,mag:6,res:30,spread:.012,reload:2,speed:1,kick:.05,equip:.5,drop:[40,90,.6],noAds:true,fan:{gap:.24,dmg:20,head:2,spread:.03,kick:.025},info:'Right click: fan the hammer, 6 fast shots'},
@@ -13,7 +13,7 @@ const WEAPONS=[
  {id:'spray',name:'Spray',type:'Burst sidearm',slot:'sec',price:1000,snd:'light',dmg:8,head:1.5,cd:.5,burst:3,burstGap:.06,mag:18,res:72,spread:.018,reload:1.4,speed:1.05,kick:.01,equip:.45,pierce:1,drop:[15,35,.5],sight:{y:0.105,z:-0.04},zoom:.75,info:'Armor-piercing bursts · +5% speed · fast equip'},
  {id:'flare',name:'Flare Gun',type:'Fire projectile',slot:'sec',price:3000,snd:'flare',dmg:45,proj:'flare',cd:.42,mag:1,res:3,fixedRes:1,spread:0,reload:.95,speed:1.1,kick:.03,equip:0,drop:[999,999,1],info:'1/3 fire launcher · 85/s fire (30 s) + 5 s burn · +10% speed'},
  {id:'daggers',name:'Daggers',type:'Throwing knives',slot:'sec',price:4500,snd:'throw',dmg:20,head:1.5,proj:'dagger',burst:2,burstGap:.09,cd:.45,mag:12,res:48,spread:0,reload:1.1,speed:1.1,kick:.01,equip:0,airJump:1,drop:[999,999,1],zoom:.8,info:'Throws 2 · double jump while held · +10% speed'},
- {id:'energy',name:'Energy Pistols',type:'Legendary twin pistols',rarity:'legendary',slot:'sec',price:40000,snd:'energy',dmg:15,head:1.6,cd:.13,mag:1,res:0,fixedRes:1,infinite:1,heat:.055,cool:.55,vent:1.3,auto:1,dual:1,spread:.006,adsSpread:.002,reload:1.3,speed:1.05,kick:.007,equip:.35,beam:0x46e8ff,drop:[999,999,1],zoom:.82,info:'Legendary · instant light beams, never run out of ammo · overheats if you hold fire too long'},
+ {id:'energy',name:'Energy Pistols',type:'Legendary twin pistols',rarity:'legendary',slot:'sec',price:40000,snd:'energy',dmg:15,head:1.6,cd:.1,mag:1,res:0,fixedRes:1,infinite:1,heat:.045,cool:.55,vent:1.3,auto:1,dual:1,adsDot:1,spread:.006,adsSpread:.002,reload:1.3,speed:1.1,kick:.007,equip:.35,beam:0x46e8ff,drop:[999,999,1],zoom:.82,info:'Legendary · instant light beams, never run out of ammo · overheats if you hold fire too long · red dot when aiming · +10% speed'},
 ];
 WEAPONS.forEach(w=>{w.pellets=w.pellets||1});
 const W=id=>WEAPONS.find(w=>w.id===id)||WEAPONS[0];
@@ -70,7 +70,8 @@ function shootOnce(w){
  const st=P.ammo[w.id];if(st.mag<=0)return false;
  if(w.infinite){if(P.vent>0)return false;P.heat=Math.min(1,(P.heat||0)+w.heat);if(P.heat>=1){P.vent=w.vent;P.burstLeft=0;SFX.empty()}}else st.mag--;
  if(w.dual){P.dualSide=P.dualSide?0:1;const fl=VM[w.id].userData.flash;if(fl.userData.x===undefined)fl.userData.x=Math.abs(fl.position.x)||.16;fl.position.x=(P.dualSide?-1:1)*fl.userData.x}
- P.recoil=Math.min(1.4,P.recoil+(w.kick*25));P.kick+=w.kick*(P.adsK>.5?.6:1);P.kickYaw+=rand(-1,1)*w.kick*.35;
+ P.recoil=Math.min(1.4,P.recoil+(w.kick*25));
+ if(w.climb)pitchO.rotation.x=Math.min(1.5,pitchO.rotation.x+w.climb*(P.adsK>.5?.75:1)); /* the aim climbs a little with each shot */P.kick+=w.kick*(P.adsK>.5?.6:1);P.kickYaw+=rand(-1,1)*w.kick*.35;
  SFX.gun(w.snd);VM[w.id].userData.flash.visible=true;P.flashT=0;vmLight.intensity=2.5;
  const cb=camBasis(),muzzle=new V3().setFromMatrixPosition(VM[w.id].userData.flash.matrixWorld);
  if(w.proj){launchProj(w,cb,muzzle);return true}
@@ -184,7 +185,7 @@ function explode(p,r,dmg,fromPlayer,o){
  const pd=Math.hypot(p.x-P.pos.x,p.y-(P.pos.y+.9),p.z-P.pos.z);P.shake=Math.max(P.shake,clamp(1-pd/25,0,1)*.6);
  if(fromPlayer){let k=0;const T=o&&o.tiers;for(const e of ENEMIES.slice()){const c=e.g.position,d=Math.hypot(p.x-c.x,p.z-c.z)-e.radius;if(e===(o&&o.direct)||d<r&&Math.abs(p.y-(c.y+e.height/2))<r+e.height/2){
    /* tiered launcher damage: direct hit, close, edge of the blast */
-   const dd=T?(e===o.direct?T[0]:d<r*.45?T[1]:T[2]):dmg*(1-clamp(d,0,r)/r*.6);if(damageEnemy(e,dd,false))k++;hitmark(false,k>0)}}
+   const dd=T?(e===o.direct?T[0]:d<r*.45?T[1]:T[2]):dmg*(1-clamp(d,0,r)/r*.6);dnRed=!!(T&&e===o.direct);const kd=damageEnemy(e,dd,false);dnRed=false;if(kd)k++;hitmark(false,k>0)}}
   /* blast jump: your own launcher blast throws you away from it (no self damage) */
   if(o&&o.jump){const bx=P.pos.x-p.x,by=P.pos.y+.6-p.y,bz=P.pos.z-p.z,bd=Math.hypot(bx,by,bz),R=r*1.05;
    if(bd<R){const f=1-bd/R*.55,h=Math.hypot(bx,bz)||1,side=Math.min(1,h/R*1.6);P.vy=Math.max(P.vy,7+9*f);P.ground=false;P.vel.x+=bx/h*9*f*side;P.vel.z+=bz/h*9*f*side;P.slide=0;P.shake=Math.max(P.shake,.5)}}}

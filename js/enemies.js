@@ -53,9 +53,10 @@ function makeEnemy(type,x,z){
 }
 /* floating damage numbers: hits on one enemy within 0.3 s merge into one number (shotgun pellets, burn) */
 const DNUMS=[];
+let dnRed=false; /* set while a launcher direct hit lands: its number shows in red */
 function dmgNum(e,d,head){if(!(d>0))return;const now=performance.now()/1000,n=e.dn;
- if(n&&n.el.isConnected&&now-n.last<.3&&n.age<1){n.amt+=d;n.last=now;if(head&&!n.head){n.head=true;n.el.classList.add('hd')}n.el.textContent=Math.round(n.amt);n.el.classList.remove('pop');void n.el.offsetWidth;n.el.classList.add('pop');return}
- const el=document.createElement('div');el.className='dnum pop'+(head?' hd':'');el.textContent=Math.max(1,Math.round(d));$('dnums').appendChild(el);
+ if(n&&n.el.isConnected&&now-n.last<.3&&n.age<1){n.amt+=d;n.last=now;if(head&&!n.head){n.head=true;n.el.classList.add('hd')}if(dnRed)n.el.classList.add('red');n.el.textContent=Math.round(n.amt);n.el.classList.remove('pop');void n.el.offsetWidth;n.el.classList.add('pop');return}
+ const el=document.createElement('div');el.className='dnum pop'+(head?' hd':'')+(dnRed?' red':'');el.textContent=Math.max(1,Math.round(d));$('dnums').appendChild(el);
  const at=e.g.position.clone();at.y+=e.height*1.05+.2;at.x+=rand(-.3,.3);at.z+=rand(-.3,.3);
  e.dn={el,amt:d,last:now,age:0,head:!!head,at};DNUMS.push(e.dn)}
 function updateDmgNums(dt){const W=innerWidth,H=innerHeight,v=new THREE.Vector3();
