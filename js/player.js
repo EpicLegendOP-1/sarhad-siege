@@ -56,7 +56,7 @@ function doJump(){
  P.vy=JUMP;P.ground=false;SFX.jump();
 }
 const slideMin=()=>P.adsK>.3?3.2:6; // aiming/scoped slows you, so the slide threshold drops too
-function crouchPress(){if(!P.ground){P.ff=true;return}if(Math.hypot(P.vel.x,P.vel.z)>slideMin()&&P.slideCd<=0)startSlide()}
+function crouchPress(){if(!P.ground)return;if(Math.hypot(P.vel.x,P.vel.z)>slideMin()&&P.slideCd<=0)startSlide()}
 /* one slide at a time: no new slide while sliding, then a short rest after it ends (SLIDE_REST), and the push never
    stacks past SLIDE_MAX, so tapping C cannot chain slides forever or build up speed */
 const SLIDE_REST=.3,SLIDE_MAX=13.5;
@@ -86,11 +86,10 @@ function updatePlayer(dt){
  if(P.slide>0){P.slide-=dt;const k=Math.max(0,1-1.1*dt);P.vel.x*=k;P.vel.z*=k;P.vel.x+=wx*3*dt;P.vel.z+=wz*3*dt}
  else if(P.ground){const a=Math.min(1,dt*12);P.vel.x+=(wx*speed-P.vel.x)*a;P.vel.z+=(wz*speed-P.vel.z)*a}
  else{const sp0=Math.hypot(P.vel.x,P.vel.z);P.vel.x+=wx*22*dt;P.vel.z+=wz*22*dt;const sp1=Math.hypot(P.vel.x,P.vel.z),cap=Math.max(sp0,speed);if(sp1>cap){P.vel.x*=cap/sp1;P.vel.z*=cap/sp1}}
- if(!P.ground&&crouchHold)P.ff=true;
  const h=(P.slide>0||crouchHold)?1.1:1.75,p=P.pos,feet0=p.y;
  const nx=p.x+P.vel.x*dt;if(!pBlocked(nx,p.z,p.y,h))p.x=nx;else{P.vel.x*=.2;if(P.slide>0){P.slide=Math.min(P.slide,.1);P.slideCd=Math.min(P.slideCd,P.slide+SLIDE_REST)}}
  const nz=p.z+P.vel.z*dt;if(!pBlocked(p.x,nz,p.y,h))p.z=nz;else{P.vel.z*=.2;if(P.slide>0){P.slide=Math.min(P.slide,.1);P.slideCd=Math.min(P.slideCd,P.slide+SLIDE_REST)}}
- P.vy-=(P.ff?FF_GRAV:GRAV)*dt;p.y+=P.vy*dt;
+ P.vy-=GRAV*dt;p.y+=P.vy*dt;
  if(P.vy>0)for(const s of solids)if(s.y0>=feet0+h-.05&&s.y0<p.y+h&&overlap(s,p.x,p.z,RAD-.05)){p.y=s.y0-h;P.vy=0;break}
  const gh=groundAt(p.x,p.z,Math.max(p.y,feet0));
  if(p.y<=gh&&P.vy<=0){p.y=gh;P.vy=0;P.ground=true;P.ff=false;P.airLeft=P.airJumps}else P.ground=p.y-gh<.001&&P.vy<=0;
