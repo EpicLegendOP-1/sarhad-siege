@@ -147,7 +147,7 @@ function show3DGun(id){
  else{turn.rotation.set(.13,1.96,0);tilt.rotation.z=-.42}
  gunHolder.add(tilt);
 }
-const RAR={legendary:{name:'Legendary',col:0xffb52e},rare:{name:'Rare',col:0x6fb8ff},standard:{name:'Standard',col:0x9fe8ff}};
+const RAR={legendary:{name:'Legendary',col:0xffb52e},rare:{name:'Rare',col:0x6fb8ff},common:{name:'Common',col:0x9fe8ff},standard:{name:'Standard',col:0x9fe8ff}};
 const rar=w=>RAR[w.rarity]||RAR.standard;
 /* unlock: the gun spins in and pops, a burst of light, a banner and a short fanfare. equip: a hop, a twirl and a stamp */
 function celebrate(w,kind){FXA.t=0;FXA.kind=kind;ensureStage();if(FXA.burst)FXA.burst.material.color.setHex(kind==='unlock'?rar(w).col:0x5cf09f);
@@ -243,7 +243,7 @@ function renderWeapons(){
   const act=$('wAct');act.classList.remove('pri','unlock');
   if(own&&eq){act.textContent='Equipped';act.disabled=true}else if(own){act.textContent='Equip '+w.name;act.disabled=false;act.classList.add('pri')}else if(can){act.textContent='Unlock · $'+w.price;act.disabled=false;act.classList.add('unlock')}else{act.textContent='Locked · Need $'+w.price;act.disabled=true}
   show3DGun(w.id);return}
- $('wCard').classList.remove('rare');
+ $('wCard').classList.toggle('rare',w.rarity==='rare');
  const dmgTxt=w.dmg+(w.pellets>1?'×'+w.pellets:'')+(w.burst?'×'+w.burst:'');
  const headTxt=w.tiers?w.tiers.join(' / '):w.head?(Math.round(w.dmg*w.head*10)/10)+' ('+Math.round(w.head*100)/100+'×)':'Splash';
  $('wStats').innerHTML=

@@ -29,6 +29,8 @@ const WEAPONS=[
  {id:'freeze',name:'Freeze Ray',type:'Utility',slot:'utl',util:1,rarity:'rare',price:9000,dmg:0,radius:4.5,freeze:3.75,slow:2.5,cd:.4,charges:1,recharge:15,equip:.45,speed:1,noAds:1,ability:'Cryo freeze',info:'Freezes everyone in the burst for 3.75 s · the first hit on a frozen target breaks the ice at half damage'},
  {id:'medkit',name:'Medkit',type:'Legendary utility',slot:'utl',util:1,rarity:'legendary',price:45000,dmg:0,quick:25,quickT:.45,long:70,longT:6,cd:90,equip:.9,speed:.9,noAds:1,ability:'Self heal',info:'Legendary · tap for +25 HP, hold 6 s for +70 HP · 90 s cooldown · getting hit cancels it · -10% speed'},
 ];
+/* rarity for every weapon: free starters are Common, other paid ones Rare unless set */
+WEAPONS.forEach(w=>{if(!w.rarity)w.rarity=w.price>0?'rare':'common'});
 WEAPONS.forEach(w=>{w.pellets=w.pellets||1;if(w.melee||w.util){w.mag=1;w.res=0;w.reload=1;w.drop=[999,999,1];w.snd='throw';w.spread=0;w.kick=0}});
 const W=id=>WEAPONS.find(w=>w.id===id)||WEAPONS[0];
 
