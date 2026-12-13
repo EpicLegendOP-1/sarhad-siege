@@ -535,7 +535,7 @@ const DUEL={
  remoteShot(m){const r=this.rival;if(!r||!r.g.visible)return;const w=W(m.w);
   const from=r.g.position.clone();from.y+=r.body.scale.y*1.45;const d=new V3(m.d[0],m.d[1],m.d[2]).normalize();
   LOS.set(from,d);LOS.far=120;const h=LOS.intersectObjects(solidMeshes,false)[0];const end=h?h.point:from.clone().addScaledVector(d,120);
-  const mz=from.clone().addScaledVector(d,.8);tracer(mz,end,0xffb070);const fl=glowSprite(0xffd27a,.7);fl.position.copy(mz);scene.add(fl);FX.push({o:fl,t:.05,kill(){scene.remove(fl);fl.material.dispose()}});
+  const mz=from.clone().addScaledVector(d,.8);if(w.beam)beam(mz,end,w.beam);else tracer(mz,end,0xffb070);const fl=glowSprite(0xffd27a,.7);fl.position.copy(mz);scene.add(fl);FX.push({o:fl,t:.05,kill(){scene.remove(fl);fl.material.dispose()}});
   const dist=from.distanceTo(P.pos),v=MG?MG.gain.value:0;if(MG){MG.gain.value=v*clamp(1.2-dist/60,.25,1);SFX.gun(w.snd);MG.gain.value=v}},
  remoteProj(m){const g=new THREE.Group(),k=m.k;
   if(k==='grenade'){g.add(mesh(SPH,0x2f3539,.09,.09,.13,false));g.add(glowSprite(0xff5a2a,.5))}

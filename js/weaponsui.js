@@ -79,6 +79,7 @@ function icon(id){
  const tilt=new THREE.Group(),turn=new THREE.Group();
  turn.add(model);tilt.add(turn);
  if(id==='daggers'){turn.rotation.set(.08,.12,0);tilt.rotation.z=-.08}
+ else if(id==='energy'){turn.rotation.set(.2,2.45,0);tilt.rotation.z=-.3}
  else{turn.rotation.set(.15,1.95,0);tilt.rotation.z=-.52}
  iScene.add(tilt);tilt.updateMatrixWorld(true);
  const b=new THREE.Box3().setFromObject(tilt),c=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3());
@@ -108,12 +109,17 @@ function icon(id){
 /* ---------- Weapons screen (#arm): left owned/locked list + big interactive 3D weapon preview on the right ---------- */
 let curTab='pri',selId='ar';
 let stageG=null,gunHolder=null,shownId='',spinY=0,spinX=0,floatT=0,drag=null;
+const FXA={t:9,kind:'',burst:null}; /* unlock / equip animation on the 3D gun */
 function ensureStage(){
  if(stageG)return;
  stageG=new THREE.Group();
  const pl=new THREE.PointLight(0xfff2dc,1.05,7);pl.position.set(.5,.8,1.3);stageG.add(pl);
  const rl=new THREE.PointLight(0x8fd0ff,.65,6);rl.position.set(-.9,.4,.6);stageG.add(rl);
  gunHolder=new THREE.Group();stageG.add(gunHolder);
+ /* soft light burst behind the gun for the unlock / equip animation */
+ const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);
+ x.translate(64,64);for(let i=0;i<12;i++){x.rotate(Math.PI/6);x.fillStyle='rgba(255,255,255,.35)';x.beginPath();x.moveTo(0,-3);x.lineTo(64,0);x.lineTo(0,3);x.fill()}
+ FXA.burst=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));FXA.burst.visible=false;FXA.burst.position.z=-.25;stageG.add(FXA.burst);
 }
 function placeStage(){
  if(!stageG)return;
@@ -128,13 +134,25 @@ function show3DGun(id){
  while(gunHolder.children.length)gunHolder.remove(gunHolder.children[0]);
  const m=cloneGun(id);if(!m)return;
  const tilt=new THREE.Group(),turn=new THREE.Group();
- const sc=(id==='daggers'?.82:1.12)/(m.userData.span||.6);
+ const sc=(id==='daggers'?.82:id==='energy'?.6:1.12)/(m.userData.span||.6);
  m.scale.setScalar(sc);
  turn.add(m);tilt.add(turn);
  if(id==='daggers'){turn.rotation.set(.08,.12,0);tilt.rotation.z=-.06}
+ else if(id==='energy'){turn.rotation.set(.18,2.4,0);tilt.rotation.z=-.25}
  else{turn.rotation.set(.13,1.96,0);tilt.rotation.z=-.42}
  gunHolder.add(tilt);
 }
+const RAR={legendary:{name:'Legendary',col:0xffb52e},standard:{name:'Standard',col:0x9fe8ff}};
+const rar=w=>RAR[w.rarity]||RAR.standard;
+/* unlock: the gun spins in and pops, a burst of light, a banner and a short fanfare. equip: a hop, a twirl and a stamp */
+function celebrate(w,kind){FXA.t=0;FXA.kind=kind;ensureStage();if(FXA.burst)FXA.burst.material.color.setHex(kind==='unlock'?rar(w).col:0x5cf09f);
+ const st=$('wStage');let b=$('wCele');if(!b){b=document.createElement('div');b.id='wCele';st.appendChild(b)}
+ const leg=w.rarity==='legendary';b.className='wcele '+kind+(leg?' leg':'');
+ b.innerHTML=kind==='unlock'?'<small>'+(leg?'Legendary unlocked':'New weapon unlocked')+'</small><b>'+esc(w.name)+'</b><i class="wconf">'+Array.from({length:18},(_,i)=>'<em style="--a:'+(i*20)+'deg;--d:'+(60+(i*37)%70)+'px;--c:'+['#ffd24a','#5cf09f','#7fd8ff','#ff7a5c','#fff'][i%5]+'"></em>').join('')+'</i>':'<b>Equipped</b>';
+ void b.offsetWidth;b.classList.add('go');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('go'),kind==='unlock'?2300:1100);
+ const row=document.querySelector('.wrow[data-w="'+w.id+'"]');if(row){row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}
+ try{if(kind==='unlock'){const n=leg?[523,659,784,1047,1319]:[523,659,784,1047];n.forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.06,f*1.01),i*85));setTimeout(()=>tone(leg?1568:1319,.5,'sine',.05,leg?1570:1320),n.length*85);SFX.pick()}
+  else{tone(880,.08,'square',.035,1200);setTimeout(()=>tone(1320,.12,'triangle',.04,1330),70)}}catch(e){}}
 function hideStage(){if(stageG&&stageG.parent)camera.remove(stageG);drag=null}
 
 const stageEl=$('wStage');
@@ -157,8 +175,13 @@ stageEl.addEventListener('pointerup',endDrag);stageEl.addEventListener('pointerc
  if(MODE.cur!=='arm'||curTab==='gear'){hideStage();return}
  floatT+=.018;placeStage();
  if(!drag)spinY+=.0035;
- gunHolder.position.y=Math.sin(floatT)*.018;
- gunHolder.rotation.set(spinX,spinY,0);
+ let py=Math.sin(floatT)*.018,sc=1,extra=0,rz=0;
+ if(FXA.t<2){FXA.t+=.016;const t=FXA.t,ss=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  if(FXA.kind==='unlock'){sc=t<.18?.35+.9*ss(t/.18):1.25-.25*ss((t-.18)/.5);extra=(1-ss(t/1.1))*Math.PI*4;py+=Math.sin(Math.min(1,t/.9)*Math.PI)*.12}
+  else{const h=Math.sin(Math.min(1,t/.45)*Math.PI);py+=h*.08;sc=1+h*.1;extra=(1-ss(t/.6))*Math.PI*2;rz=Math.sin(Math.min(1,t/.5)*Math.PI*2)*.12}
+  if(FXA.burst){const b=FXA.burst,k=Math.min(1,t/.9);b.scale.setScalar(.2+k*(FXA.kind==='unlock'?3.2:1.8));b.material.opacity=(1-k)*.9;b.visible=k<1}}
+ gunHolder.position.y=py;gunHolder.scale.setScalar(sc);
+ gunHolder.rotation.set(spinX,spinY-extra,rz);
 })();
 
 function updateGear(s){
@@ -190,32 +213,32 @@ function renderWeapons(){
 
  $('wOwned').innerHTML=owned.map(w=>{
   const eq=s[curTab]===w.id,sel=w.id===selId;
-  return '<button type="button" class="wrow'+(sel?' sel':'')+(eq?' eq':'')+'" data-w="'+w.id+'">'+
+  return '<button type="button" class="wrow'+(sel?' sel':'')+(eq?' eq':'')+(w.rarity?' '+w.rarity:'')+'" data-w="'+w.id+'">'+
    '<img class="wico" alt="" src="'+icon(w.id)+'">'+
-   '<span class="wnm">'+esc(w.name)+'</span>'+
+   '<span class="wnm">'+esc(w.name)+(w.rarity?'<i class="wrar">'+rar(w).name+'</i>':'')+'</span>'+
    (eq?'<span class="wbadge">Equipped</span>':'<span></span>')+'</button>';
  }).join('');
 
  $('wLockBox').hidden=!locked.length;
  $('wLocked').innerHTML=locked.map(w=>{
   const sel=w.id===selId,can=s.cash>=w.price;
-  return '<button type="button" class="wrow lk'+(sel?' sel':'')+(can?' can':'')+'" data-w="'+w.id+'">'+
+  return '<button type="button" class="wrow lk'+(sel?' sel':'')+(can?' can':'')+(w.rarity?' '+w.rarity:'')+'" data-w="'+w.id+'">'+
    '<img class="wico" alt="" src="'+icon(w.id)+'">'+
    '<span class="wnm">'+LOCK_SVG+'<span>'+esc(w.name)+'</span>'+LOCK_SVG+'</span>'+
    '<span class="wprice">$'+w.price+'</span></button>';
  }).join('');
 
  const w=W(selId),own=s.owned.includes(w.id),eq=s[w.slot]===w.id,can=s.cash>=w.price;
- $('wType').textContent=w.type+(own?(eq?' · Equipped':' · Owned'):' · Locked');
+ $('wType').textContent=w.type+(own?(eq?' · Equipped':' · Owned'):' · Locked');$('wCard').classList.toggle('leg',w.rarity==='legendary');
  $('wName').textContent=w.name;
  $('wInfo').textContent=w.info;
  const dmgTxt=w.dmg+(w.pellets>1?'×'+w.pellets:'')+(w.burst?'×'+w.burst:'');
- const headTxt=w.head?(Math.round(w.dmg*w.head*10)/10)+' ('+Math.round(w.head*100)/100+'×)':'Splash';
+ const headTxt=w.tiers?w.tiers.join(' / '):w.head?(Math.round(w.dmg*w.head*10)/10)+' ('+Math.round(w.head*100)/100+'×)':'Splash';
  $('wStats').innerHTML=
   '<div class="wstat"><small>Damage</small><b>'+dmgTxt+'</b></div>'+
-  '<div class="wstat"><small>Headshot</small><b>'+headTxt+'</b></div>'+
-  '<div class="wstat"><small>Magazine</small><b>'+w.mag+' / '+resMax(w)+'</b></div>'+
-  '<div class="wstat"><small>Reload</small><b>'+w.reload+'s</b></div>';
+  '<div class="wstat"><small>'+(w.tiers?'Hit / near / far':'Headshot')+'</small><b>'+headTxt+'</b></div>'+
+  '<div class="wstat"><small>Magazine</small><b>'+(w.infinite?'\u221e':w.mag+' / '+resMax(w))+'</b></div>'+
+  '<div class="wstat"><small>'+(w.infinite?'Cool down':'Reload')+'</small><b>'+(w.infinite?w.vent:w.reload)+'s</b></div>';
  const act=$('wAct');
  act.classList.remove('pri','unlock');
  if(own&&eq){act.textContent='Equipped';act.disabled=true}
@@ -238,19 +261,21 @@ $('wPaneGuns').addEventListener('click',e=>{
  const b=e.target.closest('button[data-w]');if(!b)return;
  const w=W(b.dataset.w),s=AUTH.save;if(!w||!s)return;
  const wasSel=selId===w.id;selId=w.id;
+ let fx='';
  if(s.owned.includes(w.id)){
-  if(s[w.slot]!==w.id){s[w.slot]=w.id;loadout[w.slot]=w.id;AUTH.persist()}
+  if(s[w.slot]!==w.id){s[w.slot]=w.id;loadout[w.slot]=w.id;AUTH.persist();fx='equip'}
  }else if(wasSel&&s.cash>=w.price){
-  s.cash-=w.price;s.owned.push(w.id);s[w.slot]=w.id;loadout[w.slot]=w.id;SFX.pick();AUTH.persist();
+  s.cash-=w.price;s.owned.push(w.id);s[w.slot]=w.id;loadout[w.slot]=w.id;AUTH.persist();fx='unlock';
  }
- renderWeapons();
+ renderWeapons();if(fx)celebrate(w,fx);
 });
 $('wAct').onclick=()=>{
  const w=W(selId),s=AUTH.save;if(!w||!s)return;
- if(s.owned.includes(w.id)){s[w.slot]=w.id;loadout[w.slot]=w.id;AUTH.persist()}
- else if(s.cash>=w.price){s.cash-=w.price;s.owned.push(w.id);s[w.slot]=w.id;loadout[w.slot]=w.id;SFX.pick();AUTH.persist()}
- renderWeapons();
+ let fx='';
+ if(s.owned.includes(w.id)){if(s[w.slot]!==w.id)fx='equip';s[w.slot]=w.id;loadout[w.slot]=w.id;AUTH.persist()}
+ else if(s.cash>=w.price){s.cash-=w.price;s.owned.push(w.id);s[w.slot]=w.id;loadout[w.slot]=w.id;AUTH.persist();fx='unlock'}
+ renderWeapons();if(fx)celebrate(w,fx);
 };
 
-window.GUNUI={icon,LOCK_SVG,RAND_SVG,hideStage};
+window.GUNUI={icon,LOCK_SVG,RAND_SVG,hideStage,celebrate};
 })();

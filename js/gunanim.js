@@ -17,11 +17,13 @@ const pose=()=>({p:V(0,0,0),q:new THREE.Quaternion()});
 
 /* hip spots for the narrower gun view (x right, y up, z forward is negative) */
 const HIP={ar:[.15,-.165,-.56],carbine:[.15,-.165,-.56],shotgun:[.15,-.16,-.56],sniper:[.15,-.17,-.54],crossbow:[.15,-.16,-.54],gl:[.15,-.16,-.54],smg:[.14,-.15,-.5],
- pistol:[.12,-.13,-.44],spray:[.12,-.13,-.44],revolver:[.13,-.14,-.46],flare:[.13,-.14,-.46],daggers:[0,-.15,-.42]};
+ pistol:[.12,-.13,-.44],spray:[.12,-.13,-.44],revolver:[.13,-.14,-.46],flare:[.13,-.14,-.46],daggers:[0,-.15,-.42],wildcat:[.14,-.15,-.5],energy:[0,-.1,-.44]};
 /* hip turn [pitch, yaw, roll] and sprint turn: the muzzle leans in toward the screen centre */
 const TILT={ar:[.02,.075,-.03,.14,.32,.5],carbine:[.02,.075,-.03,.14,.32,.5],smg:[.02,.08,-.03,.14,.3,.5],shotgun:[.02,.075,-.03,.12,.2,-.55],sniper:[.02,.07,-.02,.12,.25,.45],crossbow:[.02,.07,-.02,-.05,.1,.15],gl:[.02,.075,-.03,.18,.25,.5],
- pistol:[.03,.12,-.05,.35,.25,.2],spray:[.03,.12,-.05,.35,.25,.2],revolver:[.04,.12,-.05,.35,.25,.2],flare:[.04,.12,-.05,.3,.25,.25],daggers:[0,0,0,.2,0,0]};
-for(const id in HIP)if(G.models[id]){G.models[id].hip=HIP[id];G.models[id].tilt=TILT[id]}
+ pistol:[.03,.12,-.05,.35,.25,.2],spray:[.03,.12,-.05,.35,.25,.2],revolver:[.04,.12,-.05,.35,.25,.2],flare:[.04,.12,-.05,.3,.25,.25],daggers:[0,0,0,.2,0,0],wildcat:[.02,.08,-.03,.14,.3,.5],energy:[.02,0,0,.3,0,0]};
+/* on-screen size at the hip (aiming always uses .62 so sights line up): a bit smaller than before so the whole gun shows */
+const SIZE={ar:.54,carbine:.54,shotgun:.54,sniper:.52,crossbow:.54,gl:.54,wildcat:.56,smg:.56,pistol:.58,spray:.58,revolver:.58,flare:.58,daggers:.6,energy:.52};
+for(const id in HIP)if(G.models[id]){const sh=(.62-(SIZE[id]||.62));G.models[id].hip=[HIP[id][0]+sh*.35,HIP[id][1]+sh*.4,HIP[id][2]];G.models[id].tilt=TILT[id];G.models[id].size=SIZE[id]||.62;G.models[id].chunk=G.models[id].dual||id==='daggers'?1:1.1}
 /* ---------- prepare every model once ---------- */
 const m4=new THREE.Matrix4(),m4b=new THREE.Matrix4(),one=V(1,1,1);
 for(const id in G.models){const M=G.models[id],L=M.L,R=M.R;
@@ -35,9 +37,14 @@ for(const id in G.models){const M=G.models[id],L=M.L,R=M.R;
  /* daggers: each hand holds its knife, so they move as one */
  if(id==='daggers'){for(const[h,pk,ps,sx]of[[M.rh,'kR',M.RP.home,1],[M.lh,'kL',M.LP.home,-1]]){const o=M.parts[pk];o.add(h);h.position.copy(ps.p).sub(o.position);h.quaternion.copy(ps.q);
   o.rotation.set(.6,sx*.28,-sx*.2);o.userData.hq.copy(o.quaternion)}}
+ /* twin pistols: each hand holds its own pistol, both turned a touch in toward the crosshair */
+ if(M.dual){[[M.rh,M.dual[0],M.RP.home,1],[M.lh,M.dual[1],M.LP.home,-1]].forEach(([h,pk,ps,sx])=>{const o=M.parts[pk];o.add(h);h.position.copy(ps.p).sub(o.position);h.quaternion.copy(ps.q);
+  o.rotation.set(.04,sx*.13,-sx*.08);o.userData.hq.copy(o.quaternion)});M.glowMat=MT_EGLOW()}
 }
+function MT_EGLOW(){return G.MT&&G.MT.eglow}
 
 /* ---------- state ---------- */
+const DRAW_D=.34;
 const S={};for(const k of['z','p','y','r','sx','sy','ly'])S[k]={x:0,v:0};
 const K={z:[220,20],p:[170,15],y:[150,16],r:[150,14],sx:[90,13],sy:[90,13],ly:[120,12]};
 function stepS(dt){for(const k in S){const s=S[k],[kk,c]=K[k];let n=dt>.02?2:1;const h=dt/n;while(n--){s.v+=(-kk*s.x-c*s.v)*h;s.x+=s.v*h}}}
@@ -45,7 +52,7 @@ const A={id:null,shotT:9,shotN:0,drawT:9,drawD:.5,rl:0,rlK:0,lastK:0,rlN:0,rlEmp
 const tmpL=pose(),tmpR=pose(),tP=V(0,0,0),tQ=new THREE.Quaternion(),tE=new THREE.Euler(),wv=V(0,0,0),ev=V(0,0,0),UP=V(0,1,0);
 
 /* ---------- recoil feel per gun sound: back, flip up, yaw wobble, roll wobble ---------- */
-const REC={mid:[.03,.06,.02,.03],light:[.032,.16,.03,.05],shotgun:[.075,.22,.04,.06],sniper:[.085,.2,.03,.05],launcher:[.055,.16,.03,.04],heavy:[.055,.34,.04,.08],flare:[.035,.22,.03,.05],bow:[.012,.03,.01,.01],throw:[0,0,0,0]};
+const REC={energy:[.02,.05,.02,.03],wildcat:[.018,.04,.03,.04],mid:[.03,.06,.02,.03],light:[.032,.16,.03,.05],shotgun:[.075,.22,.04,.06],sniper:[.085,.2,.03,.05],launcher:[.055,.16,.03,.04],heavy:[.055,.34,.04,.08],flare:[.035,.22,.03,.05],bow:[.012,.03,.01,.01],throw:[0,0,0,0]};
 const RECW={smg:[.016,.035,.03,.04],carbine:[.026,.055,.015,.02]};
 
 /* ---------- shell casings (one instanced mesh per kind: few draws) ---------- */
@@ -87,7 +94,7 @@ function tickSmoke(dt){for(const k of SMK){if(!k.sp.visible)continue;k.t+=dt;if(
  k.sp.position.addScaledVector(k.v,dt);k.v.multiplyScalar(1-dt*.8);k.sp.scale.setScalar(k.s*(.4+f*1.6));k.sp.material.opacity=.42*(1-f)*Math.min(1,k.t*12)}}
 
 /* ---------- muzzle flash: random size and spin, plus flame cards ---------- */
-const FL={mid:[.3,.9],light:[.24,.7],shotgun:[.46,1.3],sniper:[.5,1.4],launcher:[.36,.8],heavy:[.4,1.1],flare:[.52,1.5],bow:[0,0],throw:[0,0]};
+const FL={energy:[.26,.35],wildcat:[.24,.7],mid:[.3,.9],light:[.24,.7],shotgun:[.46,1.3],sniper:[.5,1.4],launcher:[.36,.8],heavy:[.4,1.1],flare:[.52,1.5],bow:[0,0],throw:[0,0]};
 function flash(M,w){const fl=M.root.userData.flash,f=FL[w.snd]||FL.mid;
  fl.material.opacity=f[0]?1:0;fl.scale.setScalar(f[0]*(.8+Math.random()*.4));
  if(M.flameG){M.flameG.visible=f[1]>0;M.flameG.scale.setScalar(f[1]*(.75+Math.random()*.5));M.flameG.rotation.z=Math.random()*6.28;A.flT=0}}
@@ -102,10 +109,11 @@ function onShot(w){const M=G.models[w.id];if(!M)return;A.shotT=0;A.shotN++;A.ins
  if(w.id==='daggers'){A.kT[A.knife]=0;A.knife^=1}
  if(w.id==='revolver'){A.fan=P.fanLeft>0;A.cylN++}
  if(w.id==='gl')A.drumN++;
- flash(M,w);
+ if(M.dual){A.kT[P.dualSide?1:0]=0}
+ flash(M,w);if(M.dual&&M.flameG)M.flameG.position.x=M.root.userData.flash.position.x;
  M.root.updateMatrixWorld(true);
  if(M.portO&&(M.casing==='rifle'||M.casing==='pistol'))casing(M.casing,M.portO.getWorldPosition(V(0,0,0)));
- vmLight.color.setHex(w.id==='flare'?0xff5a18:0xffd890);
+ vmLight.color.setHex(w.id==='flare'?0xff5a18:w.beam?0x6fe8ff:0xffd890);
  const muz=M.root.userData.flash.getWorldPosition(V(0,0,0));
  if(w.id==='flare'){spark(muz,0xff8a20,4);smoke(muz,3,.36)}
  else smoke(muz,w.snd==='shotgun'||w.snd==='sniper'||w.snd==='launcher'?2:1,w.snd==='light'?.18:w.snd==='bow'||w.snd==='throw'?0:.26);
@@ -219,8 +227,9 @@ const _up=updatePlayer;
 updatePlayer=function(dt){_up(dt);try{tick(dt)}catch(e){console.error('gun anim',e)}};
 function tick(dt){
  const w=cw(),M=G.models[w.id];tickCasings(dt);tickSmoke(dt);if(!M)return;const root=M.root,a=P.ammo[w.id]||{mag:0,res:0};
- if(A.id!==w.id){A.id=w.id;A.shotT=9;A.insp=-1;A.drawT=0;A.drawD=.07;A.rl=0;A.kT=[9,9];A.cylN=0;A.drumN=0;A.lastS=0;A.hamTarget=1;A.xbT=-1;A.xbLast=-1;snd('draw')}
- if(P.sw>0&&A.lastSw<=0&&A.drawT>.1){A.drawT=0;A.drawD=.07;snd('draw')}A.lastSw=P.sw;
+ if(A.id!==w.id){A.id=w.id;A.shotT=9;A.insp=-1;A.drawT=0;A.drawD=DRAW_D;A.rl=0;A.kT=[9,9];A.cylN=0;A.drumN=0;A.lastS=0;A.hamTarget=1;A.xbT=-1;A.xbLast=-1;snd('draw')}
+ if(P.sw>0&&A.lastSw<=0&&A.drawT>.1){A.drawT=0;A.drawD=DRAW_D;snd('draw')}
+ if(A.shotT<A.drawT&&A.drawT<A.drawD)A.drawT=A.drawD; /* shooting ends the equip flourish at once */A.lastSw=P.sw;
  /* reload started? remember what it needs */
  if(P.rl>0&&(A.rl<=0||P.rl>A.rl+.001)){A.rlEmpty=a.mag===0;A.rlN=Math.min(w.mag-a.mag,a.res);A.lastK=0;A.ej=0;A.dIns=0;A.insp=-1;A.lastS=.18;A.xbFull=!(A.xbT>=XB.split*.8)}
  A.rl=P.rl;A.shotT+=dt;A.drawT+=dt;A.kT[0]+=dt;A.kT[1]+=dt;A.flT+=dt;A.breath+=dt;
@@ -245,7 +254,12 @@ function tick(dt){
  O.gp.x+=-.04*sk;O.gp.y+=-.05*sk;O.gp.z+=.04*sk;O.gr.x+=T[3]*sk;O.gr.y+=T[4]*sk;O.gr.z+=T[5]*sk;
  O.gp.y-=.03*A.sl;O.gr.z+=.28*A.sl;O.gp.x-=.02*A.sl;
  /* draw */
- if(A.drawT<A.drawD){const k=A.drawT/A.drawD,e=1-oBack(k),e2=1-ss(k);O.gp.y-=.32*e;O.gr.x-=.9*e2;O.gr.z+=.3*e2;O.gp.x+=.04*e2}
+ /* equip flourish: primaries swing up from low right with a roll and settle with a small overshoot;
+    secondaries flip up with a quick twirl; twin pistols both twirl in */
+ if(A.drawT<A.drawD){const k=A.drawT/A.drawD,e=1-oBack(k),e2=1-ss(k);
+  if(w.slot==='sec'){const tw=(1-ss(Math.min(1,k*1.15)))*Math.PI*2;O.gp.y-=.22*e;O.gp.z+=.05*e2;
+   if(M.dual){for(const nm of M.dual){const o=M.parts[nm];if(o)o.rotation.x-=tw}}else{O.gr.x-=tw*.5+.4*e2;O.gr.z+=.5*e2}}
+  else{O.gp.y-=.3*e;O.gp.x+=.1*e2;O.gr.x-=.7*e2;O.gr.z+=.9*e2;O.gr.y+=.35*e2}}
  /* inspect */
  if(A.insp>=0){const k=A.insp/2.6,pist=w.slot==='sec',a1=seg(k,0,.14)*(1-seg(k,.42,.56)),a2=seg(k,.42,.56)*(1-seg(k,.84,1));
   if(w.id==='daggers'){for(const[nm,sx,b]of[['kR',1,a1],['kL',-1,a2]]){const o=M.parts[nm];if(o){o.rotation.z+=-sx*1.3*b;o.rotation.x-=.35*b;o.position.y+=.06*b;o.position.x-=sx*.05*b}}}
@@ -272,16 +286,21 @@ function tick(dt){
    if(t<.4){const wind=bump(t,0,.07),th=seg(t,.05,.12)*(1-seg(t,.14,.38));o.position.z+=.06*wind-.24*th;o.position.y+=.04*wind+.03*th;o.position.x-=sx*.05*th;o.rotation.x+=.5*wind-.55*th;o.rotation.z-=sx*.2*th;
     o.userData.inner.visible=t<.1||t>.3}
    if(a.mag<=0&&P.rl<=0)o.userData.inner.visible=false}}
+ if(M.dual){const ht=P.heat||0,vt=P.vent>0?1-P.vent/(w.vent||1):-1;
+  if(M.glowMat){const c=M.glowMat.color;c.setRGB(.27+.73*ht,.91-.5*ht,1-.85*ht);if(vt>=0)c.setRGB(1,.35+.45*vt,.15+.7*vt)}
+  M.dual.forEach((nm,i)=>{const o=M.parts[nm];if(!o)return;const t=A.kT[i];if(t<.25){const kk=bump(t,0,.2);o.position.z+=.05*kk;o.rotation.x+=.32*kk}
+   if(vt>=0){const v=bump(vt,0,1);o.rotation.x+=.6*v;o.position.y+=.04*v;o.rotation.z+=(i?-1:1)*.35*v;if(i===0&&A.lastV<.5&&vt>=.5)snd('inspect2')}});A.lastV=vt}
  /* reload */
  if(P.rl>0){const k=1-P.rl/w.reload;reloadPose(M,w,k,O);A.lastK=k}
  /* hands */
- if(id!=='daggers'){
+ if(id!=='daggers'&&!M.dual){
   const R=O.R||M.RP.home;M.rh.position.copy(R.p);M.rh.quaternion.copy(R.q);
   const L=O.L||M.LP.home,LH=O.fist&&M.lh2?M.lh2:M.lh;LH.position.copy(L.p);LH.quaternion.copy(L.q);if(O.Lpump&&!O.L)M.lh.position.z+=O.Lpump;
   if(M.lh2){M.lh.visible=LH===M.lh;M.lh2.visible=LH===M.lh2;M.arms[1].hand=LH}}
  /* gun pose in camera space */
  G.fitSpace();
  const sy=w.sight?-(w.sight.ay||w.sight.y)*.62:-.105,ak=1-ads*.82;
+ {const sz=mix(M.size||.62,.62,ads);root.scale.set(sz*(M.chunk||1),sz,sz)}
  root.position.set(mix(hip[0],0,ads)+O.gp.x,mix(hip[1],sy,ads)+O.gp.y,mix(hip[2],-.42,ads)+O.gp.z+S.z.x);
  root.rotation.set((T[0]*(1-ads))+O.gr.x+S.p.x*ak+S.p.x*.12,(T[1]*(1-ads))+O.gr.y+S.y.x*ak,(T[2]*(1-ads))+O.gr.z+S.r.x*ak);
  /* flame cards off quickly */
