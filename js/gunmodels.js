@@ -44,6 +44,35 @@ const MT=G.MT={
 };
 
 for(const k of['poly','tan','od','brown','orange'])MT[k].normalScale.set(.25,.25);MT.grip.normalScale.set(.6,.6);MT.tanG.normalScale.set(.6,.6);MT.glove.normalScale.set(.8,.8);
+/* ---------- bright stylized look: every gun gets its own clean, saturated colours (smooth satin plastics,
+   soft metal), so guns read as chunky toy-like shapes. Detail stays; only the paint changes. ---------- */
+MT.yel=sm(0xf6b51e,0,.5);MT.white=sm(0xf2f5f8,0,.4);MT.eglow=new THREE.MeshBasicMaterial({color:0x46e8ff});
+const MTK=new Map();for(const k in MT)MTK.set(MT[k],k);
+const SHINY={steel:1,chrome:1,brass:1,blade:1,lens:1};
+const TOYC=new Map();
+function toy(k,c){const key=k+c;if(TOYC.has(key))return TOYC.get(key);const o=MT[k];let m;
+ if(SHINY[k])m=sm(c,o.metalness,Math.max(.14,o.roughness*.85),{},1.2);
+ else m=sm(c,k==='blk'||k==='alu'?.22:0,k==='grip'||k==='rubber'||k==='tanG'?.62:.42,{},.75);
+ TOYC.set(key,m);return m}
+const PAL_DEF={blk:0x2a2d33,alu:0x353a42,poly:0x2a2d33,grip:0x202328,dark:0x131417,rubber:0x1a1b1e};
+const PAL={
+ ar:{alu:0x3b4252,tan:0xff8a1f,tanG:0x262a31,poly:0x262a31},
+ carbine:{od:0xf1f3f5,poly:0x2c3038,dark:0x16c2ad,blk:0x2a2e35},
+ shotgun:{wood:0xd2402e,woodD:0x8e2a20,red:0xffd23f},
+ sniper:{tan:0x2f6fe0,dark:0x0f1830},
+ crossbow:{wood:0x7b4dd6,alu:0xe9e2d0,blk:0x26222e,grip:0x1f1b26},
+ gl:{od:0xffc21a,poly:0x1d1f24,grip:0x1d1f24,blk:0x24262b,brass:0xff6a1a,dark:0x0e0f11},
+ wildcat:{yel:0xf6b51e,poly:0x1c1e22,blk:0x1f2125,grip:0x18191c},
+ pistol:{blk:0x46c98a,poly:0x30343c},
+ spray:{brown:0xff5c8a,red:0xffe14a},
+ revolver:{woodD:0xc23b2c,blk:0x22242a},
+ smg:{poly:0x7ccf3a,blk:0x24272c},
+ flare:{orange:0xff4d2e,red:0xffd23f},
+ daggers:{cord:0x1fb5c9},
+ energy:{white:0xf2f5f8,poly:0x2b2f38,blk:0x3a3f4a},
+};
+function paint(id,grp){const pal=Object.assign({},PAL_DEF,PAL[id]||{});grp.traverse(c=>{if(!c.isMesh)return;const k=MTK.get(c.material);if(k&&pal[k]!==undefined)c.material=toy(k,pal[k])})}
+G.PAL=PAL;
 /* ---------- shape helpers ---------- */
 function shape(pts,holes){
  const mk=(P,path)=>{const n=P.length;for(let i=0;i<n;i++){const[x,y,r=0]=P[i];if(!r){i?path.lineTo(x,y):path.moveTo(x,y);continue}
@@ -72,7 +101,7 @@ function bake(grp){
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),col=mat.vertexColors?new Float32Array(n*3).fill(1):null;let k=0;
   for(const g of gs){const c=g.attributes.position.count;pos.set(g.attributes.position.array,k*3);nor.set(g.attributes.normal.array,k*3);if(g.attributes.uv)uv.set(g.attributes.uv.array,k*2);if(col&&g.attributes.color)col.set(g.attributes.color.array,k*3);k+=c;g.dispose()}
   const G2=new THREE.BufferGeometry();G2.setAttribute('position',new THREE.BufferAttribute(pos,3));G2.setAttribute('normal',new THREE.BufferAttribute(nor,3));G2.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)G2.setAttribute('color',new THREE.BufferAttribute(col,3));
-  G2.computeBoundingSphere();const me=new THREE.Mesh(G2,mat);me.renderOrder=mat.transparent?2:0;out.push(me)}
+  G2.computeBoundingSphere();const me=new THREE.Mesh(G2,mat);me.renderOrder=mat.transparent?2:-.8;out.push(me)}
  for(const o of grp.children.slice())grp.remove(o);for(const me of out)grp.add(me);
  for(const list of by.values())for(const o of list)o.geometry.dispose();
  return grp}
@@ -347,16 +376,45 @@ B.revolver=M=>{const S=M.S,m=MT;
  const ld=new THREE.Group();A(ld,tube(.034,.034,-.04,-.015,0,0,20),m.blk);for(let k=0;k<6;k++){const b=k*Math.PI/3;A(ld,tube(.0105,.0105,-.015,.03,Math.cos(b)*.029,Math.sin(b)*.029,10),m.brass)}M.held.loader=ld;M.heldAt={loader:[.0,.0,-.06]};
 };
 B.flare=M=>{const S=M.S,m=MT;
- A(S,ext([[-.065,-.035],[.07,-.035],[.075,.04,.015],[-.04,.048,.015],[-.072,.022]],.064),m.orange);
- A(S,ext([[-.02,-.03],[-.078,-.03],[-.136,-.2,.03],[-.06,-.208,.02],[-.032,-.08]],.062),m.orange);
- A(S,ext([[-.04,-.035],[.07,-.035],[.07,-.095,.03],[-.03,-.095,.02]],.02,{holes:[[[-.03,-.043],[.058,-.043],[.058,-.085,.02],[-.022,-.085,.012]]]}),m.orange);
- A(S,box(.012,.02,.03,-.034,.025,.0,.004),m.blk);
- const br=M.part('brl',[0,-.02,.07]);A(br,tube(.045,.045,.07,.3,.012,0,22),m.orange);A(br,lathe([[.034,.29],[.05,.29],[.05,.31],[.034,.31]],22,.012),m.blk);A(br,disc(.034,0,.012,.305,false,20),m.dark);
- A(br,box(.03,.02,.03,0,-.03,.085,.004),m.blk);A(br,disc(.034,0,.012,.0695,true,20),m.dark);A(br,ring(.026,.034,0,.012,.071,22).rotateY(Math.PI),m.brass);A(br,disc(.026,0,.012,.0712,true,20),m.red);
- const ham=M.part('hammer',[0,.035,-.05]);A(ham,ext([[-.045,.03],[-.06,.07,.005],[-.08,.078,.006],[-.084,.066],[-.062,.03]],.016),m.blk);
+ /* chunky two-tone signal launcher: vivid orange receiver & flared barrel, matte black ribbed grip & steel hardware */
+ A(S,ext([[-.078,-.036],[.078,-.036],[.086,.048,.014],[-.042,.058,.014],[-.086,.024,.01]],.068),m.orange);
+ A(S,box(.072,.026,.09,0,.042,-.01,.005),m.blk); /* dark top breech cap */
+ for(const sx of[-1,1]){
+  A(S,box(.008,.018,.085,sx*.035,.012,.005,.003),m.blk); /* side accent strips */
+  A(S,new THREE.CylinderGeometry(.012,.012,.076,14).rotateZ(Math.PI/2).translate(0,-.02,-.07),m.steel); /* barrel hinge pin */
+ }
+ /* rear notched iron sight */
+ for(const sx of[-1,1])A(S,box(.012,.018,.024,sx*.016,.064,-.045,.003),m.blk);
+ /* dark ergonomic ribbed pistol grip + orange backstrap + lanyard ring */
+ A(S,ext([[-.018,-.032],[-.082,-.032],[-.142,-.212,.024],[-.056,-.22,.02],[-.028,-.082]],.064),m.grip);
+ A(S,ext([[-.068,-.034],[-.084,-.034],[-.144,-.206,.016],[-.122,-.212,.014]],.056),m.orange);
+ for(let i=0;i<4;i++)A(S,box(.068,.01,.014,0,-.082-i*.03,-.052-i*.012,.003),m.rubber);
+ A(S,new THREE.TorusGeometry(.015,.0045,8,16).rotateY(Math.PI/2).translate(0,-.222,.108),m.steel);
+ /* matte black trigger guard & curved steel trigger */
+ A(S,ext([[-.042,-.034],[.076,-.034],[.076,-.098,.028],[-.032,-.098,.02]],.022,{holes:[[[-.03,-.044],[.062,-.044],[.062,-.086,.018],[-.02,-.086,.012]]]}),m.blk);
+ A(S,ext([[.018,-.042],[.028,-.042],[.018,-.078,.006],[.008,-.074,.004]],.012),m.steel);
+ A(S,box(.014,.024,.034,-.038,.026,.004,.004),m.blk); /* break-open thumb latch */
+ /* chunky break-action flared barrel with cooling bands, top sight rib & deep bore */
+ const br=M.part('brl',[0,-.02,.07]);
+ A(br,tube(.048,.052,.07,.27,.014,0,22),m.orange);
+ A(br,lathe([[.036,.265],[.054,.265],[.064,.308],[.064,.33],[.036,.33]],24,.014),m.blk); /* flared muzzle collar */
+ A(br,lathe([[.052,.28],[.058,.28],[.061,.298],[.055,.298]],22,.014),m.orange); /* orange muzzle ring accent */
+ A(br,disc(.036,0,.014,.331,false,22),m.dark);
+ A(br,lathe([[.047,.12],[.055,.12],[.055,.142],[.047,.142]],22,.014),m.blk); /* mid barrel band */
+ A(br,box(.022,.016,.19,0,.064,.168,.004),m.blk); /* top sight rib */
+ A(br,box(.01,.02,.024,0,.076,.268,.003),m.blk); /* front sight post */
+ A(br,box(.008,.008,.008,0,.083,.272),m.glow); /* glowing front sight dot */
+ A(br,box(.038,.028,.058,0,-.026,.098,.005),m.blk); /* under-barrel hinge lug */
+ A(br,disc(.036,0,.014,.0695,true,22),m.dark);
+ A(br,ring(.028,.036,0,.014,.071,22).rotateY(Math.PI),m.brass);
+ A(br,disc(.028,0,.014,.0712,true,22),m.red);
+ /* sculpted external hammer with steel thumb spur */
+ const ham=M.part('hammer',[0,.038,-.05]);
+ A(ham,ext([[-.046,.032],[-.066,.078,.006],[-.092,.088,.007],[-.098,.074],[-.068,.032]],.018),m.blk);
+ A(ham,box(.024,.012,.02,0,.082,-.086,.004),m.steel);
  M.trig=[0,-.055,.02];M.R.home=M.pose(0,-.075,-.075,-.36);M.L.home=M.pose(-.006,-.075,-.075,-.36);M.L.low=M.pose(-.12,-.45,-.05,-.5,0,.4);M.L.breech=M.pose(-.04,-.03,.02,-1.3,.2,.5);
- M.muz=[0,.012,-.32];M.port=null;M.casing=null;M.reload='flare';M.grip='grip';M.lgrip='support';M.hip=[.19,-.18,-.44];M.tilt=[-.02,.05,0,.25,.2,.3];
- const c=new THREE.Group();A(c,tube(.026,.026,-.02,.05,0,0,16),m.red);A(c,tube(.031,.031,-.026,-.02,0,0,16),m.brass);M.held.flare=c;M.heldAt={flare:[0,0,-.07]};
+ M.muz=[0,.014,-.34];M.port=null;M.casing=null;M.reload='flare';M.grip='grip';M.lgrip='support';M.hip=[.19,-.18,-.44];M.tilt=[-.02,.05,0,.25,.2,.3];
+ const c=new THREE.Group();A(c,tube(.028,.028,-.02,.054,0,0,18),m.red);A(c,tube(.033,.033,-.028,-.02,0,0,18),m.brass);M.held.flare=c;M.heldAt={flare:[0,0,-.07]};
 };
 B.daggers=M=>{const m=MT;
  for(const s of[1,-1]){const k=M.part(s>0?'kR':'kL',[s*.16,-.06,.05]);const x=s*.16,y=-.06;
@@ -369,6 +427,43 @@ B.daggers=M=>{const m=MT;
  M.muz=[0,0,-.3];M.port=null;M.casing=null;M.reload='knives';M.grip='knife';M.lgrip='knife';M.hip=[.0,-.2,-.44];M.tilt=[0,0,0,0,0,0];
 };
 
+/* Wildcat: compact boxy SMG, yellow upper with black lower, long magazine in front of the grip, stubby barrel */
+B.wildcat=M=>{const S=M.S,m=MT;
+ A(S,ext([[-.17,-.012],[.2,-.012],[.215,.0,.012],[.215,.05,.014],[.1,.058,.01],[-.13,.058,.016],[-.17,.036,.01]],.074),m.yel);
+ for(const sx of[-1,1]){A(S,box(.004,.009,.17,sx*.0375,.03,.06,.003),m.dark);A(S,box(.004,.009,.11,sx*.0375,.012,.03,.003),m.dark);A(S,new THREE.CylinderGeometry(.007,.007,.078,10).rotateZ(Math.PI/2).translate(0,.004,.12),m.blk)}
+ A(S,ext([[-.16,-.012],[.17,-.012],[.17,-.062,.012],[.14,-.066],[-.1,-.066,.01],[-.16,-.04,.012]],.064),m.poly);
+ A(S,ext([[.05,-.062],[.14,-.062],[.135,-.13,.008],[.058,-.13,.008]],.06),m.poly);A(S,box(.066,.008,.09,0,-.126,.096,.003),m.blk);
+ pgrip(S,-.075,-.064,.15,.22,.058,m.grip);
+ A(S,ext([[-.05,-.064],[.035,-.064],[.035,-.07],[.03,-.108,.01],[-.045,-.108,.008],[-.05,-.07]],.016,{holes:[[[-.04,-.072],[.024,-.072],[.022,-.1,.006],[-.036,-.1,.006]]]}),m.poly);
+ A(S,box(.006,.03,.012,0,-.082,.012,.003),m.blk);
+ A(S,tube(.02,.02,.2,.25,.022,0,18),m.blk);A(S,tube(.016,.016,.25,.31,.022,0,16),m.blk);A(S,lathe([[0,.3],[.021,.3],[.021,.335],[.017,.34],[0,.34]],18,.022),m.blk);
+ for(let i=0;i<3;i++)A(S,lathe([[.016,.255+i*.016],[.0185,.258+i*.016],[.016,.261+i*.016]],16,.022),m.dark);A(S,disc(.009,0,.022,.341,false,12),m.dark);
+ A(S,box(.016,.03,.014,0,.068,.19,.004),m.blk);A(S,box(.006,.016,.006,0,.088,.19),m.yel);
+ A(S,ext([[-.17,.036],[-.235,.03,.008],[-.24,-.05,.01],[-.17,-.04]],.06),m.poly);A(S,ext([[-.235,.034,.004],[-.258,.034,.004],[-.258,-.054,.004],[-.238,-.052,.004]],.066),m.rubber);
+ for(const sx of[-1,1])A(S,box(.006,.012,.02,sx*.036,-.02,-.21,.003),m.yel);
+ rail(S,-.13,.17,.058,.044);holo(S,.17,.01,.069);
+ const bolt=M.part('bolt',[0,0,0]);A(bolt,box(.014,.014,.04,-.044,.04,.02,.004),m.blk);A(bolt,box(.02,.01,.012,-.056,.04,.04,.003),m.yel);
+ const mag=M.part('mag',[0,-.062,.095]);A(mag,ext([[.062,-.12],[.13,-.12],[.124,-.36,.008],[.068,-.36,.008]],.048),m.poly);
+ A(mag,ext([[.062,-.355],[.132,-.355],[.134,-.375,.005],[.06,-.375,.005]],.056),m.yel);for(let i=0;i<4;i++)A(mag,box(.05,.004,.05,0,-.16-i*.05,.096),m.dark);
+ M.trig=[0,-.08,.0];M.R.home=M.pose(0,-.1,-.08,-.22);M.L.home=M.pose(0,-.13,.096,.05);M.L.mag=M.pose(0,-.27,.096,.05,0,0);
+ M.muz=[0,.022,-.36];M.port=[.04,.03,.04];M.casing='pistol';M.reload='rifle';M.grip='grip';M.lgrip='grip4';M.hip=[.18,-.19,-.46];M.tilt=[-.05,.03,0,.12,.25,.5];
+};
+/* Energy Pistols: two sleek white pistols with glowing cyan strips and a ring emitter; one in each hand, firing in turn */
+B.energy=M=>{const m=MT;
+ for(const s of[1,-1]){const X=s*.15,k=M.part(s>0?'pR':'pL',[X,-.06,-.02]);
+  A(k,ext([[-.1,-.03],[.15,-.03],[.15,.004],[-.1,.004]],.05,{x:X}),m.poly);
+  A(k,ext([[-.02,-.03],[-.1,-.03],[-.124,-.02],[-.15,-.2,.016],[-.072,-.206,.012],[-.04,-.09],[-.035,-.06]],.052,{x:X}),m.poly);
+  A(k,ext([[-.03,-.03],[.06,-.03],[.064,-.072,.012],[-.03,-.074,.01]],.014,{x:X,holes:[[[-.02,-.036],[.05,-.036],[.052,-.064,.006],[-.02,-.066,.006]]]}),m.poly);
+  A(k,ext([[-.11,.004],[.16,.004],[.185,.02,.01],[.18,.042,.01],[.14,.056,.012],[-.08,.058,.014],[-.11,.04,.01]],.058,{x:X}),m.white);
+  for(const sx of[-1,1])A(k,box(.003,.007,.2,X+sx*.0292,.03,.03),m.eglow);A(k,box(.012,.003,.16,X,.0585,.03),m.eglow);
+  for(let i=0;i<4;i++)A(k,box(.048,.004,.008,X,.06,-.06+i*.016),m.blk);
+  A(k,lathe([[.018,.16],[.03,.165],[.032,.2],[.024,.205],[.018,.2]],20,.024,X),m.blk);A(k,disc(.018,X,.024,.202,false,18),m.eglow);
+  A(k,new THREE.TorusGeometry(.026,.0035,8,24).translate(X,.024,-.19),m.eglow);
+  A(k,box(.004,.024,.05,X+s*.0262,-.012,-.04,.003),m.eglow);A(k,box(.006,.018,.006,X,-.048,.01,.002),m.blk)}
+ M.R.home=M.pose(.15,-.07,-.068,-.3);M.L.home=M.pose(-.15,-.07,-.068,-.3);M.trig=[.15,-.045,.005];
+ M.dual=['pR','pL'];M.flashC=0x7ff3ff;
+ M.muz=[.15,.024,-.21];M.port=null;M.casing=null;M.reload='none';M.grip='grip';M.lgrip='grip';M.hip=[0,-.15,-.42];M.tilt=[0,0,0,0,0,0];
+};
 /* ---------- build every viewmodel, replacing the old block ones ---------- */
 const STAR=canvasTex(128,(c,s)=>{const g=c.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);g.addColorStop(0,'rgba(255,255,240,1)');g.addColorStop(.18,'rgba(255,220,140,.95)');g.addColorStop(.45,'rgba(255,150,50,.35)');g.addColorStop(1,'rgba(255,120,30,0)');
  c.fillStyle=g;c.fillRect(0,0,s,s);c.translate(s/2,s/2);for(let i=0;i<8;i++){c.rotate(Math.PI/4);const w=i%2?.05:.09;const gg=c.createLinearGradient(0,0,s/2,0);gg.addColorStop(0,'rgba(255,240,200,.95)');gg.addColorStop(1,'rgba(255,140,40,0)');c.fillStyle=gg;c.beginPath();c.moveTo(0,-s*w);c.lineTo(s/2*(i%2?.7:1),0);c.lineTo(0,s*w);c.fill()}});
@@ -381,23 +476,24 @@ const VSP=G.space=new THREE.Object3D();camera.add(VSP);G.vfov=56;
 G.fitSpace=()=>{const k=Math.tan(camera.fov*D2R/2)/Math.tan(G.vfov*D2R/2);VSP.scale.set(k,k,1)};
 function build(w){
  const M=newModel(w.id);B[w.id](M);
+ paint(w.id,M.S);for(const k in M.parts)paint(w.id,M.parts[k]);for(const k in M.held)paint(w.id,M.held[k]);if(M.fistBolt)paint(w.id,M.fistBolt);
  bake(M.S);for(const k in M.parts)bake(M.parts[k].userData.inner);
  /* hands */
  const rTrig=M.trig?(()=>{const h=M.R.home,mx=new THREE.Matrix4().compose(V(h[0],h[1],h[2]),new THREE.Quaternion().setFromEuler(new THREE.Euler(h[3],h[4],h[5])),V(1,1,1)).invert();return V(M.trig[0],M.trig[1],M.trig[2]).applyMatrix4(mx)})():null;
- const rh=hand(M.grip,1,M.grip==='grip'?rTrig:null),lh=hand(M.lgrip,M.lgrip==='cup'?1:-1);
+ const rh=hand(M.grip,1,M.grip==='grip'?rTrig:null),lh=hand(M.lgrip,M.lgrip==='cup'?1:-1,M.dual?rTrig:null);
  M.root.add(rh,lh);M.rh=rh;M.lh=lh;
  for(const k in M.held){const h=M.held[k];bake(h);const a=M.heldAt[k];h.position.set(a[0],a[1],a[2]);h.visible=false;lh.add(h)}
  if(M.fist){const f=hand('knife',-1);f.visible=false;M.root.add(f);M.lh2=f;bake(M.fistBolt);f.add(M.fistBolt)}
- M.arms=[{hand:rh,fa:forearm(),el:[.26,-.36,-.1]},{hand:lh,fa:forearm(),el:[-.16,-.38,-.4]}];for(const a of M.arms)M.root.add(a.fa);
+ M.arms=[{hand:rh,fa:forearm(),el:[.26,-.36,-.1]},{hand:lh,fa:forearm(),el:[-.16,-.38,-.4]}];if(M.dual)M.arms[1].el=[-.26,-.36,-.1];for(const a of M.arms)M.root.add(a.fa);
  /* crossbow string: two thin cords from the limb tips to the nock */
  if(M.string){M.cords=[0,1].map(()=>{const me=new THREE.Mesh(new THREE.CylinderGeometry(.0028,.0028,1,5).translate(0,.5,0),MT.string);M.root.add(me);return me})}
  /* muzzle flash: the old sprite stays (weapons.js reads its position), plus two flame cards along the barrel */
- const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:STAR,color:0xffd9a0,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));fl.scale.setScalar(.3);fl.position.set(M.muz[0],M.muz[1],M.muz[2]-.02);fl.visible=false;M.root.add(fl);M.root.userData.flash=fl;
- const fg=new THREE.Group();fg.position.copy(fl.position);fg.visible=false;const fm=new THREE.MeshBasicMaterial({map:FLAME,color:0xffd090,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,side:THREE.DoubleSide});
+ const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:STAR,color:0xffd9a0,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));fl.scale.setScalar(.3);if(M.flashC)fl.material.color.setHex(M.flashC);fl.position.set(M.muz[0],M.muz[1],M.muz[2]-.02);fl.visible=false;M.root.add(fl);M.root.userData.flash=fl;
+ const fg=new THREE.Group();fg.position.copy(fl.position);fg.visible=false;const fm=new THREE.MeshBasicMaterial({map:FLAME,color:M.flashC||0xffd090,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,side:THREE.DoubleSide});
  for(const r of[0,Math.PI/2]){const p=new THREE.Mesh(new THREE.PlaneGeometry(.26,.09).translate(.13,0,0),fm);p.rotation.set(r,Math.PI/2,0);fg.add(p)}M.root.add(fg);M.flameG=fg;
  if(M.port){M.portO=new THREE.Object3D();M.portO.position.set(M.port[0],M.port[1],-M.port[2]);M.root.add(M.portO)}
  M.root.traverse(o=>{o.castShadow=o.receiveShadow=false;o.frustumCulled=false});
- M.root.scale.setScalar(.62);M.root.visible=false;
+ M.root.scale.setScalar(.62);M.root.visible=false;M.size=M.size||.62;
  const old=VM[w.id];if(old){camera.remove(old);old.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry!==BOXG&&o.geometry!==CYL)o.geometry.dispose()})}
  VSP.add(M.root);VM[w.id]=M.root;G.models[w.id]=M;
 }

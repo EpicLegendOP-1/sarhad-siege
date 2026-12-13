@@ -24,7 +24,7 @@
  SFX.click=()=>play('click');
 
  const BACK=new Set(['aBack','lbBack','sBack','adBack','dBack','ctlBack','oMenu','pQuit','bOut','dCancel','invNo','edCancel']);
- const GO=new Set(['bPlay','pRes','oNext','dFind','invYes']);
+ const GO=new Set(['bPlay','pRes','oNext','dFind','invYes','dpReady']);
  const isMenu=()=>MODE.cur!=='play';
  document.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||!isMenu())return;const b=e.target.closest&&e.target.closest('.btn,#lbTabs button,.onl,select,label.chk');if(!b||b.disabled||(e.relatedTarget&&b.contains(e.relatedTarget)))return;const t=now();if(t-lastHover<45)return;lastHover=t;play('hover')},true);
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,a.btn');if(!b||b.disabled)return;if(!AC){try{initAudio()}catch(_){}}

@@ -12,7 +12,7 @@ const BINDS=Object.assign({},BIND_DEFAULTS,(()=>{try{return JSON.parse(localStor
 const saveBinds=()=>{try{localStorage.setItem('ss_binds',JSON.stringify(BINDS))}catch(e){}};
 const keyName=c=>!c?'None':c.startsWith('Key')?c.slice(3):c.startsWith('Digit')?c.slice(5):c.startsWith('Numpad')?'Num '+c.slice(6):({Space:'Space',ShiftLeft:'Shift',ShiftRight:'Right Shift',ControlLeft:'Ctrl',ControlRight:'Right Ctrl',AltLeft:'Alt',AltRight:'Right Alt',Tab:'Tab',CapsLock:'Caps Lock',Enter:'Enter',Backspace:'Backspace',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\'}[c]||c);
 const saveSettings=()=>{try{localStorage.setItem('ss_settings',JSON.stringify(SETTINGS))}catch(e){}};
-const ALL_WEAPONS=['ar','carbine','shotgun','crossbow','sniper','gl','pistol','revolver','smg','spray','flare','daggers'];
+const ALL_WEAPONS=['ar','carbine','shotgun','crossbow','sniper','gl','wildcat','pistol','revolver','smg','spray','flare','daggers','energy'];
 const NEW_SAVE=()=>({cash:0,owned:['ar','pistol'],pri:'ar',sec:'pistol',cleared:[],best:0,kills:0,games:0,maps:0,dmg:0,earned:0});
 
 /* ---------- audio (synth, no files) ---------- */

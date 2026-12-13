@@ -5,7 +5,7 @@ const SPEED={walk:5.5,sprint:8.5,crouch:3},GRAV=21,JUMP=7.4,RAD=.4,SLIDE_DUR=.8;
 let loadout={pri:'ar',sec:'pistol'};
 const cw=()=>W(P.cur==='pri'?loadout.pri:loadout.sec);
 function resetPlayer(x,z,faceAway){
- Object.assign(P,{vy:0,hp:P.maxHp,regen:rand(3,5),slide:0,cur:'pri',rl:0,sw:0,cool:0,camY:0,kick:0,kickYaw:0,shake:0,burstLeft:0,sprintOn:false,ff:false});
+ Object.assign(P,{vy:0,hp:P.maxHp,regen:rand(3,5),slide:0,slideCd:0,cur:'pri',rl:0,sw:0,cool:0,camY:0,kick:0,kickYaw:0,shake:0,burstLeft:0,sprintOn:false,ff:false,heat:0,vent:0});
  if(MAP)[x,z]=freeSpot(x,z,0,1.75);P.pos.set(x,0,z);P.vel.set(0,0,0);rig.rotation.set(0,faceAway?Math.PI:0,0);pitchO.rotation.set(0,0,0);
  for(const id of[loadout.pri,loadout.sec]){const w=W(id);P.ammo[id]={mag:w.mag,res:resMax(w)}}
  P.airJumps=[loadout.pri,loadout.sec].filter(id=>W(id).airJump).length;P.airLeft=P.airJumps;
@@ -46,19 +46,23 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 
 function holdJump(){if(spaceHeld&&P.ground&&MODE.cur==='play')doJump()}
 function doJump(){
- if(!P.ground){if(P.airLeft>0){P.airLeft--;P.vy=JUMP*.95;P.ff=false;SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
- let boost=1;if(P.slide>0){const f=1-P.slide/SLIDE_DUR;if(f>.45&&f<.9){boost=1.22;feed('Slide jump')}P.slide=0;P.slideCd=.25}
+ if(!P.ground){if(cw().airJump&&P.airLeft>0){P.airLeft--;P.vy=JUMP*.95;P.ff=false;SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
+ let boost=1;if(P.slide>0){const f=1-P.slide/SLIDE_DUR;if(f>.45&&f<.9){boost=1.22;feed('Slide jump')}P.slide=0;P.slideCd=SLIDE_REST}
  P.vel.multiplyScalar(boost);const sp=P.vel.length();if(sp>17)P.vel.multiplyScalar(17/sp);
  P.vy=JUMP;P.ground=false;SFX.jump();
 }
 const slideMin=()=>P.adsK>.3?3.2:6; // aiming/scoped slows you, so the slide threshold drops too
 function crouchPress(){if(!P.ground){P.ff=true;return}if(Math.hypot(P.vel.x,P.vel.z)>slideMin()&&P.slideCd<=0)startSlide()}
-function startSlide(){const sp=Math.hypot(P.vel.x,P.vel.z);if(sp<.1)return;const n=Math.max(sp+4,12.5);P.vel.multiplyScalar(n/sp);P.slide=SLIDE_DUR;P.slideCd=.35;SFX.slide()}
-function swapTo(slot){if(P.cur===slot||P.sw>0)return;P.cur=slot;P.rl=0;P.burstLeft=0;P.fanLeft=0;P.sw=cw().equip||.55;hudAmmo()}
-function startReload(){const w=cw(),a=P.ammo[w.id];if(P.rl>0||a.mag>=w.mag||a.res<=0||P.sw>0)return;P.rl=w.reload;P.burstLeft=0;if(w.mag===1)tone(260,.14,'sine',.025,420);else SFX.reload();hudAmmo()}
+/* one slide at a time: no new slide while sliding, then a short rest after it ends (SLIDE_REST), and the push never
+   stacks past SLIDE_MAX, so tapping C cannot chain slides forever or build up speed */
+const SLIDE_REST=.3,SLIDE_MAX=13.5;
+function startSlide(){if(P.slide>0||P.slideCd>0)return;const sp=Math.hypot(P.vel.x,P.vel.z);if(sp<.1)return;const n=Math.max(sp,Math.min(SLIDE_MAX,Math.max(sp+4,12.5)));P.vel.multiplyScalar(n/sp);P.slide=SLIDE_DUR;P.slideCd=SLIDE_DUR+SLIDE_REST;SFX.slide()}
+function swapTo(slot){if(P.cur===slot)return;P.cur=slot;P.rl=0;P.burstLeft=0;P.fanLeft=0;P.sw=0;hudAmmo()}
+function startReload(){const w=cw(),a=P.ammo[w.id];if(P.rl>0||a.mag>=w.mag||a.res<=0||P.sw>0)return;P.rl=w.reload;P.burstLeft=0;if(w.mag===1||w.singleReload)tone(260,.14,'sine',.025,420);else SFX.reload();hudAmmo()}
 let semiReady=true;
 function tryFire(){
  const w=cw(),a=P.ammo[w.id];
+ if(w.singleReload&&P.rl>0&&a.mag>0&&P.cool<=0&&P.sw<=0){P.rl=0;hudAmmo()}
  if(P.cool>0||P.rl>0||P.sw>0||P.burstLeft>0||P.fanLeft>0)return;
  if(!w.auto&&!semiReady)return;semiReady=false;
  if(a.mag<=0){SFX.empty();P.cool=.25;startReload();return}
@@ -80,8 +84,8 @@ function updatePlayer(dt){
  else{const sp0=Math.hypot(P.vel.x,P.vel.z);P.vel.x+=wx*22*dt;P.vel.z+=wz*22*dt;const sp1=Math.hypot(P.vel.x,P.vel.z),cap=Math.max(sp0,speed);if(sp1>cap){P.vel.x*=cap/sp1;P.vel.z*=cap/sp1}}
  if(!P.ground&&crouchHold)P.ff=true;
  const h=(P.slide>0||crouchHold)?1.1:1.75,p=P.pos,feet0=p.y;
- const nx=p.x+P.vel.x*dt;if(!pBlocked(nx,p.z,p.y,h))p.x=nx;else{P.vel.x*=.2;if(P.slide>0)P.slide=Math.min(P.slide,.1)}
- const nz=p.z+P.vel.z*dt;if(!pBlocked(p.x,nz,p.y,h))p.z=nz;else{P.vel.z*=.2;if(P.slide>0)P.slide=Math.min(P.slide,.1)}
+ const nx=p.x+P.vel.x*dt;if(!pBlocked(nx,p.z,p.y,h))p.x=nx;else{P.vel.x*=.2;if(P.slide>0){P.slide=Math.min(P.slide,.1);P.slideCd=Math.min(P.slideCd,P.slide+SLIDE_REST)}}
+ const nz=p.z+P.vel.z*dt;if(!pBlocked(p.x,nz,p.y,h))p.z=nz;else{P.vel.z*=.2;if(P.slide>0){P.slide=Math.min(P.slide,.1);P.slideCd=Math.min(P.slideCd,P.slide+SLIDE_REST)}}
  P.vy-=GRAV*(P.ff?3.2:1)*dt;p.y+=P.vy*dt;
  if(P.vy>0)for(const s of solids)if(s.y0>=feet0+h-.05&&s.y0<p.y+h&&overlap(s,p.x,p.z,RAD-.05)){p.y=s.y0-h;P.vy=0;break}
  const gh=groundAt(p.x,p.z,Math.max(p.y,feet0));
@@ -103,11 +107,14 @@ function updatePlayer(dt){
  P.fovKick=lerp(P.fovKick,P.slide>0?9:sprint&&P.ground?4:0,Math.min(1,dt*8));
  const scoped=w.scope&&P.adsK>.7;
  camera.fov=SETTINGS.fov*(scoped?w.scopeZoom:lerp(1,w.zoom||.82,P.adsK))+(scoped?0:P.fovKick);camera.updateProjectionMatrix();
- $('scope').classList.toggle('on',!!scoped);$('xh').style.opacity=scoped||P.adsK>.5?0:1;$('slideFx').style.opacity=P.slide>0?1:0;
+ $('scope').classList.toggle('on',!!scoped);$('xh').style.opacity=scoped||P.adsK>.5?0:1;$('rdot').style.opacity=w.adsDot&&P.adsK>.5?1:0;$('slideFx').style.opacity=P.slide>0?1:0;
  P.regen-=dt;if(P.regen<=0){P.regen=rand(3,5);if(P.hp<P.maxHp)healPlayer(Math.round(rand(2,3)),false)}
  // weapon timers
+ /* Energy Pistols: heat builds while firing and cools off when you stop; a full bar vents for a moment */
+ if(P.vent>0){P.vent-=dt;if(P.vent<=0){P.vent=0;P.heat=0}}else if(P.heat>0&&!(w.infinite&&(mouseL||TOUCH.fire)))P.heat=Math.max(0,P.heat-dt*.55);
+ if(w.infinite)hudHeat(w);
  P.cool-=dt;if(P.sw>0){P.sw-=dt;if(P.sw<=0)hudAmmo()}
- if(P.rl>0){P.rl-=dt;if(P.rl<=0){const a=P.ammo[w.id],n=Math.min(w.mag-a.mag,a.res);a.mag+=n;a.res-=n;hudAmmo()}}
+ if(P.rl>0){P.rl-=dt;if(P.rl<=0){const a=P.ammo[w.id];if(w.singleReload){if(a.mag<w.mag&&a.res>0){a.mag++;a.res--}if(a.mag<w.mag&&a.res>0){P.rl=w.reload;tone(260,.14,'sine',.025,420)}}else{const n=Math.min(w.mag-a.mag,a.res);a.mag+=n;a.res-=n}hudAmmo()}}
  if(P.burstLeft>0){P.burstT-=dt;if(P.burstT<=0){if(shootOnce(w)){P.burstLeft--;P.burstT=w.burstGap}else P.burstLeft=0;hudAmmo()}}
  holdJump();const firing=mouseL||TOUCH.fire;if(!firing)semiReady=true;else tryFire();
  /* revolver right click: fan the hammer, up to 6 quick weaker shots */
@@ -115,7 +122,7 @@ function updatePlayer(dt){
    if(alt&&!P.altHeld&&!(P.fanLeft>0)&&P.cool<=0&&P.rl<=0&&P.sw<=0&&a.mag>0){P.fanLeft=a.mag;P.fanT=0;P.fanW=P.fanW&&P.fanW.id===w.id?P.fanW:Object.assign({},w,{dmg:w.fan.dmg,head:w.fan.head,spread:w.fan.spread,adsSpread:w.fan.spread,kick:w.fan.kick})}
    if(P.fanLeft>0){P.fanT-=dt;if(P.fanT<=0){if(a.mag>0&&shootOnce(P.fanW)){hudAmmo();P.fanLeft--;P.fanT=w.fan.gap;P.cool=P.fanLeft>0?w.fan.gap:.35}else P.fanLeft=0}}
   }P.altHeld=alt}
- {const a=P.ammo[w.id];if(w.mag===1&&a&&a.mag===0&&a.res>0&&P.rl<=0&&P.cool<=0&&P.sw<=0)startReload()}
+ {const a=P.ammo[w.id];if((w.mag===1||w.singleReload)&&a&&a.mag===0&&a.res>0&&P.rl<=0&&P.cool<=0&&P.sw<=0)startReload()}
  // viewmodel
  for(const k in VM)VM[k].visible=k===w.id&&!scoped;
  const vm=VM[w.id];P.bob+=dt*Math.hypot(P.vel.x,P.vel.z)*(P.ground&&P.slide<=0?1.1:0);

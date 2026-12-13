@@ -6,7 +6,11 @@
    projectile and damage number already works on them. Each player's own browser applies the damage
    it takes and says when it dies; the server only counts a result both sides agree on. */
 'use strict';
-const DUEL_TO=5,DUEL_ROUND_PAUSE=3,DUEL_COUNT=3,DUEL_ROUND_TIME=90,DUEL_VOTE_TIME=12;
+const DUEL_TO=5,DUEL_ROUND_PAUSE=1.2,DUEL_LOADOUT_TIME=10,DUEL_COUNT=3,DUEL_ROUND_TIME=90,DUEL_VOTE_TIME=12;
+/* network: 30 updates a second over the direct link, 8 over the server relay (it has a message budget) */
+const DUEL_MS_P2P=33,DUEL_MS_RELAY=125;
+/* short-lived TURN logins come from our own Vercel function (api/turn.js). The app build is not on vercel.app, so it asks the live site. */
+const DUEL_TURN_URL=/\.vercel\.app$/.test(location.hostname)?'/api/turn':'https://sarhadsiege.vercel.app/api/turn';
 const MY_DEV=()=>(SETTINGS.touch||COARSE)?'mobile':'pc';
 ETYPE.rival={name:'Rival',hp:150,score:0,cash:0,body:0x2e4a66,trim:0x1b2c3d,visor:0x50e0ff,scale:1,speed:0,radius:.45};
 SCREENS.push('duel');
@@ -14,28 +18,26 @@ SCREENS.push('duel');
 const DUEL={
  active:false,state:'idle',role:null,id:null,map:null,opp:null,me:{},net:null,round:0,my:0,their:0,
  rival:null,rs:null,lastRx:0,acc:null,bucket:170,bucketT:0,timers:[],lobby:null,room:null,mode:'quick',code:'',
- sendIv:null,reported:false,lockAt:null,
+ sendIv:null,reported:false,lockAt:null,sbuf:[],off:undefined,jit:0,lq:undefined,sq:0,rtt:0,_ice:null,_iceP:null,lseq:0,myReady:false,oppReadySeq:0,drawNext:false,lastBanner:'',lgSent:false,
  /* ---------- lobby screen ---------- */
  pref(){try{return JSON.parse(localStorage.getItem('ss_duel')||'{}')}catch(e){return{}}},
- savePref(){try{localStorage.setItem('ss_duel',JSON.stringify({map:$('dMap').value,pri:$('dPri').value,sec:$('dSec').value}))}catch(e){}},
+ savePref(){},
+ /* duels use the guns equipped in the Armory; there is no weapon picking on the Duels screen */
+ myLoadout(){const s=AUTH.save;return{pri:s.owned.includes(s.pri)&&W(s.pri).slot==='pri'?s.pri:'ar',sec:s.owned.includes(s.sec)&&W(s.sec).slot==='sec'?s.sec:'pistol'}},
  open(){
-  const s=AUTH.save,p=this.pref(),own=slot=>WEAPONS.filter(w=>w.slot===slot&&s.owned.includes(w.id));
-  $('dMap').innerHTML='<option value="any">Any map</option>'+MAPS.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join('');
-  $('dMap').value='any';
-  for(const[sel,slot,def]of[['dPri','pri',s.pri],['dSec','sec',s.sec]]){const list=own(slot);$(sel).innerHTML=list.map(w=>'<option value="'+w.id+'">'+esc(w.name)+'</option>').join('');
-   const want=p[slot];$(sel).value=list.some(w=>w.id===want)?want:list.some(w=>w.id===def)?def:list[0].id}
+  $('dMap').value='any';const L=this.myLoadout();$('dGuns').textContent=W(L.pri).name+' + '+W(L.sec).name;
   const ok=AUTH.kind==='online';['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=!ok);
   this.status(ok?'':AUTH.online?'Duels need an online account. Sign out, then sign in with a username and password.':'Duels need the game server, and it could not be reached. Check your internet and reopen the game.');
   $('dCancel').hidden=true;$('dRoom').textContent='';MODE.cur='duel';show('duel');
  },
  status(t){$('dMsg').textContent=t||''},
- searching(on){['dFind','dHost','dJoin','dCode','dMap','dPri','dSec','dBack'].forEach(i=>$(i).disabled=on);$('dCancel').hidden=!on;if(!on&&AUTH.kind!=='online')['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=true)},
- myInfo(){const s=AUTH.save,pri=$('dPri').value,sec=$('dSec').value;
-  return{uid:AUTH.uid,name:AUTH.name,dev:MY_DEV(),map:$('dMap').value,pri:s.owned.includes(pri)?pri:'ar',sec:s.owned.includes(sec)?sec:'pistol',t:Date.now()}},
+ searching(on){['dFind','dHost','dJoin','dCode','dBack'].forEach(i=>$(i).disabled=on);$('dCancel').hidden=!on;if(!on&&AUTH.kind!=='online')['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=true)},
+ myInfo(){const L=this.myLoadout();
+  return{uid:AUTH.uid,name:AUTH.name,dev:MY_DEV(),map:'any',pri:L.pri,sec:L.sec,skin:(window.SKINS&&SKINS.mine())||'',t:Date.now()}},
 
  /* quick match: everyone searching sits in one presence list; each browser pairs the list the same way */
  findMatch(){
-  if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='quick';this.me=this.myInfo();this.searching(true);this.status('Looking for an opponent…');
+  if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='quick';this.me=this.myInfo();this.fetchIce();this.searching(true);this.status('Looking for an opponent…');
   const ch=AUTH.sb.channel('ss-duel-lobby',{config:{presence:{key:AUTH.uid}}});this.lobby=ch;
   ch.on('presence',{event:'sync'},()=>this.pairUp());
   ch.subscribe(st=>{if(st==='SUBSCRIBED')ch.track(this.me);else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){this.status('Could not reach the duel server. Try again.');this.cancel(true)}});
@@ -57,12 +59,12 @@ const DUEL={
  leaveLobby(){if(this.lobby){const c=this.lobby;this.lobby=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
 
  /* private room: one player makes a code, the other types it */
- host(){if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='code';this.me=this.myInfo();
+ host(){if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='code';this.me=this.myInfo();this.fetchIce();
   const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';this.code=Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>A[b%A.length]).join('');
   if(this.me.map==='any')this.me.map=pick(MAPS).id;this.me.host=1;
   this.searching(true);$('dRoom').textContent=this.code;this.status('Room made. Tell your friend this code: '+this.code+'. Waiting for them to join…');this.codeRoom()},
  join(){if(AUTH.kind!=='online')return;const c=$('dCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(c)){this.status('Type the 5-letter room code your friend sees.');return}
-  this.savePref();this.cleanup();this.mode='code';this.code=c;this.me=this.myInfo();this.searching(true);this.status('Joining room '+c+'…');this.codeRoom();
+  this.savePref();this.cleanup();this.mode='code';this.code=c;this.me=this.myInfo();this.fetchIce();this.searching(true);this.status('Joining room '+c+'…');this.codeRoom();
   this.later(()=>{if(!this.opp)this.status('Nobody is in room '+c+' yet. Check the code, or wait for your friend to make the room.')},6000)},
  codeRoom(){this.openRoom('ss-duel-c-'+this.code)},
 
@@ -90,25 +92,49 @@ const DUEL={
    const o=host.uid===AUTH.uid?guest:host,lo=AUTH.uid<o.uid?AUTH.uid:o.uid,hi=AUTH.uid<o.uid?o.uid:AUTH.uid;
    this.role=host.uid===AUTH.uid?'host':'guest';this.map=host.map;this.id=lo+':'+hi+':c'+this.code.toLowerCase()+host.t.toString(36);this.opp=o;
   }else{const o=others.find(m=>this.id.includes(m.uid));if(!o)return;this.opp=o}
-  const o=this.opp;o.pri=W(o.pri).slot==='pri'?W(o.pri).id:'ar';o.sec=WEAPONS.some(w=>w.id===o.sec&&w.slot==='sec')?o.sec:'pistol';o.name=String(o.name||'Rival').slice(0,16);o.dev=o.dev==='mobile'?'mobile':'pc';
+  const o=this.opp;o.pri=W(o.pri).slot==='pri'?W(o.pri).id:'ar';o.sec=WEAPONS.some(w=>w.id===o.sec&&w.slot==='sec')?o.sec:'pistol';o.name=String(o.name||'Rival').slice(0,16);o.dev=o.dev==='mobile'?'mobile':'pc';o.skin=typeof o.skin==='string'?o.skin.slice(0,24):'';
   if(!MAPS.some(m=>m.id===this.map))this.map=MAPS[0].id;
   this.status('Opponent found: '+o.name+'. Connecting…');this.connect();
  },
 
  /* ---------- direct link (WebRTC) with Realtime broadcast as the backup ---------- */
+ /* TURN = a relay server close to the players that carries the direct link when phone networks block a true direct one
+    (common on mobile data). Without it those matches fall back to the much slower Supabase relay. */
+ fetchIce(){
+  if(this._ice&&this._ice.exp>Date.now()+10*60e3)return Promise.resolve(this._ice.list);if(this._iceP)return this._iceP;
+  this._iceP=(async()=>{try{
+   const s=await AUTH.sb.auth.getSession(),tok=s&&s.data&&s.data.session&&s.data.session.access_token;if(!tok)return null;
+   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),5000);
+   const r=await fetch(DUEL_TURN_URL,{headers:{Authorization:'Bearer '+tok},signal:ctl.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)return null;
+   const j=await r.json();if(!j||!Array.isArray(j.iceServers)||!j.iceServers.length)return null;
+   this._ice={list:j.iceServers,exp:Date.now()+(+j.ttl||3600)*1000};return j.iceServers}catch(e){return null}finally{this._iceP=null}})();
+  return this._iceP},
+ iceList(){const L=[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}];if(this._ice&&this._ice.exp>Date.now())L.push(...this._ice.list);return L},
+ tickMs(){return this.net&&this.net.kind==='p2p'?DUEL_MS_P2P:DUEL_MS_RELAY},
+ restartTick(){if(this.sendIv){clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs())}},
+ /* forget the other player's timing (new link = new delay) */
+ resetSnaps(){this.sbuf=[];this.off=undefined;this.jit=0},
  connect(){
-  this.net={kind:'p2p',pc:null,u:null,r:null,open:false,hiIn:false,hiOut:false};
-  let pc;try{pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'}]})}catch(e){this.useRelay();return}
+  this.rq=[];this.net={kind:'p2p',pc:null,u:null,r:null,open:false,hiIn:false,hiOut:false,via:'direct'};this.lq=undefined;this.sq=0;this.rtt=0;this.resetSnaps();
+  let pc;try{pc=new RTCPeerConnection({iceServers:this.iceList()})}catch(e){this.useRelay();return}
   this.net.pc=pc;
   pc.onicecandidate=e=>{if(e.candidate)this.sig({k:'ice',c:e.candidate.toJSON()})};
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'&&this.net&&this.net.kind==='p2p'){if(this.active)this.oppLeftSoon();else this.useRelay()}};
-  const wire=(dc)=>{dc.onopen=()=>{if(dc.label==='r'){this.net.open=true;this.hello()}};dc.onmessage=e=>{try{this.rx(JSON.parse(e.data))}catch(err){}};if(dc.label==='u')this.net.u=dc;else this.net.r=dc};
+  /* if the direct link breaks mid-match, carry on over the server relay instead of ending the duel */
+  const toRelay=()=>{if(this.net&&this.net.kind==='p2p'&&this.net.pc===pc){this.sig({k:'relay'});this.useRelay()}};
+  pc.onconnectionstatechange=()=>{const st=pc.connectionState;
+   if(st==='failed'){if(this.active)this.oppLeftSoon();toRelay()}
+   else if(st==='disconnected')this.later(()=>{if(pc.connectionState==='disconnected'||pc.connectionState==='failed')toRelay()},2500)};
+  const wire=(dc)=>{dc.onopen=()=>{if(dc.label==='r'){this.net.open=true;this.hello();this.later(()=>this.linkKind(pc),1500)}};dc.onmessage=e=>{try{this.rx(JSON.parse(e.data))}catch(err){}};if(dc.label==='u')this.net.u=dc;else this.net.r=dc};
   if(this.role==='host'){wire(pc.createDataChannel('u',{ordered:false,maxRetransmits:0}));wire(pc.createDataChannel('r',{ordered:true}));
    pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>this.sig({k:'sdp',d:pc.localDescription.toJSON()})).catch(()=>this.useRelay())}
   else pc.ondatachannel=e=>wire(e.channel);
   this._pend=[];
   this.later(()=>{if(this.net&&!this.net.hiIn&&this.net.kind==='p2p'){this.sig({k:'relay'});this.useRelay()}},8000);
  },
+ /* is the direct link going through a TURN relay? (only for the ping label) */
+ linkKind(pc){if(!pc||!pc.getStats)return;pc.getStats().then(st=>{let pair=null;st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=st.get(r.selectedCandidatePairId)});
+  if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')pair=r});const loc=pair&&st.get(pair.localCandidateId),rem=pair&&st.get(pair.remoteCandidateId);
+  if(this.net&&this.net.pc===pc)this.net.via=(loc&&loc.candidateType==='relay')||(rem&&rem.candidateType==='relay')?'turn':'direct'}).catch(()=>{})},
  sig(o){if(this.room)this.room.send({type:'broadcast',event:'sig',payload:Object.assign({to:this.opp&&this.opp.uid,from:AUTH.uid},o)})},
  async onSig(p){if(!p||p.to!==AUTH.uid||!this.opp||p.from!==this.opp.uid)return;
   if(p.k==='relay'){this.useRelay();return}
@@ -119,19 +145,35 @@ const DUEL={
    if(p.k==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(p.c).catch(()=>{});else this._pend.push(p.c)}
   }catch(e){console.warn('duel signalling',e)}},
  useRelay(){const n=this.net;if(n&&n.kind==='relay')return;if(n&&n.pc)try{n.pc.close()}catch(e){}
-  this.net={kind:'relay',open:true,hiIn:n?n.hiIn:false,hiOut:false};console.info('Duel: direct link not possible, using the server relay');this.hello()},
+  this.net={kind:'relay',open:true,hiIn:n?n.hiIn:false,hiOut:false,via:'server'};this.resetSnaps();this.restartTick();console.info('Duel: direct link not possible, using the server relay');this.hello()},
  /* say hello until the other side answers (a message sent before they were listening is lost) */
  hello(){const n=this.net;if(!n||n.hiOut)return;n.hiOut=true;const go=()=>{if(this.net!==n||n.hiIn||this.active)return;this.tx({t:'hi',v:1},true);this.later(go,700)};go()},
  tx(m,rel){const n=this.net;if(!n||!n.open)return;
   if(n.kind==='p2p'){const dc=rel?n.r:(n.u&&n.u.readyState==='open'?n.u:n.r);if(dc&&dc.readyState==='open')try{dc.send(JSON.stringify(m))}catch(e){}}
-  else if(this.room)this.room.send({type:'broadcast',event:'g',payload:m})},
+  else if(this.room){
+   /* the server relay limits how many messages each player may send per second; going over makes them queue up
+      for seconds (that was the 1-3 s ping). So everything waits for the next tick and goes out as one bundle,
+      8 a second; only rare important messages (round over, quit, vote, hello) go at once. */
+   const q=this.rq||(this.rq=[]);q.push(m);if(q.length>40)q.splice(0,q.length-40);
+   if(rel&&m.t!=='h')this.flushRelay()}},
+ flushRelay(){const q=this.rq;if(!q||!q.length||!this.room||!this.net||this.net.kind!=='relay')return;this.rq=[];
+  /* keep only the newest position update in a bundle */
+  let last=-1;for(let i=q.length-1;i>=0;i--)if(q[i].t==='s'){last=i;break}
+  const out=q.filter((x,i)=>x.t!=='s'||i===last);
+  this.room.send({type:'broadcast',event:'g',payload:out.length===1?out[0]:{t:'b',m:out}})},
  rx(m){if(!m||typeof m!=='object')return;this.lastRx=performance.now();
   switch(m.t){
+   case'b':if(Array.isArray(m.m))for(const x of m.m.slice(0,40))if(x&&x.t!=='b')this.rx(x);break;
    case'hi':if(!m.a)this.tx({t:'hi',v:1,a:1},true);if(!this.net.hiIn){this.net.hiIn=true;this.startVote()}break;
    case'v':if(this.voting&&MAPS.some(x=>x.id===m.m)){this.oppVote=m.m;this.renderVote();this.maybeResolve()}break;
    case'mp':if(this.voting&&this.role==='guest'&&MAPS.some(x=>x.id===m.m))this.reveal(m.m);break;
    case'to':if(this.role==='guest'&&m.r===this.round)this.timeUp(m.w==='draw'?'draw':m.w===this.role);break;
-   case's':this.rs=m;if(this.state!=='round')this.syncHp();break;
+   case's':this.onState(m);break;
+   case'pi':this.tx({t:'po',n:m.n});break;
+   case'po':if(typeof m.n==='number'){const r=performance.now()-m.n;if(r>=0&&r<5000)this.rtt=this.rtt?this.rtt*.7+r*.3:r}break;
+   case'ld':if(this.opp){if(WEAPONS.some(w=>w.id===m.pri&&w.slot==='pri'))this.opp.pri=m.pri;if(WEAPONS.some(w=>w.id===m.sec&&w.slot==='sec'))this.opp.sec=m.sec}break;
+   case'lr':if(typeof m.s==='number'){this.oppReadySeq=m.on?m.s:0;if(this.state==='loadout'&&m.s===this.lseq){this.renderLoadoutHint();this.maybeEndLoadout()}}break;
+   case'lg':if(this.role==='guest'){if(this.state==='loadout'||this.state==='round')this.finishLoadout(m.s);else if(MODE.cur==='load'&&m.s===1)this.lgPending=1}break;
    case'f':this.remoteShot(m);break;
    case'p':this.remoteProj(m);break;
    case'h':this.inHit(m);break;
@@ -144,11 +186,11 @@ const DUEL={
  startVote(){
   if(this.voting||this.active)return;this.voting=true;this.myVote=null;this.oppVote=null;this.resolved=false;this.lastRx=performance.now();
   this.searching(false);this.status('');$('dRoom').textContent='';
-  clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.net.kind==='p2p'?50:125);
+  clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs());
   try{document.exitPointerLock()}catch(e){}
   this.voteEnd=performance.now()+DUEL_VOTE_TIME*1000;MODE.cur='dvote';show('dvote');$('dvote').classList.remove('rolling');
   $('vMe').innerHTML=chip(AUTH.name,MY_DEV(),'me');$('vOp').innerHTML=chip(this.opp.name,this.opp.dev,'op');
-  $('vMaps').innerHTML=MAPS.map(m=>{const c=x=>'#'+x.toString(16).padStart(6,'0');return '<button class="vmap" data-m="'+m.id+'" style="--sky:'+c(m.sky)+';--gr:'+c(m.ground)+'"><span class="vart"></span><b>'+esc(m.name)+'</b><small>'+esc(m.side)+'</small><span class="vv"></span></button>'}).join('');
+  $('vMaps').innerHTML=MAPS.map(m=>{const c=x=>'#'+x.toString(16).padStart(6,'0');return '<button class="vmap" data-m="'+m.id+'" style="--sky:'+c(m.sky)+';--gr:'+c(m.ground)+'"><span class="vimg" style="background-image:url(images/maps/'+m.id+'.jpg)"></span><span class="vart"></span><b>'+esc(m.name)+'</b><small>'+esc(m.side)+'</small><span class="vv"></span></button>'}).join('');
   this.renderVote();SFX.wave();
   const t=()=>{if(!this.voting||this.resolved)return;const left=Math.max(0,Math.ceil((this.voteEnd-performance.now())/1000));$('vTime').textContent=left;
    $('vBar').style.width=Math.max(0,(this.voteEnd-performance.now())/(DUEL_VOTE_TIME*10))+'%';
@@ -172,38 +214,208 @@ const DUEL={
  voteAbort(msg){this.voting=false;this.tx({t:'q'},true);clearInterval(this.sendIv);this.sendIv=null;this.cleanup();this.searching(false);this.open();this.status(msg)},
  begin(){
   if(this.active)return;const m=MAPS.find(x=>x.id===this.map),o=this.opp;this.active=true;this.round=0;this.my=0;this.their=0;this.reported=false;this.lastRx=performance.now();
+  this.lseq=1;this.lgPending=0;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lastBanner='';this.lgSent=false;
   this.searching(false);this.status('');$('dRoom').textContent='';
-  loadout={pri:this.me.pri,sec:this.me.sec};
+  loadout=this.myLoadout();this.me.pri=loadout.pri;this.me.sec=loadout.sec;
   AUTH.sb.rpc('duel_open',{p_duel:this.id,p_opp:o.uid}).then(r=>{if(r&&r.error)console.warn('duel_open',r.error.message)},()=>{});
-  clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.net.kind==='p2p'?50:125);
+  clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs());
   document.body.classList.add('induel');
-  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','Your opponent uses '+W(o.pri).name+' and '+W(o.sec).name+'.','Headshots count here too.'],1400,()=>{clearActors();buildMap(m);applyQuality()},()=>{
+  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','You get '+DUEL_LOADOUT_TIME+' seconds each round to pick your Primary and Secondary weapons.'],1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
    MATCH.mode='duel';MATCH.map=m;MATCH.state='duel';MATCH.score=0;MATCH.cash=0;MATCH.kills=0;MATCH.dmg=0;
    STRIKE.cd=0;if(STRIKE.active){scene.remove(STRIKE.active.g);STRIKE.active=null}bossSig='';$('boss').innerHTML='';
-   this.makeRival();MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();this.startRound();
+   this.makeRival();
+   if(this.lgPending===1){this.lgPending=0;MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();this.startRound()}
+   else{this.state='round';this.openLoadout(1)}
   });
  },
- spawnFor(role){const m=MAP,z=(role==='host'?-1:1)*Math.min(m.bz-5,22),[x,fz]=freeSpot(0,z,0,1.75);return pBlocked(x,fz,0,2.4)?freeSpot(x,fz,0,2.4):[x,fz]},
+ /* spawns: the two players start in opposite corners of the map, each behind a tall wall that faces the other
+    corner, so nobody can shoot the moment the countdown ends. Both browsers work this out the same way. */
+ CORNER:{torkham:[12,57]},
+ makeSpawns(){const m=MAP,c=this.CORNER[m.id]||[m.bx-5,m.bz-5],sp={};
+  for(const[role,s]of[['host',-1],['guest',1]]){
+   let[x,z]=freeSpot(s*c[0],s*c[1],0,2.4);
+   /* the wall: 7.5 m long, 2.8 m tall, 3 m in front (towards the middle), reaching further towards the inside of the map */
+   const wz=z-s*3,wx=x-s*2;
+   solidBox(wx,0,wz,7.5,2.8,.5,0xb9b3a6).userData.kind='concrete';
+   deco(BOXG,0x8f8a80,wx,.25,wz,7.7,.5,1.1);deco(BOXG,0xa39d92,wx,2.86,wz,7.6,.14,.6);
+   for(const k of[-1,1])deco(BOXG,0x9a948a,wx+k*3.2,1.4,wz-s*.32,.3,2.7,.16);
+   solidBox(wx-s*4.1,0,wz-s*.1,1.1,1.05,1.1,0x7b6a4e);
+   sp[role]=pBlocked(x,z,0,2.4)?freeSpot(x,z,0,2.4):[x,z]}
+  this.sp=sp;this.spMap=m.id},
+ spawnFor(role){if(!this.sp||this.spMap!==MAP.id)this.makeSpawns();return this.sp[role]},
  startRound(){
+  for(const p of PPROJ)scene.remove(p.g);PPROJ.length=0;
+  for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
+  for(const f of FIRES)disposeFire(f);FIRES.length=0;
+  for(const f of FIRES)disposeFire(f);FIRES.length=0;
   this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
-  this.state='count';this.acc=null;this.bucket=170;mouseL=false;hudHp();hudAmmo();this.hud();
-  const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
+  this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];this.predKill=0;this.hitT=0;mouseL=mouseR=false;P.adsK=0;$('scope').classList.remove('on');
+  this.sendLoadout();hudHp();hudAmmo();this.hud();
+  const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.inFireT=0;r.fireTick=0;r.burnTick=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
   bigMsg('Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
   let n=DUEL_COUNT;const tick=()=>{if(!this.active||this.state!=='count')return;if(n>0){$('hWave').textContent='Starting in '+n;SFX.click();n--;this.later(tick,1000)}else{this.state='fight';this.lockAt=null;this.roundEnd=performance.now()+DUEL_ROUND_TIME*1000;this.toSent=false;feed('Fight!');SFX.siren();this.hud()}};tick();
  },
  roundOver(iWon,head,why){
-  if(this.state!=='fight')return;this.state='round';const tm=why==='time'?'Time up · ':'';
-  if(iWon){this.my++;if(!tm){MATCH.kills++;SFX.kill();hitmark(!!head,true);const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
+  if(this.state!=='fight')return;this.state='round';const tm=why==='time'?'Time up · ':'';let banner='';
+  if(iWon){this.my++;if(!tm){MATCH.kills++;if(this.predKill!==this.round){SFX.kill();hitmark(!!head,true)}const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
+   banner=tm+'You took Round '+this.round+(head?' · headshot':'');
    bigMsg(tm+'You took the round'+(head?' · headshot':''),'You '+this.my+' · '+this.opp.name+' '+this.their)}
-  else{this.their++;this.lockAt=[P.pos.x,P.pos.z];bigMsg(tm+this.opp.name+' took the round','You '+this.my+' · '+this.opp.name+' '+this.their)}
+  else{this.their++;this.lockAt=[P.pos.x,P.pos.z];
+   banner=tm+this.opp.name+' took Round '+this.round;
+   bigMsg(tm+this.opp.name+' took the round','You '+this.my+' · '+this.opp.name+' '+this.their)}
   this.hud();
   if(this.my>=DUEL_TO||this.their>=DUEL_TO){this.later(()=>this.finish(this.my>=DUEL_TO),1600);return}
-  this.later(()=>{if(this.active&&this.state==='round')this.startRound()},DUEL_ROUND_PAUSE*1000);
+  this.queueLoadout(banner,false);
  },
  /* round clock ran out: more health wins the round, equal health is a draw (the host decides) */
  timeUp(res){if(this.state!=='fight')return;
-  if(res==='draw'){this.state='round';bigMsg('Time up · draw','No point this round');this.hud();this.later(()=>{if(this.active&&this.state==='round'){this.round--;this.startRound()}},DUEL_ROUND_PAUSE*1000);return}
+  if(res==='draw'){this.state='round';bigMsg('Time up · draw','No point this round');this.hud();this.queueLoadout('Round '+this.round+' · Time up (draw)',true);return}
   this.roundOver(res,false,'time')},
+ /* ---------- between rounds: 10 s to pick a new loadout ---------- */
+ queueLoadout(banner,isDraw){
+  this.lseq=(this.lseq||0)+1;const seq=this.lseq;
+  this.drawNext=!!isDraw;this.myReady=false;this.lgSent=false;this.lastBanner=banner||'';
+  this.later(()=>{if(this.active&&this.state==='round'&&this.lseq===seq)this.openLoadout(seq)},DUEL_ROUND_PAUSE*1000);
+ },
+ openLoadout(seq){
+  if(!this.active||this.state!=='round'||this.lseq!==seq)return;
+  this.state='loadout';this.lgSent=false;this.pickSlot='pri';this.picked={pri:false,sec:false};this.pickMsg='';
+  mouseL=mouseR=false;TOUCH.fire=TOUCH.aim=TOUCH.crouch=TOUCH.sprint=false;TOUCH.mx=TOUCH.my=0;
+  P.adsK=0;$('scope').classList.remove('on');$('slideFx').style.opacity=0;$('dmg').style.opacity=0;
+  for(const k in VM)VM[k].visible=false;
+  MODE.cur='dpick';show('dpick');
+  try{document.exitPointerLock()}catch(e){}
+  this.pickEnd=performance.now()+DUEL_LOADOUT_TIME*1000;
+  const nextR=this.drawNext?this.round:this.round+1;
+  const mName=(MATCH.map&&MATCH.map.name)||((MAPS.find(x=>x.id===this.map)||MAPS[0]).name);
+  $('dpMe').innerHTML=chip(AUTH.name,MY_DEV(),'me');
+  $('dpOp').innerHTML=chip(this.opp.name,this.opp.dev,'op');
+  $('dpMyN').textContent=this.my;$('dpOpN').textContent=this.their;
+  $('dpRes').textContent=this.lastBanner;
+  $('dpTitle').textContent='Map: '+mName+' · Round '+nextR;
+  this.renderLoadout();
+  let lastSec=-1;
+  const tick=()=>{
+   if(!this.active||this.state!=='loadout'||this.lseq!==seq)return;
+   const ms=this.pickEnd-performance.now(),left=Math.max(0,Math.ceil(ms/1000));
+   $('dpTime').textContent=left+'s';
+   $('dpTime').classList.toggle('low',left<=3&&left>0);
+   $('dpBar').style.width=Math.max(0,Math.min(100,ms/(DUEL_LOADOUT_TIME*10)))+'%';
+   if(left!==lastSec){if(lastSec!==-1&&left>0&&left<=3)SFX.click();lastSec=left}
+   if(ms<=0){
+    if(this.role==='host')this.endLoadout(seq);
+    else this.later(()=>{if(this.active&&this.state==='loadout'&&this.lseq===seq)this.finishLoadout(seq)},600);
+    return;
+   }
+   this.later(tick,100);
+  };
+  tick();
+  this.maybeEndLoadout();
+ },
+ renderLoadout(){
+  const s=AUTH.save||{owned:['ar','pistol'],cash:0},U=window.GUNUI,ico=id=>U?U.icon(id):'';
+  const slot=this.pickSlot||'pri',pk=this.picked||{pri:false,sec:false};
+  $('dpCash').textContent='Cash $'+(s.cash||0);
+  $('dpSlotPri').classList.toggle('on',slot==='pri');
+  $('dpSlotSec').classList.toggle('on',slot==='sec');
+  const ip=$('dpImgPri'),is=$('dpImgSec');
+  if(pk.pri){ip.src=ico(loadout.pri);ip.hidden=false}else ip.hidden=true;
+  if(pk.sec){is.src=ico(loadout.sec);is.hidden=false}else is.hidden=true;
+
+  const list=WEAPONS.filter(w=>w.slot===slot);
+  const owned=list.filter(w=>s.owned.includes(w.id)),locked=list.filter(w=>!s.owned.includes(w.id));
+  const rndSvg=U?U.RAND_SVG:'',lkSvg=U?U.LOCK_SVG:'';
+  let html='<button type="button" class="dptile rnd" data-rnd="1">'+rndSvg+'<span class="dpnm">Random</span></button>';
+  html+=owned.map(w=>{
+   const eq=loadout[slot]===w.id&&pk[slot];
+   return '<button type="button" class="dptile'+(eq?' eq':'')+'" data-w="'+w.id+'"><img alt="" src="'+ico(w.id)+'"><span class="dpnm">'+esc(w.name)+'</span></button>';
+  }).join('');
+  html+=locked.map(w=>{
+   const can=(s.cash||0)>=w.price;
+   return '<button type="button" class="dptile lk'+(can?' can':'')+'" data-buy="'+w.id+'"><span class="dplk">'+lkSvg+'$'+w.price+'</span><img alt="" src="'+ico(w.id)+'"><span class="dpnm">'+esc(w.name)+'</span></button>';
+  }).join('');
+  $('dpGrid').innerHTML=html;
+
+  $('dpGuns').textContent=W(loadout.pri).name+' + '+W(loadout.sec).name;
+  const rb=$('dpReady');
+  rb.textContent=this.myReady?'Locked in':'Lock in';
+  rb.classList.toggle('pri',!this.myReady);
+  rb.classList.toggle('done',!!this.myReady);
+  this.renderLoadoutHint();
+ },
+ renderLoadoutHint(){
+  const opR=this.oppReadySeq===this.lseq,opN=this.opp?this.opp.name:'Opponent';
+  const base=this.pickMsg||(this.pickSlot==='pri'?'Pick your Primary weapon (or unlock a locked one with cash)':'Pick your Secondary weapon');
+  $('dpHint').textContent=this.myReady?(opR?'Both locked in · starting…':'Waiting for '+opN+'…'):(opR?opN+' is locked in · '+base:base);
+ },
+ setPickSlot(slot){
+  if(!this.active||this.state!=='loadout'||(slot!=='pri'&&slot!=='sec'))return;
+  this.pickSlot=slot;this.pickMsg='';this.renderLoadout();
+ },
+ applyPick(w){
+  if(!w)return;
+  loadout[w.slot]=w.id;this.me[w.slot]=w.id;
+  if(!this.picked)this.picked={pri:false,sec:false};
+  this.picked[w.slot]=true;
+  if(this.myReady){this.myReady=false;this.tx({t:'lr',s:this.lseq,on:0},true)}
+  if(w.slot==='pri'&&!this.picked.sec)this.pickSlot='sec';
+  this.sendLoadout();this.renderLoadout();
+ },
+ pickGun(id){
+  if(!this.active||this.state!=='loadout')return;
+  const w=WEAPONS.find(x=>x.id===id),s=AUTH.save;
+  if(!w||!s||!s.owned.includes(w.id))return;
+  this.pickMsg='';this.applyPick(w);
+ },
+ pickRandom(){
+  if(!this.active||this.state!=='loadout')return;
+  const s=AUTH.save,slot=this.pickSlot||'pri';if(!s)return;
+  const pool=WEAPONS.filter(w=>w.slot===slot&&s.owned.includes(w.id));
+  if(!pool.length)return;
+  const cur=loadout[slot],others=pool.filter(w=>w.id!==cur);
+  const w=pick(others.length?others:pool);
+  this.pickMsg='Random: '+w.name;this.applyPick(w);
+ },
+ buyInDuel(id){
+  if(!this.active||this.state!=='loadout')return;
+  const w=WEAPONS.find(x=>x.id===id),s=AUTH.save;if(!w||!s)return;
+  if(s.owned.includes(w.id)){this.applyPick(w);return}
+  if((s.cash||0)<w.price){SFX.empty();this.pickMsg='Need $'+w.price+' to unlock '+w.name+' (you have $'+(s.cash||0)+')';this.renderLoadoutHint();return}
+  s.cash-=w.price;s.owned.push(w.id);s[w.slot]=w.id;AUTH.persist();
+  if(window.UISFX)UISFX.play('buy');else SFX.pick();
+  this.pickMsg='Unlocked '+w.name+' (-$'+w.price+')';
+  this.applyPick(w);
+ },
+ toggleReady(){
+  if(!this.active||this.state!=='loadout')return;
+  this.myReady=!this.myReady;
+  this.sendLoadout();
+  this.tx({t:'lr',s:this.lseq,on:this.myReady?1:0},true);
+  this.renderLoadout();this.maybeEndLoadout();
+ },
+ sendLoadout(){this.tx({t:'ld',pri:loadout.pri,sec:loadout.sec},true)},
+ maybeEndLoadout(){
+  if(this.role==='host'&&this.state==='loadout'&&this.myReady&&this.oppReadySeq===this.lseq&&!this.lgSent){
+   const seq=this.lseq;this.later(()=>{if(this.active&&this.state==='loadout'&&this.lseq===seq&&this.myReady&&this.oppReadySeq===seq)this.endLoadout(seq)},320);
+  }
+ },
+ endLoadout(seq){
+  if(this.lgSent||this.lseq!==seq)return;
+  this.lgSent=true;this.tx({t:'lg',s:seq},true);this.finishLoadout(seq);
+ },
+ finishLoadout(seq){
+  if(!this.active||(this.state!=='loadout'&&this.state!=='round')||seq!==this.lseq)return;
+  const s=AUTH.save;
+  if(s&&(s.pri!==loadout.pri||s.sec!==loadout.sec)){
+   if(s.owned.includes(loadout.pri))s.pri=loadout.pri;
+   if(s.owned.includes(loadout.sec))s.sec=loadout.sec;
+   AUTH.persist();
+  }
+  this.sendLoadout();
+  if(this.drawNext){this.drawNext=false;this.round--}
+  MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();
+  this.startRound();
+ },
  checkClock(){if(this.state!=='fight'||this.role!=='host'||this.toSent||performance.now()<this.roundEnd)return;this.toSent=true;
   const mine=Math.ceil(P.hp),theirs=this.rival?Math.ceil(this.rival.hp):150,w=mine===theirs?'draw':mine>theirs?'host':'guest';
   this.tx({t:'to',r:this.round,w},true);this.timeUp(w==='draw'?'draw':w==='host')},
@@ -230,7 +442,8 @@ const DUEL={
   if(this.net&&this.net.pc)try{this.net.pc.close()}catch(e){}this.net=null;this.closeRoom();this.leaveLobby();
   if(this.rival){this.rival.alive=false;scene.remove(this.rival.g);const i=ENEMIES.indexOf(this.rival);if(i>=0)ENEMIES.splice(i,1);this.rival=null;rebuildTargets()}
   for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
-  document.body.classList.remove('induel');this.voting=false;MATCH.mode='waves';if(MATCH.state==='duel')MATCH.state='done';this.opp=null;this.rs=null;this.lockAt=null;$('boss').innerHTML='';bossSig=''},
+  for(const f of FIRES)disposeFire(f);FIRES.length=0;
+  document.body.classList.remove('induel');this.voting=false;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lgSent=false;MATCH.mode='waves';if(MATCH.state==='duel')MATCH.state='done';this.opp=null;this.rs=null;this.lockAt=null;$('boss').innerHTML='';bossSig=''},
  closeRoom(){if(this.room){const c=this.room;this.room=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
  cleanup(){for(const t of this.timers)clearTimeout(t);this.timers=[];this.closeRoom();this.leaveLobby();this.opp=null;this.net=null;this.id=null},
  cancel(keepMsg){this.cleanup();this.searching(false);$('dRoom').textContent='';if(!keepMsg)this.status('')},
@@ -244,28 +457,71 @@ const DUEL={
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));tag.scale.set(1.6,.4,1);tag.position.y=2.45;tag.renderOrder=5;e.g.add(tag);
   this.rival=e;return e},
  /* the rival's health comes from their own updates; an update from an older round never counts */
- syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;if(s.r===this.round)e.hp=s.hp;else if(s.r<this.round&&this.state!=='round')e.hp=150},
+ syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;
+  /* right after my hits their updates can still show the old health (they were sent before my hit arrived), so keep the lower one for a moment */
+  if(s.r===this.round){if(this.state==='fight'&&performance.now()-(this.hitT||0)<this.confirmMs())e.hp=Math.min(e.hp,s.hp);else e.hp=s.hp;
+   if(this.predKill===this.round&&e.hp>0&&performance.now()-this.hitT>=this.confirmMs())this.predKill=0}  /* the kill never came: show them again */
+  else if(s.r<this.round&&this.state!=='round'&&this.state!=='loadout')e.hp=150},
  lerpYaw(a,b,k){let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*k},
+ /* Smooth movement: every update carries the sender's clock. The rival is drawn a little in the past (about two
+    updates plus the network's wobble), sliding between two real updates, so it never stutters or jumps.
+    If updates stop for a moment it keeps moving the way it was going for up to 0.12 s, then waits. */
+ onState(m){
+  if(typeof m.q==='number'){if(this.lq!==undefined&&m.q<=this.lq)return;this.lq=m.q}  /* old or out-of-order update: skip */
+  if(this.opp){if(m.lp&&WEAPONS.some(w=>w.id===m.lp&&w.slot==='pri'))this.opp.pri=m.lp;if(m.ls&&WEAPONS.some(w=>w.id===m.ls&&w.slot==='sec'))this.opp.sec=m.ls}
+  this.rs=m;if(this.state!=='round'&&this.state!=='loadout')this.syncHp();
+  if(m.r<this.round)return;const now=performance.now();if(typeof m.ts!=='number')m.ts=now;
+  const off=now-m.ts;if(this.off===undefined||off<this.off)this.off=off;else this.off+=(off-this.off)*.004;
+  this.jit+=(Math.min(off-this.off,400)-this.jit)*.06;
+  const B=this.sbuf;if(B.length&&m.ts<=B[B.length-1].ts)return;B.push(m);if(B.length>40)B.shift()},
+ viewDelay(){return clamp(this.tickMs()*1.25+this.jit*2+8,45,320)},
  updRival(e,dt){
-  const s=this.rs;if(!s)return;this.syncHp();const g=e.g.position,k=Math.min(1,dt*14);
-  if(!e.tgt||Math.hypot(s.x-g.x,s.z-g.z)>8){g.set(s.x,s.y,s.z)}else{g.x+=(s.x-g.x)*k;g.y+=(s.y-g.y)*k;g.z+=(s.z-g.z)*k}
-  e.tgt=1;const sp=Math.hypot(s.vx||0,s.vz||0);e.walk=sp;
-  e.yaw=this.lerpYaw(e.yaw,s.yw+Math.PI,k);e.g.rotation.y=e.yaw;e.body.scale.y=lerp(e.body.scale.y,s.c?.66:1,k);
-  e.arms[1].rotation.x=-1.45-(s.pt||0)*.8;
-  animateLegs(e,dt);
-  if(this.state==='fight'||this.state==='count'){const dead=s.r===this.round&&s.hp<=0;e.g.visible=!dead}
+  const s=this.rs;if(!s)return;this.syncHp();const g=e.g.position,B=this.sbuf;
+  let x=s.x,y=s.y,z=s.z,yw=s.yw;
+  if(B.length){const rt=performance.now()-(this.off||0)-this.viewDelay();
+   while(B.length>2&&B[1].ts<=rt)B.shift();
+   const a=B[0],b=B[1];
+   if(b&&a.ts<=rt&&rt<=b.ts){const k=(rt-a.ts)/((b.ts-a.ts)||1);x=a.x+(b.x-a.x)*k;y=a.y+(b.y-a.y)*k;z=a.z+(b.z-a.z)*k;yw=this.lerpYaw(a.yw,b.yw,k)}
+   else if(rt<a.ts){x=a.x;y=a.y;z=a.z;yw=a.yw}
+   else{const L=B[B.length-1],ex=clamp((rt-L.ts)/1000,0,.12);x=L.x+(L.vx||0)*ex;y=L.y;z=L.z+(L.vz||0)*ex;yw=L.yw}}
+  const k=Math.min(1,dt*30);
+  if(!e.tgt||Math.hypot(x-g.x,z-g.z)>8){g.set(x,y,z);e.yaw=yw+Math.PI}else{g.x+=(x-g.x)*k;g.y+=(y-g.y)*k;g.z+=(z-g.z)*k;e.yaw=this.lerpYaw(e.yaw,yw+Math.PI,k)}
+  e.tgt=1;e.walk=Math.hypot(s.vx||0,s.vz||0);e.g.rotation.y=e.yaw;
+  e.air=y>.05;  /* keep their jump height (the walk animation would otherwise pin them to the floor) */
+  animateLegs(e,dt);this.pose(e,s,dt);
+  if(this.state==='fight'||this.state==='count'){const dead=(s.r===this.round&&s.hp<=0)||this.predKill===this.round;e.g.visible=!dead}
  },
+ /* Body poses on the rival, eased in and out so nothing snaps:
+    slide = hips drop to the ground, torso leans back, both legs stretch forward along the floor (one higher), the gun stays
+    level on you, dust kicks up behind; crouch = hips drop, one knee forward and one back, slight forward lean. */
+ pose(e,s,dt){const k=Math.min(1,dt*12),sl=(e._sl=lerp(e._sl||0,s.sl?1:0,k)),cr=(e._cr=lerp(e._cr||0,s.c&&!s.sl?1:0,k));
+  const b=e.body;b.scale.y=1;b.rotation.x=-.6*sl+.14*cr;b.position.z=.1*sl;b.position.y=-.45*sl-.26*cr;
+  if(sl>.02||cr>.02){const L=e.legs;L[0].rotation.x=lerp(L[0].rotation.x,-.85,sl)-.62*cr;L[1].rotation.x=lerp(L[1].rotation.x,-.55,sl)+.5*cr}
+  e.arms[1].rotation.x=-1.45-(s.pt||0)*.8+.6*sl-.14*cr;
+  /* slide start: the slide sound (quieter far away) and a dust trail */
+  if(s.sl&&!e._slOn){e._slOn=1;const d=e.g.position.distanceTo(P.pos);if(d<35&&MG){const v=MG.gain.value;MG.gain.value=v*clamp(1.2-d/35,.2,1);SFX.slide();MG.gain.value=v}}
+  if(!s.sl)e._slOn=0;
+  if(sl>.5&&e.g.visible){e._dust=(e._dust||0)-dt;if(e._dust<=0){e._dust=.06;slideDust(e.g.position)}}},
  /* ---------- my side: send state, shots, hits ---------- */
  netTick(){
   if(!this.net)return;if(this.active)this.checkClock();const now=performance.now();
   if(!this.rival){if(now-(this._pg||0)>1000){this._pg=now;this.tx({t:'pg'})}}
   else if(this.state!=='done'){
-   const w=cw();this.tx({t:'s',r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,hp:Math.ceil(P.hp)});
-   const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?40:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
+   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,lp:loadout.pri,ls:loadout.sec,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,sl:P.slide>0&&P.ground?1:0,hp:Math.ceil(P.hp)});
+   const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?30:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
   }
+  if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;this.tx({t:'pi',n:Math.round(now)})}
   if(now-this.lastRx>15000&&this.state!=='done')this.oppLeft();
+  if(this.net&&this.net.kind==='relay')this.flushRelay();
  },
+ /* how long to trust my own hits before their side confirms: about two round trips, at least 1.2 s */
+ confirmMs(){return Math.max(1200,(this.rtt||300)*2.5)},
  outHit(e,d,head){if(this.state!=='fight'||!(d>0))return;dmgNum(e,d,head);e.hurt=.1;
+  /* show the hit straight away: their health bar drops now, and a killing shot drops them now (sound, hit marker, they vanish).
+     Their own game still decides if the hit counts (anti-cheat unchanged); if it does not, they reappear. */
+  this.hitT=performance.now();e.hp=Math.max(0,e.hp-d);
+  if(e.hp<=0&&this.predKill!==this.round){this.predKill=this.round;SFX.kill();hitmark(!!head,true);spark(e.g.position.clone().setY(1.2),0x50e0ff,8);e.g.visible=false}
+  this.hud();
   const a=this.acc||(this.acc={d:0,hd:false,w:this._w||cw().id,t0:performance.now()});a.d+=d;a.hd=a.hd||!!head},
  inHit(m){
   if(this.state!=='fight'||m.r!==this.round||!(m.d>0))return;
@@ -279,7 +535,7 @@ const DUEL={
  remoteShot(m){const r=this.rival;if(!r||!r.g.visible)return;const w=W(m.w);
   const from=r.g.position.clone();from.y+=r.body.scale.y*1.45;const d=new V3(m.d[0],m.d[1],m.d[2]).normalize();
   LOS.set(from,d);LOS.far=120;const h=LOS.intersectObjects(solidMeshes,false)[0];const end=h?h.point:from.clone().addScaledVector(d,120);
-  const mz=from.clone().addScaledVector(d,.8);tracer(mz,end,0xffb070);const fl=glowSprite(0xffd27a,.7);fl.position.copy(mz);scene.add(fl);FX.push({o:fl,t:.05,kill(){scene.remove(fl);fl.material.dispose()}});
+  const mz=from.clone().addScaledVector(d,.8);if(w.beam)beam(mz,end,w.beam);else tracer(mz,end,0xffb070);const fl=glowSprite(0xffd27a,.7);fl.position.copy(mz);scene.add(fl);FX.push({o:fl,t:.05,kill(){scene.remove(fl);fl.material.dispose()}});
   const dist=from.distanceTo(P.pos),v=MG?MG.gain.value:0;if(MG){MG.gain.value=v*clamp(1.2-dist/60,.25,1);SFX.gun(w.snd);MG.gain.value=v}},
  remoteProj(m){const g=new THREE.Group(),k=m.k;
   if(k==='grenade'){g.add(mesh(SPH,0x2f3539,.09,.09,.13,false));g.add(glowSprite(0xff5a2a,.5))}
@@ -292,8 +548,9 @@ const DUEL={
   const r=this.rival,hp=r?Math.max(0,Math.ceil(r.hp)):150;
   $('boss').innerHTML='<div class="bb duelbar"><span>'+esc(this.opp.name)+'</span><div class="bar"><i style="width:'+(hp/150*100)+'%"></i></div><b class="bhp">'+hp+' / 150 HP</b></div>'},
  bar(){const b=$('dbar');if(!b||!this.opp)return;
-  if(b.dataset.who!==this.id){b.dataset.who=this.id;b.innerHTML='<div class="dside me">'+chip(AUTH.name,MY_DEV(),'me')+'<b class="sc" id="dbMy">0</b><div class="dhp"><i id="dbMyHp"></i></div></div><div class="dmid"><div class="tm" id="dbT">1:30</div><div class="rd" id="dbR"></div></div><div class="dside op"><b class="sc" id="dbOp">0</b>'+chip(this.opp.name,this.opp.dev,'op')+'<div class="dhp"><i id="dbOpHp"></i></div></div>'}
+  if(b.dataset.who!==this.id){b.dataset.who=this.id;b.innerHTML='<div class="dside me">'+chip(AUTH.name,MY_DEV(),'me')+'<b class="sc" id="dbMy">0</b><div class="dhp"><i id="dbMyHp"></i></div></div><div class="dmid"><div class="tm" id="dbT">1:30</div><div class="rd" id="dbR"></div><div class="nt" id="dbN"></div></div><div class="dside op"><b class="sc" id="dbOp">0</b>'+chip(this.opp.name,this.opp.dev,'op')+'<div class="dhp"><i id="dbOpHp"></i></div></div>'}
   $('dbMy').textContent=this.my;$('dbOp').textContent=this.their;$('dbR').textContent='Round '+this.round+' · first to '+DUEL_TO;
+  const n=this.net,pg=Math.round(this.rtt||0),nt=$('dbN');if(nt){nt.textContent=n?(pg?'Ping '+pg+' ms':'Ping …')+' · '+({direct:'Direct',turn:'Relay',server:'Server (slow)'}[n.via]||'Direct'):'';nt.className='nt '+(!pg?'':pg<90?'ok':pg<160?'mid':'bad')}
   const t=this.state==='fight'?Math.max(0,Math.ceil((this.roundEnd-performance.now())/1000)):this.state==='count'?DUEL_ROUND_TIME:0;$('dbT').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('dbT').classList.toggle('low',this.state==='fight'&&t<=10);
   $('dbMyHp').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';const rh=this.rival?Math.max(0,this.rival.hp):150;$('dbOpHp').style.width=(rh/150*100)+'%'}
 };
@@ -306,11 +563,20 @@ setInterval(()=>{if(DUEL.active&&(MODE.cur==='play'||MODE.cur==='pause'))DUEL.ba
 /* end screen: the duel scoreboard only shows after a duel */
 {const _es=endScreen;endScreen=function(...a){$('oDuel').hidden=true;$('over').classList.remove('dwin','dlose');return _es(...a)}}
 const RPROJ=[];
+/* soft dust puffs for the rival's slide (a small reused pool, nothing is created during the fight) */
+const DUST=[];let dustI=0,DUST_T=null;
+function slideDust(at){if(SETTINGS.gfx==='low')return;
+ if(!DUST_T){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(215,200,175,.7)');r.addColorStop(.55,'rgba(200,185,160,.3)');r.addColorStop(1,'rgba(200,185,160,0)');g.fillStyle=r;g.fillRect(0,0,64,64);DUST_T=new THREE.CanvasTexture(c)}
+ if(!DUST.length)for(let i=0;i<16;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:DUST_T,transparent:true,depthWrite:false,opacity:0,color:0xd8cbb0}));sp.visible=false;sp.renderOrder=3;scene.add(sp);DUST.push({sp,t:0,life:1,v:new V3()})}
+ const d=DUST[dustI];dustI=(dustI+1)%DUST.length;d.t=0;d.life=.55+Math.random()*.35;d.sp.position.set(at.x+rand(-.25,.25),.15,at.z+rand(-.25,.25));d.v.set(rand(-.4,.4),.45+Math.random()*.3,rand(-.4,.4));d.sp.material.rotation=Math.random()*6;d.sp.visible=true}
+function tickDust(dt){for(const d of DUST){if(!d.sp.visible)continue;d.t+=dt;const f=d.t/d.life;if(f>=1){d.sp.visible=false;continue}
+ d.sp.position.addScaledVector(d.v,dt);d.v.multiplyScalar(1-dt*2);d.sp.scale.setScalar(.35+f*1.1);d.sp.material.opacity=.5*(1-f)*Math.min(1,d.t*15)}}
 function updateRemoteProj(dt){for(let i=RPROJ.length-1;i>=0;i--){const p=RPROJ[i],q=p.g.position;p.v.y-=p.grav*dt;q.addScaledVector(p.v,dt);p.t-=dt;p.g.lookAt(q.clone().add(p.v));
+ if(p.k==='flare'&&Math.random()<dt*34)spark(q,Math.random()<.5?0xffc44a:0xff4e12,1);
  if(p.t<=0||q.y<=.05||pointInSolid(q)||Math.abs(q.x)>MAP.bx||Math.abs(q.z)>MAP.bz||q.distanceTo(new V3(P.pos.x,P.pos.y+.9,P.pos.z))<.7){
   if(p.k==='grenade'){SFX.boom();const s=glowSprite(0xff8a3a,1);s.position.copy(q).setY(Math.max(q.y,.6));scene.add(s);FX.push({o:s,t:.45,T:.45,r:10.8,grow:1,kill(){scene.remove(s);s.material.dispose()}});debris(q.clone().setY(.3),0x6a5a48,8);
    const pd=q.distanceTo(new V3(P.pos.x,P.pos.y+.9,P.pos.z));P.shake=Math.max(P.shake,clamp(1-pd/25,0,1)*.6)}
-  else if(p.k==='flare'){for(let j=0;j<6;j++){const s=glowSprite(j%2?0xff7a1a:0xff3a0a,rand(1.6,2.6));s.position.set(q.x+rand(-2,2),rand(.3,1),q.z+rand(-2,2));scene.add(s);FX.push({o:s,t:4,kill(){scene.remove(s);s.material.dispose()}})}SFX.boom()}
+  else if(p.k==='flare'){fireZone(q.x,q.z,true)}
   else spark(q,0xe0e8f0,2);
   scene.remove(p.g);RPROJ.splice(i,1)}}}
 
@@ -321,7 +587,7 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
   if(ok&&DUEL.active&&!w.proj){const cb=camBasis();DUEL.tx({t:'f',w:w.id,d:[+cb.f.x.toFixed(3),+cb.f.y.toFixed(3),+cb.f.z.toFixed(3)]})}return ok}}
 {const _lp=launchProj;launchProj=function(w,cb,muzzle){_lp(w,cb,muzzle);if(DUEL.active){const p=PPROJ[PPROJ.length-1];if(p)DUEL.tx({t:'p',k:p.kind,o:[+p.g.position.x.toFixed(2),+p.g.position.y.toFixed(2),+p.g.position.z.toFixed(2)],v:[+p.v.x.toFixed(2),+p.v.y.toFixed(2),+p.v.z.toFixed(2)],g:p.grav},true)}}}
 {const _ph=projHit;projHit=function(p,q,e){DUEL._w=p.w.id;const r=_ph(p,q,e);DUEL._w='flare';return r}}
-{const _up=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){DUEL._w='flare';_up(dt);DUEL._w=null;updateRemoteProj(dt)}}
+{const _up=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){DUEL._w='flare';_up(dt);DUEL._w=null;updateRemoteProj(dt);tickDust(dt)}}
 {const _pd=playerDown;playerDown=function(){if(MATCH.mode==='duel'){DUEL.iDied(false);return}_pd()}}
 {const _ht=hudTop;hudTop=function(){if(MATCH.mode==='duel'){DUEL.hud();return}_ht()}}
 {const _ba=buyAmmo;buyAmmo=function(){if(MATCH.mode==='duel'){feed('No shop in duels: ammo refills every round');return}_ba()}}
@@ -330,8 +596,8 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
 {const _ha=hudAmmo;hudAmmo=function(){_ha();if(MATCH.mode==='duel'&&/buy|B /i.test($('hRl').textContent))$('hRl').textContent='Out of spare ammo until next round'}}
 {const _rp=renderPauseInfo;renderPauseInfo=function(){if(MATCH.mode!=='duel'){$('pAmmo').hidden=false;return _rp()}$('pInfo').textContent='Duel vs '+DUEL.opp.name+' · '+DUEL.my+' - '+DUEL.their+' · the match keeps going while paused';$('pAmmo').hidden=true}}
 {const _q=MATCH.quit.bind(MATCH);MATCH.quit=function(){if(this.mode==='duel'||DUEL.active){DUEL.quit();return}_q()}}
-/* keep me in place during the countdown and while I am down */
-{const _upd=updatePlayer;updatePlayer=function(dt){_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}}}
+/* keep me in place (and hold fire) during the countdown and while I am down */
+{const _upd=updatePlayer;updatePlayer=function(dt){if(DUEL.active&&DUEL.state!=='fight'){mouseL=false;TOUCH.fire=false}_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}}}
 /* while paused the rival keeps moving on my screen */
 setInterval(()=>{if(DUEL.active&&MODE.cur==='pause'&&DUEL.rival)DUEL.updRival(DUEL.rival,.1)},100);
 addEventListener('pagehide',()=>DUEL.beacon());
@@ -431,6 +697,14 @@ function markOnline(){const on=new Set(ONLINE.list.map(p=>p.uid));
 $('vMaps').addEventListener('click',e=>{const b=e.target.closest('.vmap');if(b)DUEL.vote(b.dataset.m)});
 $('vLeave').onclick=()=>{if(DUEL.voting)DUEL.voteAbort('You left the map vote.')};
 SCREENS.push('dvote');
+$('dpick').addEventListener('click',e=>{
+ const sb=e.target.closest('button[data-slot]');if(sb){DUEL.setPickSlot(sb.dataset.slot);return}
+ const rb=e.target.closest('button[data-rnd]');if(rb){DUEL.pickRandom();return}
+ const wb=e.target.closest('button[data-w]');if(wb){DUEL.pickGun(wb.dataset.w);return}
+ const bb=e.target.closest('button[data-buy]');if(bb){DUEL.buyInDuel(bb.dataset.buy);return}
+});
+$('dpReady').onclick=()=>DUEL.toggleReady();
+SCREENS.push('dpick');
 
 /* ---------- auto-shoot (touch screens): fires when the crosshair is on an enemy ---------- */
 if(SETTINGS.autoShoot===undefined)SETTINGS.autoShoot=!!COARSE;

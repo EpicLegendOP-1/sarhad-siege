@@ -1,5 +1,6 @@
 /* Sarhad Siege · enemy AI: Brawler, Shooter, Drone, Spray Spammer, Juggernaut (mini-boss), Titan (final boss) */
-const ENEMIES=[],SHOTS=[],BOMBS=[],PICKS=[];
+const ENEMIES=[],SHOTS=[],BOMBS=[],PICKS=[],CORPSES=[];
+const TRAIL_MAT={},_vProj=new THREE.Vector3();
 const ETYPE={
  brawler:{name:'Brawler',hp:75,score:100,cash:20,body:0x3b4046,trim:0xd2642a,visor:0xffa040,scale:1,speed:6.2,radius:.45},
  shooter:{name:'Shooter',hp:50,score:100,cash:20,body:0x4b5140,trim:0x2a2e24,visor:0xff3a2a,scale:1,speed:5,radius:.45},
@@ -53,12 +54,13 @@ function makeEnemy(type,x,z){
 }
 /* floating damage numbers: hits on one enemy within 0.3 s merge into one number (shotgun pellets, burn) */
 const DNUMS=[];
+let dnRed=false; /* set while a launcher direct hit lands: its number shows in red */
 function dmgNum(e,d,head){if(!(d>0))return;const now=performance.now()/1000,n=e.dn;
- if(n&&n.el.isConnected&&now-n.last<.3&&n.age<1){n.amt+=d;n.last=now;if(head&&!n.head){n.head=true;n.el.classList.add('hd')}n.el.textContent=Math.round(n.amt);n.el.classList.remove('pop');void n.el.offsetWidth;n.el.classList.add('pop');return}
- const el=document.createElement('div');el.className='dnum pop'+(head?' hd':'');el.textContent=Math.max(1,Math.round(d));$('dnums').appendChild(el);
+ if(n&&n.el.isConnected&&now-n.last<.3&&n.age<1){n.amt+=d;const doPop=now-n.last>.08;n.last=now;if(head&&!n.head){n.head=true;n.el.classList.add('hd')}if(dnRed)n.el.classList.add('red');n.el.textContent=Math.round(n.amt);if(doPop){n.el.classList.remove('pop');void n.el.offsetWidth;n.el.classList.add('pop')}return}
+ const el=document.createElement('div');el.className='dnum pop'+(head?' hd':'')+(dnRed?' red':'');el.textContent=Math.max(1,Math.round(d));$('dnums').appendChild(el);
  const at=e.g.position.clone();at.y+=e.height*1.05+.2;at.x+=rand(-.3,.3);at.z+=rand(-.3,.3);
  e.dn={el,amt:d,last:now,age:0,head:!!head,at};DNUMS.push(e.dn)}
-function updateDmgNums(dt){const W=innerWidth,H=innerHeight,v=new THREE.Vector3();
+function updateDmgNums(dt){const W=innerWidth,H=innerHeight,v=_vProj;
  for(let i=DNUMS.length-1;i>=0;i--){const n=DNUMS[i];n.age+=dt;  const since=performance.now()/1000-n.last;if(since>.9||n.age>4){n.el.remove();DNUMS.splice(i,1);continue}
   v.copy(n.at);v.y+=Math.min(n.age,1.2)*.9;v.project(camera);
   if(v.z>1||v.z<-1){n.el.style.display='none';continue}n.el.style.display='';
@@ -67,7 +69,11 @@ function updateDmgNums(dt){const W=innerWidth,H=innerHeight,v=new THREE.Vector3(
 function clearDmgNums(){for(const n of DNUMS)n.el.remove();DNUMS.length=0}
 function damageEnemy(e,d,head){if(!e.alive)return false;dmgNum(e,d,head);if(MATCH.state!=='idle')MATCH.dmg=(MATCH.dmg||0)+d;if(e.shield>0){const a=Math.min(e.shield,d);e.shield-=a;d-=a;e.shT=0;e.shHit=.15;if(e.shield<=0){e.shield=0;SFX.boom();spark(e.g.position.clone().setY(e.g.position.y+e.height*.6),0x6ad8ff,10);feed(e.T.name+' shield broken')}if(d<=0){e.wasHit=true;return false}}e.hp-=d;e.hurt=.1;e.wasHit=true;if(e.hp<=0){killEnemy(e,head);return true}return false}
 function killEnemy(e,head){
- e.alive=false;scene.remove(e.g);ENEMIES.splice(ENEMIES.indexOf(e),1);rebuildTargets();SFX.kill();
+ e.alive=false;ENEMIES.splice(ENEMIES.indexOf(e),1);rebuildTargets();SFX.kill();
+ if(e.type!=='drone'&&e.body){
+  if(CORPSES.length>=6){scene.remove(CORPSES.shift().g)}
+  CORPSES.push({g:e.g,t:0,dur:.55,dir:(Math.random()<.5?1:-1)*(.25+Math.random()*.35),back:head?1.45:1.25});
+ }else scene.remove(e.g);
  const p=e.g.position.clone();p.y+=e.height*.5;
  debris(p,e.type==='drone'?0x2c3238:e.T.body,e.boss?18:8);if(e.type==='drone'||e.boss){spark(p,0x50e0ff,6);SFX.boom()}
  const r=Math.random();if(e.boss||r<.28)dropPick(p.x,p.z,true);else if(r<.4)dropPick(p.x,p.z,false);
@@ -110,7 +116,7 @@ function findCover(e){
 /* ---------- enemy projectiles (all glowing, all dodgeable) ---------- */
 function eShot(from,dir,speed,dmg,col,o={}){
  const g=new THREE.Group();const core=new THREE.Mesh(SPH,mat(0xffffff,1));core.scale.setScalar(o.size||.12);g.add(core);g.add(glowSprite(col,(o.size||.12)*9));
- if(!o.grav){const tr=new THREE.Mesh(BOXG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));tr.scale.set(.07,.07,o.trail||1.3);tr.position.z=-(o.trail||1.3)/2;g.add(tr)}
+ if(!o.grav){const tm=TRAIL_MAT[col]||(TRAIL_MAT[col]=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));const tr=new THREE.Mesh(BOXG,tm);tr.scale.set(.07,.07,o.trail||1.3);tr.position.z=-(o.trail||1.3)/2;g.add(tr)}
  g.position.copy(from);g.lookAt(from.clone().add(dir));scene.add(g);SHOTS.push({g,v:dir.clone().normalize().multiplyScalar(speed),dmg,t:5,src:from.clone(),grav:o.grav,blast:o.blast,ring:o.ring,size:o.size||.12});
 }
 function aimAt(from,spreadAng,lead,speed){const t=pEye();t.y-=.45;if(lead){const tt=from.distanceTo(t)/speed;t.x+=P.vel.x*tt*lead;t.z+=P.vel.z*tt*lead}const d=t.sub(from).normalize();d.x+=rand(-1,1)*spreadAng;d.y+=rand(-1,1)*spreadAng*.5;d.z+=rand(-1,1)*spreadAng;return d.normalize()}
@@ -130,7 +136,32 @@ function updateShots(dt){
 function dropBomb(x,z){x=clamp(x,-MAP.bx+1,MAP.bx-1);z=clamp(z,-MAP.bz+1,MAP.bz-1);const T=1.4;ringMark(x,z,3.5,0xff2a10,T);const m=new THREE.Group();m.add(mesh(SPH,0x22262a,.3,.45,.3,false));m.add(glowSprite(0xff5020,1.2));m.position.set(x,16,z);scene.add(m);BOMBS.push({m,x,z,t:T,T,h:16})}
 
 /* ---------- per-type behaviour ---------- */
-function animateLegs(e,dt){const sw=e.walk>.3?Math.sin(e.phase+=dt*e.walk*1.6/e.T.scale)*.6:0;e.legs[0].rotation.x=sw;e.legs[1].rotation.x=-sw;e.g.position.y=e.air?e.g.position.y:(e.hurt>0?.05:0);return sw}
+function animateLegs(e,dt){
+ const runT=clamp((e.walk||0)/(e.T.speed||5),0,1.25);
+ e._run=(e._run||0)+(runT-(e._run||0))*Math.min(1,dt*10);
+ const r=e._run,heavy=e.boss?1.35:1;
+ if(r>.05)e.phase+=dt*(e.walk||0)*1.7/e.T.scale;
+ const s=Math.sin(e.phase),sw=s*.72*Math.min(1,r*1.3);
+ e.legs[0].rotation.x=sw;e.legs[1].rotation.x=-sw;
+ e.shotKick=Math.max(0,(e.shotKick||0)-dt*7.5);
+ if(e.body&&!e.remote){
+  const flinch=e.hurt>0?Math.min(1,e.hurt*10):0;
+  const breath=Math.sin(e.t*2.6+e.phase)*.018*(1-Math.min(1,r));
+  const bounce=Math.abs(s)*.085*heavy*Math.min(1,r);
+  const aiming=e.type==='shooter'||e.type==='spammer';
+  const lean=e.type==='brawler'?r*.22:r*.11;
+  e.body.position.y=bounce+breath;
+  e.body.rotation.x=lean-flinch*.28-e.shotKick*.15;
+  e.body.rotation.y=(aiming?.22:0)+s*.1*Math.min(1,r);
+  e.body.rotation.z=-s*.05*heavy*Math.min(1,r)+flinch*.16*(e.side||1);
+ }
+ if(e.gun&&!e.remote){
+  e.arms[1].rotation.x=-1.32-e.shotKick*.38;
+  if(e.type==='shooter'||e.type==='spammer'){e.arms[0].rotation.x=-1.14-e.shotKick*.18;e.arms[0].rotation.z=-.48}
+ }
+ e.g.position.y=e.air?e.g.position.y:(e.hurt>0?.04:0);
+ return sw;
+}
 const AI={
  drone(e,dt,pp,dist){
   const p=e.g.position;e.orb+=dt*.3*e.side;const r=11+Math.sin(e.phase+e.t*.4)*2;
@@ -163,7 +194,7 @@ const AI={
   else if(e.state==='strafe'){faceTo(e,pp.x,pp.z,dt);const want=dist>20?1:dist<10?-1:0,px=-dz/(dist||1),pz=dx/(dist||1);steer(e,p.x+dx/dist*want*3+px*e.side*3,p.z+dz/dist*want*3+pz*e.side*3,3.5,dt);
    if(e.cd<=0&&e.los&&dist<38){e.state='aim';e.cd=.55;SFX.charge()}else if(e.cd<=0){e.cd=1;e.cover=null;e.state='move'}}
   else if(e.state==='aim'){steer(e,p.x,p.z,0,dt);faceTo(e,pp.x,pp.z,dt,10);e.visor.scale.set(.3,.14+Math.sin(e.t*40)*.04,.05);if(e.cd<=0){e.state='fire';e.burst=3;e.cd=0}}
-  else if(e.state==='fire'){faceTo(e,pp.x,pp.z,dt,10);if(e.cd<=0){if(e.burst>0&&e.los){const m=new V3(0,0,.7).applyMatrix4(e.gun.matrixWorld);const sp=rand(22,26);eShot(m,aimAt(m,.03,0,sp),sp,8,0xff8a20,{size:.16,trail:1.6});SFX.eshot();e.burst--;e.cd=.24}
+  else if(e.state==='fire'){faceTo(e,pp.x,pp.z,dt,10);if(e.cd<=0){if(e.burst>0&&e.los){const m=new V3(0,0,.7).applyMatrix4(e.gun.matrixWorld);const sp=rand(22,26);eShot(m,aimAt(m,.03,0,sp),sp,8,0xff8a20,{size:.16,trail:1.6});SFX.eshot();e.shotKick=1;e.burst--;e.cd=.24}
    else{e.visor.scale.set(.3,.08,.05);e.state=Math.random()<.4?'move':'cover';if(e.state==='move')e.cover=null;e.cd=rand(1.4,2.6)}}}
  },
  spammer(e,dt,pp,dist,dx,dz){
@@ -173,7 +204,7 @@ const AI={
    e.legs[0].rotation.x=-.8;e.legs[1].rotation.x=.5;faceTo(e,pp.x,pp.z,dt,10);
    if(p.y<=0&&e.vy<0){p.y=0;e.air=false;e.vel.set(0,0,0);e.state='spray';e.burst=5;e.cd=.25}return}
   animateLegs(e,dt);
-  if(e.state==='spray'){steer(e,p.x,p.z,0,dt);faceTo(e,pp.x,pp.z,dt,12);if(e.cd<=0){if(e.burst>0&&e.los){const m=new V3(0,0,.55).applyMatrix4(e.gun.matrixWorld);eShot(m,aimAt(m,.034,.9,48),48,3,0xffe03a,{size:.09,trail:2.2});SFX.spray();e.burst--;e.cd=.11}else{e.state='move';e.cd=rand(2,2.8);e.side*=-1}}return}
+  if(e.state==='spray'){steer(e,p.x,p.z,0,dt);faceTo(e,pp.x,pp.z,dt,12);if(e.cd<=0){if(e.burst>0&&e.los){const m=new V3(0,0,.55).applyMatrix4(e.gun.matrixWorld);eShot(m,aimAt(m,.034,.9,48),48,3,0xffe03a,{size:.09,trail:2.2});SFX.spray();e.shotKick=.65;e.burst--;e.cd=.11}else{e.state='move';e.cd=rand(2,2.8);e.side*=-1}}return}
   const px=-dz/(dist||1),pz=dx/(dist||1),want=12;
   steer(e,pp.x-dx/dist*want+px*e.side*8,pp.z-dz/dist*want+pz*e.side*8,e.T.speed,dt);faceTo(e,pp.x,pp.z,dt);
   if(e.leapCd<=0&&dist>6&&dist<18&&e.los){const tx=pp.x+px*e.side*3,tz=pp.z+pz*e.side*3;if(!inSolid(tx,tz,.6)){const T=.85;e.air=true;e.vy=8.5;e.vel.set((tx-p.x)/T,0,(tz-p.z)/T);e.leapCd=rand(5,7);SFX.jump();return}}
@@ -195,7 +226,7 @@ const AI={
     if(dist<8&&P.pos.y-p.y<1.2)hurtPlayer(rage?24:18,p);e.state='move';e.cd=1.4;e.slamCd=rand(6,8)*cdm}return}
   faceTo(e,pp.x,pp.z,dt,3);
   if(e.state==='punch'){e.arms[0].rotation.x=-2.6;steer(e,p.x,p.z,0,dt);if(e.cd<=0){if(dist<4.6)hurtPlayer(18,p);P.shake=Math.max(P.shake,.3);e.state='move';e.cd=1.8*cdm;e.arms[0].rotation.x=0}return}
-  if(e.state==='burst'){steer(e,p.x,p.z,0,dt);if(e.cd<=0){if(e.burst>0&&e.los){const m=new V3(0,0,1).applyMatrix4(e.gun.matrixWorld);eShot(m,aimAt(m,.05,0,22),22,7,0xff8a20,{size:.2,trail:1.8});SFX.eshot();e.burst--;e.cd=.28}else{e.state='move';e.cd=rand(2.2,3)*cdm}}return}
+  if(e.state==='burst'){steer(e,p.x,p.z,0,dt);if(e.cd<=0){if(e.burst>0&&e.los){const m=new V3(0,0,1).applyMatrix4(e.gun.matrixWorld);eShot(m,aimAt(m,.05,0,22),22,7,0xff8a20,{size:.2,trail:1.8});SFX.eshot();e.shotKick=.9;e.burst--;e.cd=.28}else{e.state='move';e.cd=rand(2.2,3)*cdm}}return}
   e.arms[0].rotation.x=sw*.6;
   if(e.slamCd<=0&&dist<7.5&&e.state==='move'){e.state='slam';e.cd=.75;SFX.charge();ringMark(p.x,p.z,8,0xff2a10,.75);return}
   if(dist<4){if(e.cd<=0){e.state='punch';e.cd=.55;SFX.charge()}steer(e,p.x,p.z,0,dt);return}
@@ -235,6 +266,9 @@ function updateEnemies(dt){
   e.t+=dt;e.think-=dt;e.cd-=dt;e.hurt-=dt;if(e.shMax){e.shT=(e.shT||0)+dt;e.shHit=(e.shHit||0)-dt;if(e.shT>5&&e.shield<e.shMax)e.shield=Math.min(e.shMax,e.shield+30*dt)}e.detour-=dt;
   AI[e.type](e,dt,pp,dist,dx,dz);
  }
+ for(let i=CORPSES.length-1;i>=0;i--){const c=CORPSES[i];c.t+=dt;const k=Math.min(1,c.t/.38),ease=k*k;
+  c.g.rotation.x=-ease*c.back;c.g.rotation.z=ease*c.dir;c.g.position.y=Math.max(0,c.g.position.y-dt*1.2);
+  if(c.t>=c.dur){scene.remove(c.g);CORPSES.splice(i,1)}}
 }
 function updatePicks(dt){
  for(let i=PICKS.length-1;i>=0;i--){const k=PICKS[i];k.t-=dt;k.g.rotation.y+=dt*2;k.g.position.y=.5+Math.sin(performance.now()/300)*.12;
@@ -243,4 +277,4 @@ function updatePicks(dt){
    SFX.pick();k.t=0}
   if(k.t<=0){scene.remove(k.g);PICKS.splice(i,1)}}
 }
-function clearActors(){for(const e of ENEMIES)scene.remove(e.g);ENEMIES.length=0;for(const s of SHOTS)scene.remove(s.g);SHOTS.length=0;for(const b of BOMBS)scene.remove(b.m);BOMBS.length=0;for(const k of PICKS)scene.remove(k.g);PICKS.length=0;for(const p of PPROJ)scene.remove(p.g);PPROJ.length=0;for(const f of FIRES)scene.remove(f.g);FIRES.length=0;clearDmgNums();rebuildTargets()}
+function clearActors(){for(const e of ENEMIES)scene.remove(e.g);ENEMIES.length=0;for(const c of CORPSES)scene.remove(c.g);CORPSES.length=0;for(const s of SHOTS)scene.remove(s.g);SHOTS.length=0;for(const b of BOMBS)scene.remove(b.m);BOMBS.length=0;for(const k of PICKS)scene.remove(k.g);PICKS.length=0;for(const p of PPROJ)scene.remove(p.g);PPROJ.length=0;for(const f of FIRES)scene.remove(f.g);FIRES.length=0;clearDmgNums();rebuildTargets()}

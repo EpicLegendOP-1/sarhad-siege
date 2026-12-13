@@ -31,7 +31,8 @@ const SHOT={
  revolver:{len:1.1,c:1.2,b:[1,.07,2600],t:[1,120,42,.09],tail:[.42,.38,1100],e:[.11,.28],m:[.06,.12,[1800,3100]],d:2.8},
  shotgun:{len:1.2,c:1,b:[1.2,.09,2700],t:[.75,130,45,.1],tail:[.45,.42,900],e:[.12,.3],m:[.05,.1,[1500,2600]],d:3},
  sniper:{len:1.5,c:1.3,b:[1.2,.08,3400],t:[.8,130,45,.11],tail:[.5,.6,1000],e:[.16,.34],m:[.07,.08,[1700,2900]],d:3},
- gl:{len:1,c:.3,b:[.9,.06,1300],t:[1,110,45,.12],tail:[.25,.3,600],e:[.1,.2],m:[.02,.3,[1400,2400,3800]],d:1.6},
+ gl:{len:1.1,c:.35,b:[1,.07,1200],t:[1.3,96,36,.15],tail:[.3,.34,560],e:[.1,.22],m:[.02,.32,[1300,2300,3700]],d:1.9},
+ wildcat:{len:.5,c:.85,b:[1,.026,5200],t:[.42,210,75,.035],tail:[.22,.13,2000],e:[.065,.16],m:[.02,.15,[3000,4900,7300]],d:2.1},
  flare:{len:1.1,c:.5,b:[.8,.05,2000],t:[.8,140,50,.08],tail:[.2,.25,900],e:[.09,.18],m:[.015,.2,[1900,3300]],d:1.8,hiss:[.35,.45,5000]},
 };
 function mkShot(o,seed,sr){const r=rng(seed),n=Math.ceil(o.len*sr),a=new Float32Array(n);
@@ -57,6 +58,11 @@ function mkBow(seed,sr){const r=rng(seed),n=Math.ceil(.7*sr),a=new Float32Array(
 function mkThrow(seed,sr){const r=rng(seed),n=Math.ceil(.3*sr),a=noise(n,r);let ph=0;
  const o=new Float32Array(n),st={x1:0,x2:0,y1:0,y2:0};for(let i=0;i<n;i++){const t=i/n;const env=Math.sin(Math.PI*Math.min(1,t*1.3))**2;o[i]=a[i]*env}
  bp(o,2400,1.2,sr);const m=ring(Math.floor(sr*.2),sr,[5200,7600],.06,r);add(o,m,.08);return fade(norm(o,.55),sr)}
+/* energy pistol: a bright falling zap, a second detuned zap, a crackle and a soft low pulse */
+function mkZap(seed,sr){const r=rng(seed),n=Math.ceil(.32*sr),a=new Float32Array(n);
+ for(const[f0,f1,g,tau]of[[2600+r()*300,260,1,.07],[1900+r()*200,180,.6,.09]]){let ph=0;for(let i=0;i<n;i++){const t=i/sr,f=f1+(f0-f1)*Math.exp(-t/.035);ph+=6.283*f/sr;const v=Math.sin(ph)+.35*Math.sin(ph*2.01)+.18*Math.sign(Math.sin(ph));a[i]+=v*g*Math.exp(-t/tau)}}
+ const c=decay(noise(Math.floor(sr*.03),r),sr,.008);hp(c,2500,sr);add(a,c,.8);
+ add(a,sweep(Math.floor(sr*.12),sr,160,60,.03),.6);return fade(norm(a,.8),sr)}
 /* explosion: crack, deep rumble and falling debris */
 function mkBoom(seed,sr){const r=rng(seed),n=Math.ceil(1.8*sr),a=new Float32Array(n);
  const c=decay(noise(Math.floor(sr*.05),r),sr,.012);hp(c,800,sr);add(a,c,1.6);
@@ -106,7 +112,7 @@ function mkMech(d,seed,sr){const r=rng(seed),n=Math.ceil(d[0]*sr),a=new Float32A
 const BUF={},VOL={shot:.55,mech:.42};let out=null,queue=null;
 function plan(){const q=[];
  for(const id in SHOT)for(let v=0;v<3;v++)q.push(['s_'+id+v,sr=>mkShot(SHOT[id],id.length*977+v*131+7,sr)]);
- for(let v=0;v<3;v++){q.push(['s_crossbow'+v,sr=>mkBow(51+v,sr)]);q.push(['s_daggers'+v,sr=>mkThrow(77+v,sr)])}
+ for(let v=0;v<3;v++){q.push(['s_energy'+v,sr=>mkZap(91+v,sr)]);q.push(['s_crossbow'+v,sr=>mkBow(51+v,sr)]);q.push(['s_daggers'+v,sr=>mkThrow(77+v,sr)])}
  for(const k in MECH)for(let v=0;v<2;v++)q.push(['m_'+k+v,sr=>mkMech(MECH[k],k.length*311+v*57,sr)]);
  q.push(['boom0',sr=>mkBoom(5,sr)],['boom1',sr=>mkBoom(9,sr)]);
  /* most used first */
@@ -119,10 +125,10 @@ function start(){if(out||!AC)return;try{
  out=AC.createGain();out.gain.value=1;out.connect(comp);comp.connect(MG);queue=plan();pump()}catch(e){out=null}}
 function play(key,vol,rate){const b=BUF[key];if(!b||!out)return false;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;s.playbackRate.value=rate||1;g.gain.value=vol;s.connect(g);g.connect(out);s.start();return true}
 const pickV=(p,n)=>{for(let i=0;i<4;i++){const k=p+Math.floor(Math.random()*n);if(BUF[k])return k}return p+'0'};
-const DEF={mid:'ar',light:'pistol',heavy:'revolver',shotgun:'shotgun',sniper:'sniper',launcher:'gl',bow:'crossbow',flare:'flare',throw:'daggers'};
+const DEF={wildcat:'wildcat',energy:'energy',mid:'ar',light:'pistol',heavy:'revolver',shotgun:'shotgun',sniper:'sniper',launcher:'gl',bow:'crossbow',flare:'flare',throw:'daggers'};
 G.sfx={
  play(name,v=1){if(!AC)return;start();play(pickV('m_'+name,2),VOL.mech*v,.96+Math.random()*.08)},
- shot(id){start();return play(pickV('s_'+id,3),VOL.shot*(id==='gl'||id==='crossbow'?.9:1),.96+Math.random()*.08)},
+ shot(id){start();return play(pickV('s_'+id,3),VOL.shot*(id==='gl'||id==='crossbow'?.9:id==='energy'?.7:1),.96+Math.random()*.08)},
  ready:()=>!!out&&Object.keys(BUF).length>10,
  _buf:BUF,_left:()=>queue?queue.length:-1,
 };

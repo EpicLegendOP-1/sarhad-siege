@@ -28,9 +28,22 @@ function build(){
  add('body','armour',T(lathe([[0,.175],[.09,.168],[.145,.14],[.178,.09],[.19,.035],[.192,0],[.186,-.012],[0,-.012]],20),0,1.832,-.005,0,0,0,1,1,1.08),'helmet');
  for(const s of[-1,1]){add('body','gear',T(cyl(.058,.058,.045,14),s*.158,1.77,-.005,0,0,Math.PI/2),'');add('body','black',T(rbox(.03,.06,.15,.01),s*.19,1.885,-.01));add('body','gear',T(rbox(.02,.1,.03,.008),s*.16,1.84,-.005))}
  add('body','black',T(rbox(.07,.05,.05,.012),0,1.93,.17));add('body','gear',T(rbox(.1,.06,.06,.015),0,1.91,-.19));add('body','black',T(cyl(.012,.012,.32,8),0,1.84,0,0,0,Math.PI/2,1,1,1),'');
- /* plate carrier */
+ /* tactical dual-tube helmet NVG optic mount, goggle frame, respirator faceplate, boom mic & armoured neck collar */
+ for(const s of[-1,1])add('body','black',T(cyl(.022,.024,.095,10),s*.042,1.97,.215,Math.PI/2.2));
+ add('body','metal',T(rbox(.095,.024,.032,.006),0,1.95,.195),'metal');
+ add('body','black',T(rbox(.28,.095,.06,.016),0,1.81,.135)); /* recessed tactical goggle shroud */
+ add('body','gear',T(rbox(.16,.095,.11,.025),0,1.72,.105,.18)); /* angular tactical respirator mask */
+ add('body','metal',T(cyl(.028,.024,.035,8),0,1.71,.155,Math.PI/2),'metal'); /* respirator filter canister */
+ add('body','gear',T(cyl(.01,.01,.13,6),-.14,1.74,.08,Math.PI/2,.45));
+ add('body','armour',T(new THREE.TorusGeometry(.135,.042,6,14),0,1.59,0,Math.PI/2,0,0,1.12,.96,1));
+ /* sculpted plate carrier, chest vents, groin guard, angled ballistic shoulder pauldrons & radio antenna */
  add('body','armour',T(rbox(.46,.42,.065,.035),0,1.31,.205,-.05));add('body','armour',T(rbox(.46,.44,.065,.035),0,1.31,-.205,.04));
- for(const s of[-1,1]){add('body','armour',T(rbox(.07,.24,.3,.025),s*.27,1.2,0));add('body','gear',T(rbox(.1,.04,.42,.015),s*.16,1.545,0))}
+ add('body','black',T(rbox(.32,.12,.04,.012),0,1.43,.228,-.06)); /* upper chest armour insert */
+ add('body','armour',T(rbox(.22,.16,.05,.025),0,.88,.175,.12)); /* ballistic groin guard */
+ for(const s of[-1,1]){add('body','armour',T(rbox(.07,.24,.3,.025),s*.27,1.2,0));add('body','gear',T(rbox(.1,.04,.42,.015),s*.16,1.545,0));
+  add('body','armour',T(rbox(.12,.16,.24,.03),s*.36,1.47,0,0,0,s*-.24));add('body','metal',T(rbox(.04,.04,.16,.008),s*.41,1.48,0,0,0,s*-.24),'metal')}
+ add('body','black',T(cyl(.006,.004,.42,6),-.16,1.74,-.25,-.12,0,.08));
+ add('body','metal',T(cyl(.012,.012,.04,6),-.16,1.53,-.25),'metal');
  for(const x of[-.14,0,.14]){add('body','gear',T(rbox(.12,.15,.065,.02),x,1.17,.255));add('body','gear',T(rbox(.125,.04,.07,.012),x,1.255,.258))}
  add('body','gear',T(rbox(.12,.1,.06,.018),-.12,1.43,.25));add('body','black',T(cyl(.012,.012,.12,6),-.16,1.52,.25));add('body','gear',T(rbox(.12,.09,.06,.018),.12,1.43,.25));
  add('body','gear',T(rbox(.36,.38,.13,.04),0,1.26,-.29));add('body','black',T(rbox(.3,.05,.14,.015),0,1.12,-.29));
@@ -39,18 +52,24 @@ function build(){
  for(const s of[-1,1]){add('body','gear',T(rbox(.1,.13,.08,.02),s*.22,.86,.06));add('body','gear',T(rbox(.08,.11,.07,.02),s*.2,.87,-.13))}
  /* legs (pivot at the hip, foot at -.85) */
  add('leg','pants',T(cyl(.115,.088,.44,12),0,-.2,0));add('leg','pants',T(sph(.088,12,8),0,-.44,0));
- add('leg','armour',T(rbox(.13,.13,.05,.025),0,-.45,.085,-.15));add('leg','pants',T(cyl(.085,.066,.3,12),0,-.6,0));
- add('leg','gear',T(rbox(.12,.08,.1,.02),.075,-.2,.0,0,0,-.05));add('leg','boot',T(rbox(.135,.14,.26,.04),0,-.775,.045));add('leg','black',T(rbox(.145,.035,.28,.012),0,-.835,.047));
+ add('leg','armour',T(rbox(.14,.14,.055,.025),0,-.45,.088,-.15));add('leg','metal',T(rbox(.08,.04,.025,.006),0,-.45,.115,-.15),'metal');
+ add('leg','armour',T(rbox(.11,.23,.045,.018),0,-.62,.07,-.08));add('leg','pants',T(cyl(.085,.066,.3,12),0,-.6,0));
+ add('leg','gear',T(rbox(.13,.09,.11,.02),.075,-.2,0,0,0,-.05));add('leg','black',T(new THREE.TorusGeometry(.108,.014,5,12),0,-.22,0,Math.PI/2));
+ add('leg','boot',T(rbox(.14,.145,.27,.04),0,-.775,.045));add('leg','black',T(rbox(.15,.04,.29,.012),0,-.835,.047));add('leg','metal',T(rbox(.12,.06,.08,.02),0,-.79,.15),'metal');
  /* arms (pivot at the shoulder, hand at -.65) */
- add('arm','armour',T(sph(.11,12,8),0,-.02,0,0,0,0,1,.8,1.05));add('arm','suit',T(cyl(.076,.064,.3,12),0,-.17,0));
- add('arm','gear',T(sph(.07,10,8),0,-.335,.0,0,0,0,1,.9,1.1));add('arm','suit',T(cyl(.066,.054,.25,12),0,-.46,0));add('arm','gear',T(cyl(.06,.06,.04,12),0,-.575,0));
- add('arm','gear',T(rbox(.1,.13,.1,.03),0,-.65,.0));add('arm','gear',T(rbox(.03,.08,.06,.012),-.055,-.64,.02));
+ add('arm','armour',T(sph(.115,12,8),0,-.02,0,0,0,0,1,.82,1.08));add('arm','suit',T(cyl(.076,.064,.3,12),0,-.17,0));
+ add('arm','armour',T(rbox(.09,.095,.05,.02),0,-.33,-.055,.15)); /* armoured elbow pad */
+ add('arm','gear',T(sph(.07,10,8),0,-.335,0,0,0,0,1,.9,1.1));add('arm','suit',T(cyl(.066,.054,.25,12),0,-.46,0));
+ add('arm','armour',T(rbox(.092,.15,.092,.02),0,-.47,0));add('arm','metal',T(rbox(.055,.07,.03,.008),0,-.47,.048),'metal'); /* wrist comm gauntlet */
+ add('arm','gear',T(cyl(.06,.06,.04,12),0,-.575,0));
+ add('arm','gear',T(rbox(.1,.13,.1,.03),0,-.65,0));add('arm','gear',T(rbox(.03,.08,.06,.012),-.055,-.64,.02));
  G.parts=P;
  /* enemy rifle: built along +z (the way e.gun points), merged into one shape per colour */
  const gun=[];const gadd=(slot,g)=>gun.push({slot,g});
- gadd('black',T(rbox(.07,.1,.42,.015),0,0,.05));gadd('black',T(rbox(.05,.06,.3,.012),0,.012,.36));gadd('metal',T(cyl(.016,.016,.24,8),0,.012,.62,Math.PI/2));
- gadd('black',T(cyl(.024,.024,.06,8),0,.012,.75,Math.PI/2));gadd('gear',T(rbox(.06,.16,.08,.015),0,-.1,.1,-.25));gadd('black',T(rbox(.055,.13,.06,.015),0,-.08,-.1,.35));
- gadd('gear',T(rbox(.06,.09,.22,.02),0,-.01,-.28));gadd('black',T(rbox(.04,.05,.12,.012),0,.08,.05));gadd('black',T(rbox(.035,.02,.32,.006),0,.058,.2));
+ gadd('black',T(rbox(.07,.1,.42,.015),0,0,.05));gadd('black',T(rbox(.052,.064,.32,.012),0,.012,.36));gadd('metal',T(cyl(.016,.016,.26,8),0,.012,.63,Math.PI/2));
+ gadd('metal',T(cyl(.026,.024,.07,8),0,.012,.77,Math.PI/2));gadd('gear',T(rbox(.056,.17,.082,.015),0,-.1,.1,-.28));gadd('black',T(rbox(.055,.13,.06,.015),0,-.08,-.1,.35));
+ gadd('gear',T(rbox(.044,.085,.044,.012),0,-.045,.37,.18)); /* tactical foregrip */
+ gadd('gear',T(rbox(.06,.09,.24,.02),0,-.01,-.28));gadd('black',T(rbox(.048,.056,.13,.012),0,.082,.06));gadd('black',T(rbox(.035,.02,.34,.006),0,.058,.21));
  G.gun=gun;
 }
 /* colours per slot for one enemy type */

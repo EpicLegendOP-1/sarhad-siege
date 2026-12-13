@@ -1,17 +1,19 @@
-/* Sarhad Siege · weapon system: 10 weapons, viewmodels, hitscan, explosives */
+/* Sarhad Siege · weapon system: 14 weapons, viewmodels, hitscan, explosives */
 const WEAPONS=[
  {id:'ar',name:'Assault Rifle',type:'Assault rifle',slot:'pri',price:0,snd:'mid',dmg:12,head:1.25,cd:.1,mag:24,res:96,auto:1,spread:.014,reload:1.6,speed:1,kick:.012,drop:[50,150,.5],sight:{y:0.2,z:0.02},zoom:.75,info:'Full-auto all-rounder'},
- {id:'carbine',name:'Burst Carbine',type:'Burst rifle',slot:'pri',price:800,snd:'mid',dmg:15,head:1.4,cd:.38,burst:3,burstGap:.07,mag:24,res:96,spread:.009,reload:1.7,speed:1,kick:.014,drop:[60,150,.6],sight:{y:0.205,z:0},zoom:.75,info:'3-round bursts, very accurate'},
- {id:'shotgun',name:'Shotgun',type:'Shotgun',slot:'pri',price:1000,snd:'shotgun',dmg:8,pellets:10,head:1.5,cd:.75,mag:6,res:30,spread:.07,reload:2.1,speed:1,kick:.05,drop:[10,25,.35],sight:{y:0.135,z:0.05},zoom:.75,info:'10 pellets, brutal up close'},
- {id:'crossbow',name:'Crossbow',type:'Precision bow',slot:'pri',price:2000,snd:'bow',dmg:37.5,head:2,cd:.25,mag:1,res:29,spread:.02,adsSpread:0,reload:.42,scopeSens:.8,speed:1,kick:.02,scope:1,scopeZoom:.5,adsRate:22,drop:[999,999,1],info:'Instant bolt, fast scope, big headshot zone'},
- {id:'sniper',name:'Sniper',type:'Sniper',slot:'pri',price:3000,snd:'sniper',dmg:50,head:3,cd:1.08,scopeSens:.667,mag:4,res:20,spread:.05,adsSpread:0,reload:3,speed:.8,kick:.06,scope:1,scopeZoom:.33,adsRate:11,drop:[999,999,1],info:'Quick scope, big headshot zone, 150 headshot, -20% speed'},
- {id:'gl',name:'Grenade Launcher',type:'Heavy explosive',slot:'pri',price:3600,snd:'launcher',dmg:90,radius:4.5,proj:'grenade',cd:.9,mag:4,res:12,spread:0,reload:2.6,speed:.9,kick:.05,drop:[999,999,1],sight:{y:0.195,z:0.02},zoom:.75,info:'Lobbed grenades, splash damage'},
- {id:'pistol',name:'Pistol',type:'Pistol',slot:'sec',price:0,snd:'light',dmg:16,head:1.5,cd:.2,mag:13,res:52,spread:.01,reload:1.2,speed:1,kick:.015,equip:.4,drop:[40,80,.6],sight:{y:0.1,z:-0.02,ay:.138},zoom:.75,info:'Quick to draw'},
- {id:'revolver',name:'Revolver',type:'Hand cannon',slot:'sec',price:2000,snd:'heavy',dmg:30,head:5/3,cd:.5,mag:6,res:30,spread:.012,reload:2,speed:1,kick:.05,equip:.5,drop:[40,90,.6],noAds:true,fan:{gap:.24,dmg:20,head:2,spread:.03,kick:.025},info:'Right click: fan the hammer, 6 fast shots'},
- {id:'smg',name:'SMG',type:'Machine pistol',slot:'sec',price:1600,snd:'light',dmg:8.5,head:1.41,cd:.065,mag:30,res:120,auto:1,spread:.035,reload:1.5,speed:1,kick:.007,equip:.45,drop:[20,50,.5],sight:{y:0.175,z:0,ay:.213},zoom:.75,info:'Very fast fire, wide spread'},
- {id:'spray',name:'Spray',type:'Burst sidearm',slot:'sec',price:900,snd:'light',dmg:8,head:1.5,cd:.5,burst:3,burstGap:.06,mag:18,res:72,spread:.018,reload:1.4,speed:1.05,kick:.01,equip:.45,pierce:1,drop:[15,35,.5],sight:{y:0.105,z:-0.04,ay:.143},zoom:.75,info:'Armor-piercing bursts · +5% speed · fast equip'},
- {id:'flare',name:'Flare Gun',type:'Fire projectile',slot:'sec',price:1200,snd:'flare',dmg:15,proj:'flare',cd:.4,mag:1,res:8,spread:0,reload:1.4,speed:1.1,kick:.03,equip:.45,drop:[999,999,1],info:'Fire zone 50/s + 3 s burn · +10% speed'},
- {id:'daggers',name:'Daggers',type:'Throwing knives',slot:'sec',price:2200,snd:'throw',dmg:20,head:1.5,proj:'dagger',burst:2,burstGap:.09,cd:.45,mag:12,res:48,spread:0,reload:1.1,speed:1.1,kick:.01,equip:.35,airJump:1,drop:[999,999,1],zoom:.8,info:'Throws 2 · +1 double jump · +10% speed'},
+ {id:'carbine',name:'Burst Rifle',type:'Burst rifle',slot:'pri',price:3000,snd:'mid',dmg:15,head:1.4,cd:.38,burst:3,burstGap:.07,mag:24,res:96,spread:.009,reload:1.7,speed:1,kick:.014,drop:[60,150,.6],sight:{y:0.205,z:0},zoom:.75,info:'3-round bursts, very accurate'},
+ {id:'shotgun',name:'Shotgun',type:'Shotgun',slot:'pri',price:3500,snd:'shotgun',dmg:8,pellets:10,head:1.5,cd:.75,mag:6,res:30,spread:.07,reload:2.1,speed:1,kick:.05,drop:[10,25,.35],sight:{y:0.135,z:0.05},zoom:.75,info:'10 pellets, brutal up close'},
+ {id:'crossbow',name:'Crossbow',type:'Precision bow',slot:'pri',price:6700,snd:'bow',dmg:37.5,head:2,cd:.25,mag:1,res:29,spread:.02,adsSpread:0,reload:.42,scopeSens:.8,speed:1,kick:.02,scope:1,scopeZoom:.5,adsRate:22,drop:[999,999,1],info:'Instant bolt, fast scope, big headshot zone'},
+ {id:'sniper',name:'Sniper',type:'Sniper',slot:'pri',price:7500,snd:'sniper',dmg:50,head:3,cd:1.08,scopeSens:.667,mag:4,res:20,spread:.05,adsSpread:0,reload:3,speed:.8,kick:.06,scope:1,scopeZoom:.33,adsRate:11,drop:[999,999,1],info:'Quick scope, big headshot zone, 150 headshot, -20% speed'},
+ {id:'wildcat',name:'Wildcat',type:'Compact SMG',slot:'pri',price:10000,snd:'wildcat',dmg:10,head:1.5,cd:.046,climb:.0035,mag:32,res:128,auto:1,spread:.026,adsSpread:.012,reload:1.55,speed:1.12,kick:.011,drop:[22,55,.6],sight:{y:0.17,z:0.01},zoom:.78,info:'Extremely fast fire, the aim climbs as you shoot · +12% speed'},
+ {id:'gl',name:'Grenade Launcher',type:'Legendary launcher',rarity:'legendary',slot:'pri',price:45000,snd:'launcher',dmg:100,tiers:[100,50,30],radius:5,proj:'grenade',cd:.6,mag:6,res:30,spread:0,reload:2.4,speed:.95,kick:.05,blastJump:1,drop:[999,999,1],sight:{y:0.195,z:0.02},zoom:.75,info:'Legendary · 100 direct hit, 50 close, 30 at the edge · blast yourself into the air'},
+ {id:'pistol',name:'Pistol',type:'Pistol',slot:'sec',price:0,snd:'light',dmg:16,head:1.5,cd:.2,mag:13,res:52,spread:.01,reload:1.2,speed:1,kick:.015,equip:.4,drop:[40,80,.6],sight:{y:0.1,z:-0.02},zoom:.75,info:'Quick to draw'},
+ {id:'revolver',name:'Revolver',type:'Hand cannon',slot:'sec',price:5000,snd:'heavy',dmg:30,head:5/3,cd:.5,mag:6,res:30,spread:.012,reload:2,speed:1,kick:.05,equip:.5,drop:[40,90,.6],noAds:true,fan:{gap:.24,dmg:20,head:2,spread:.03,kick:.025},info:'Right click: fan the hammer, 6 fast shots'},
+ {id:'smg',name:'SMG',type:'Machine pistol',slot:'sec',price:6700,snd:'light',dmg:8,head:1.41,cd:.065,mag:30,res:120,auto:1,spread:.035,reload:1.5,speed:1,kick:.009,equip:.45,drop:[20,50,.5],sight:{y:0.175,z:0},zoom:.75,info:'Very fast fire, wide spread'},
+ {id:'spray',name:'Spray',type:'Burst sidearm',slot:'sec',price:1000,snd:'light',dmg:8,head:1.5,cd:.5,burst:3,burstGap:.06,mag:18,res:72,spread:.018,reload:1.4,speed:1.05,kick:.01,equip:.45,pierce:1,drop:[15,35,.5],sight:{y:0.105,z:-0.04},zoom:.75,info:'Armor-piercing bursts · +5% speed · fast equip'},
+ {id:'flare',name:'Flare Gun',type:'Fire projectile',slot:'sec',price:3000,snd:'flare',dmg:45,proj:'flare',cd:.42,mag:1,res:3,fixedRes:1,spread:0,reload:.95,speed:1.1,kick:.03,equip:0,drop:[999,999,1],info:'1/3 fire launcher · 20/0.5 s in fire (30 s) + 2–3 s burn (1/0.1 s)'},
+ {id:'daggers',name:'Daggers',type:'Throwing knives',slot:'sec',price:4500,snd:'throw',dmg:20,head:1.5,proj:'dagger',burst:2,burstGap:.09,cd:.45,mag:12,res:48,spread:0,reload:1.1,speed:1.1,kick:.01,equip:0,airJump:1,drop:[999,999,1],zoom:.8,info:'Throws 2 · double jump while held · +10% speed'},
+ {id:'energy',name:'Energy Pistols',type:'Legendary twin pistols',rarity:'legendary',slot:'sec',price:40000,snd:'energy',dmg:15,head:1.6,cd:.1,mag:1,res:0,fixedRes:1,infinite:1,heat:.045,cool:.55,vent:1.3,auto:1,dual:1,adsDot:1,spread:.006,adsSpread:.002,reload:1.3,speed:1.1,kick:.007,equip:.35,beam:0x46e8ff,drop:[999,999,1],zoom:.82,info:'Legendary · instant light beams, never run out of ammo · overheats if you hold fire too long · red dot when aiming · +10% speed'},
 ];
 WEAPONS.forEach(w=>{w.pellets=w.pellets||1});
 const W=id=>WEAPONS.find(w=>w.id===id)||WEAPONS[0];
@@ -65,8 +67,11 @@ function rebuildTargets(){hitTargets=[];for(const e of ENEMIES)for(const h of e.
 const PPROJ=[];
 function camBasis(){camera.updateMatrixWorld();const q=camera.getWorldQuaternion(new THREE.Quaternion());return{o:new V3().setFromMatrixPosition(camera.matrixWorld),f:new V3(0,0,-1).applyQuaternion(q),r:new V3(1,0,0).applyQuaternion(q),u:new V3(0,1,0).applyQuaternion(q)}}
 function shootOnce(w){
- const st=P.ammo[w.id];if(st.mag<=0)return false;st.mag--;
- P.recoil=Math.min(1.4,P.recoil+(w.kick*25));P.kick+=w.kick*(P.adsK>.5?.6:1);P.kickYaw+=rand(-1,1)*w.kick*.35;
+ const st=P.ammo[w.id];if(st.mag<=0)return false;
+ if(w.infinite){if(P.vent>0)return false;P.heat=Math.min(1,(P.heat||0)+w.heat);if(P.heat>=1){P.vent=w.vent;P.burstLeft=0;SFX.empty()}}else st.mag--;
+ if(w.dual){P.dualSide=P.dualSide?0:1;const fl=VM[w.id].userData.flash;if(fl.userData.x===undefined)fl.userData.x=Math.abs(fl.position.x)||.16;fl.position.x=(P.dualSide?-1:1)*fl.userData.x}
+ P.recoil=Math.min(1.4,P.recoil+(w.kick*25));
+ if(w.climb)pitchO.rotation.x=Math.min(1.5,pitchO.rotation.x+w.climb*(P.adsK>.5?.75:1)); /* the aim climbs a little with each shot */P.kick+=w.kick*(P.adsK>.5?.6:1);P.kickYaw+=rand(-1,1)*w.kick*.35;
  SFX.gun(w.snd);VM[w.id].userData.flash.visible=true;P.flashT=0;vmLight.intensity=2.5;
  const cb=camBasis(),muzzle=new V3().setFromMatrixPosition(VM[w.id].userData.flash.matrixWorld);
  if(w.proj){launchProj(w,cb,muzzle);return true}
@@ -75,7 +80,7 @@ function shootOnce(w){
  for(let i=0;i<w.pellets;i++){
   const d=cb.f.clone().addScaledVector(cb.r,rand(-1,1)*spread).addScaledVector(cb.u,rand(-1,1)*spread).normalize();
   RC.set(cb.o,d);let h=RC.intersectObjects(hitTargets,false)[0];h=headAssist(cb.o,d,h,w);const end=h?h.point:cb.o.clone().addScaledVector(d,120);
-  if(i<3)tracer(muzzle,end);if(!h)continue;
+  if(i<3){if(w.beam)beam(muzzle,end,w.beam);else tracer(muzzle,end)}if(!h)continue;
   const e=h.object.userData.enemy;
   if(e&&e.alive){let dmg=w.dmg;const dist=h.distance;if(dist>w.drop[0])dmg*=lerp(1,w.drop[2],clamp((dist-w.drop[0])/(w.drop[1]-w.drop[0]),0,1));
    const isHead=!!h.object.userData.head;if(isHead)dmg*=w.head;if(e.boss&&!w.pierce&&!(isHead&&w.scope))dmg*=.75;hitAny=true;head=head||isHead;if(damageEnemy(e,dmg,isHead))killed=true;spark(h.point,0xff6a4a,2)}
@@ -84,41 +89,125 @@ function shootOnce(w){
  if(hitAny){hitmark(head,killed);head?SFX.head():SFX.hit()}
  return true;
 }
+/* energy beam: a bright core line plus a soft glow line, gone in a blink */
+function beam(a,b,c){const g=new THREE.BufferGeometry().setFromPoints([a,b]);const m1=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:1}),m2=new THREE.LineBasicMaterial({color:c,transparent:true,opacity:.75,blending:THREE.AdditiveBlending});
+ const l1=new THREE.Line(g,m1),l2=new THREE.Line(g,m2);l2.scale.setScalar(1);scene.add(l1,l2);spark(b,c,1);
+ FX.push({o:l1,t:.07,kill(){scene.remove(l1);scene.remove(l2);g.dispose();m1.dispose();m2.dispose()}})}
 const FIRES=[];
+const FLAME_TEX=canvasTex(64,(c,s)=>{
+ const g=c.createRadialGradient(s*.5,s*.72,1,s*.5,s*.52,s*.46);
+ g.addColorStop(0,'rgba(255,210,110,.9)');g.addColorStop(.38,'rgba(255,115,28,.55)');g.addColorStop(.72,'rgba(220,45,8,.22)');g.addColorStop(1,'rgba(180,20,0,0)');
+ c.fillStyle=g;c.beginPath();c.moveTo(s*.5,s*.04);c.bezierCurveTo(s*.82,s*.36,s*.86,s*.78,s*.5,s*.96);c.bezierCurveTo(s*.14,s*.78,s*.18,s*.36,s*.5,s*.04);c.fill();
+});
+const EMBER_TEX=canvasTex(32,(c,s)=>{const g=c.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);g.addColorStop(0,'rgba(255,235,170,.95)');g.addColorStop(.45,'rgba(255,120,24,.55)');g.addColorStop(1,'rgba(255,40,0,0)');c.fillStyle=g;c.fillRect(0,0,s,s)});
+const FIRE_POOL_TEX=canvasTex(128,(c,s)=>{const g=c.createRadialGradient(s/2,s/2,2,s/2,s/2,s/2);g.addColorStop(0,'rgba(255,105,22,.32)');g.addColorStop(.5,'rgba(170,45,10,.14)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,s,s)});
+const FIRE_POOL_G=new THREE.PlaneGeometry(1,1);FIRE_POOL_G.rotateX(-Math.PI/2);
+const FLARE_DUR=30,FLARE_RAD=4.2,FLARE_TICK_DMG=20,FLARE_TICK_MS=.5,FLARE_BURN_SHORT=2,FLARE_BURN_LONG=3,FLARE_BURN_DMG=1,FLARE_BURN_STEP=.1;
 function launchProj(w,cb,muzzle){
  const d=cb.f.clone();const g=new THREE.Group();let speed=30,grav=14;
  if(w.proj==='grenade'){d.addScaledVector(cb.u,.06).normalize();g.add(mesh(SPH,0x2f3539,.09,.09,.13,false));g.add(glowSprite(0xff5a2a,.5))}
  if(w.proj==='dagger'){speed=48;grav=5;const b=new THREE.Mesh(BOXG,gmat(0xd5dbe0,'metal'));b.scale.set(.03,.012,.32);g.add(b);const h=new THREE.Mesh(BOXG,gmat(0x2a2420,'poly'));h.scale.set(.04,.04,.12);h.position.z=.2;g.add(h);g.add(glowSprite(0xcfe8ff,.25));
   if(P.burstLeft>0)d.applyAxisAngle(cb.u,.012)}
- if(w.proj==='flare'){speed=34;grav=9;g.add(mesh(SPH,mat(0xffd0a0,1),.07,.07,.07,false));g.add(glowSprite(0xff4a1a,1.4))}
+ if(w.proj==='flare'){speed=36;grav=8.5;g.add(mesh(SPH,mat(0xfff0b0,1),.08,.08,.08,false));const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:FLAME_TEX,color:0xff7a20,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.65}));fl.scale.setScalar(1.4);g.add(fl)}
  g.position.copy(w.proj==='dagger'?cb.o.clone().addScaledVector(cb.f,.4).addScaledVector(cb.u,-.12):muzzle);g.lookAt(g.position.clone().add(d));scene.add(g);
  PPROJ.push({g,v:d.multiplyScalar(speed),t:4,kind:w.proj,grav,w});
 }
 function projHit(p,q,e){
- if(p.kind==='grenade'){explode(q.clone(),p.w.radius,p.w.dmg,true);return}
- if(p.kind==='flare'){if(e){damageEnemy(e,p.w.dmg,false);e.burn=3;hitmark(false,!e.alive)}fireZone(q.x,q.z);return}
+ if(p.kind==='grenade'){explode(q.clone(),p.w.radius,p.w.dmg,true,{direct:e,tiers:p.w.tiers,jump:p.w.blastJump});return}
+ if(p.kind==='flare'){if(e){damageEnemy(e,p.w.dmg,false);e.burn=Math.max(e.burn||0,FLARE_BURN_LONG);hitmark(false,!e.alive)}fireZone(q.x,q.z);return}
  if(p.kind==='dagger'){if(e){const head=q.y>e.g.position.y+e.height*.76;const killed=damageEnemy(e,p.w.dmg*(head?p.w.head:1),head);hitmark(head,killed);head?SFX.head():SFX.hit();spark(q,0xff6a4a,2)}else spark(q,0xe0e8f0,2)}
 }
-function fireZone(x,z){x=clamp(x,-MAP.bx+.5,MAP.bx-.5);z=clamp(z,-MAP.bz+.5,MAP.bz-.5);const r=3.2,g=new THREE.Group();g.position.set(x,0,z);
- for(let i=0;i<7;i++){const s=glowSprite(i%2?0xff7a1a:0xff3a0a,rand(1.6,2.6));s.position.set(rand(-r,r)*.7,rand(.3,1),rand(-r,r)*.7);g.add(s)}
- const ring=new THREE.Mesh(RING,new THREE.MeshBasicMaterial({color:0xff5a1a,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.05;ring.scale.setScalar(r);g.add(ring);
- scene.add(g);FIRES.push({g,x,z,r,t:4});SFX.boom();
+function fireZone(x,z,visualOnly){
+ x=clamp(x,-MAP.bx+.5,MAP.bx-.5);z=clamp(z,-MAP.bz+.5,MAP.bz-.5);
+ const r=FLARE_RAD,g=new THREE.Group();g.position.set(x,0,z);
+ const poolM=new THREE.MeshBasicMaterial({map:FIRE_POOL_TEX,transparent:true,opacity:.35,depthWrite:false});
+ const pool=new THREE.Mesh(FIRE_POOL_G,poolM);pool.position.y=.04;pool.scale.setScalar(r*2.05);g.add(pool);
+ const flames=[],embers=[],cols=[0xff9a28,0xff6818,0xff4810,0xffb84a];
+ const fCount=SETTINGS.gfx==='low'?10:16,eCount=SETTINGS.gfx==='low'?5:10;
+ for(let i=0;i<fCount;i++){
+  const ang=i/fCount*Math.PI*2+rand(-.3,.3),dist=Math.sqrt(Math.random())*r*.85;
+  const bx=Math.cos(ang)*dist,bz=Math.sin(ang)*dist,sc=rand(1.1,1.9),maxH=rand(2.2,3.4);
+  const m=new THREE.SpriteMaterial({map:FLAME_TEX,color:cols[i%cols.length],blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.22});
+  const sp=new THREE.Sprite(m);sp.position.set(bx,rand(.15,maxH),bz);sp.scale.set(sc*.65,sc,1);g.add(sp);
+  flames.push({sp,bx,bz,s:sc,vy:rand(1.3,2.2),maxH,ph:rand(0,6.28)});
+ }
+ for(let i=0;i<eCount;i++){
+  const m=new THREE.SpriteMaterial({map:EMBER_TEX,color:i%2?0xffcc5a:0xff6a18,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.45});
+  const sp=new THREE.Sprite(m);const bx=rand(-r,r)*.78,bz=rand(-r,r)*.78,sc=rand(.1,.22);
+  sp.position.set(bx,rand(.2,3.2),bz);sp.scale.setScalar(sc);g.add(sp);
+  embers.push({sp,bx,bz,vy:rand(1.1,2.2),ph:rand(0,6.28),s:sc});
+ }
+ let light=null;
+ if(SETTINGS.gfx!=='low'&&FIRES.filter(f=>f.light).length<3){light=new THREE.PointLight(0xff6818,1.1,r*2.8);light.position.set(0,1.2,0);g.add(light)}
+ spark(new V3(x,.5,z),0xff9428,5);
+ scene.add(g);FIRES.push({g,x,z,r,t:FLARE_DUR,T:FLARE_DUR,flames,embers,pool,light,visual:!!visualOnly});SFX.boom();
+}
+function disposeFire(f){
+ scene.remove(f.g);
+ f.g.traverse(o=>{if(o.material&&o.material.dispose)o.material.dispose()});
 }
 function updatePlayerProjectiles(dt){
+ const now=performance.now()*.001;
  for(let i=PPROJ.length-1;i>=0;i--){const p=PPROJ[i],q=p.g.position;p.v.y-=p.grav*dt;q.addScaledVector(p.v,dt);p.t-=dt;p.g.lookAt(q.clone().add(p.v));
+  if(p.kind==='flare'&&Math.random()<dt*34)spark(q,Math.random()<.5?0xffc44a:0xff4e12,1);
   let hit=p.t<=0||q.y<=.05||pointInSolid(q)||Math.abs(q.x)>MAP.bx||Math.abs(q.z)>MAP.bz,he=null;
   if(!hit)for(const e of ENEMIES){const c=e.g.position,r=e.radius+.25;if(Math.hypot(q.x-c.x,q.z-c.z)<r&&q.y>c.y-.2&&q.y<c.y+e.height){hit=true;he=e;break}}
   if(hit){projHit(p,q.clone().setY(Math.max(q.y,.05)),he);scene.remove(p.g);PPROJ.splice(i,1)}}
- for(let i=FIRES.length-1;i>=0;i--){const f=FIRES[i];f.t-=dt;for(const s of f.g.children)if(s.isSprite){s.position.y+=dt*.8;if(s.position.y>1.6)s.position.y=.2;s.material.opacity=Math.min(1,f.t)}
-  for(const e of ENEMIES.slice()){const c=e.g.position;if(c.y<2&&Math.hypot(c.x-f.x,c.z-f.z)<f.r+e.radius){e.burn=3;damageEnemy(e,50*dt,false)}}
-  if(f.t<=0){scene.remove(f.g);FIRES.splice(i,1)}}
- for(const e of ENEMIES.slice())if(e.burn>0){e.burn-=dt;damageEnemy(e,10*dt,false);if(Math.random()<dt*8)spark(e.g.position.clone().setY(e.g.position.y+rand(.3,e.height)),0xff7a1a,1)}
+ const inFireSet=new Set();
+ for(let i=FIRES.length-1;i>=0;i--){const f=FIRES[i];f.t-=dt;
+  const fade=clamp(f.t/2.5,0,1),pulse=.86+.14*Math.sin(now*7+f.x);
+  if(f.pool)f.pool.material.opacity=.32*fade*pulse;
+  if(f.light)f.light.intensity=(.95+.35*Math.sin(now*14+f.x*3))*fade;
+  if(f.flames)for(const fl of f.flames){
+   fl.sp.position.y+=fl.vy*dt;
+   if(fl.sp.position.y>fl.maxH)fl.sp.position.y=.12;
+   const k=clamp(fl.sp.position.y/fl.maxH,0,1);
+   const env=Math.sin(k*Math.PI); /* soft fade-in at bottom, rises upward, fades almost invisible at top */
+   const w=fl.s*(.55+.35*(1-k)),h=fl.s*(.85+.75*k);
+   fl.sp.scale.set(w,h,1);
+   fl.sp.position.x=fl.bx+Math.sin(now*4+fl.ph+fl.sp.position.y*1.4)*.24;
+   fl.sp.position.z=fl.bz+Math.cos(now*3.6+fl.ph+fl.sp.position.y*1.4)*.24;
+   fl.sp.material.opacity=.24*env*fade;
+  }
+  if(f.embers)for(const em of f.embers){
+   em.sp.position.y+=em.vy*dt;if(em.sp.position.y>3.4)em.sp.position.y=.18;
+   const life=1-em.sp.position.y/3.4;
+   em.sp.position.x=em.bx+Math.sin(now*3.2+em.ph+em.sp.position.y)*.32;
+   em.sp.position.z=em.bz+Math.cos(now*2.8+em.ph+em.sp.position.y)*.32;
+   em.sp.material.opacity=.48*Math.min(1,life*1.6)*fade;
+  }
+  if(!f.visual)for(const e of ENEMIES.slice()){const c=e.g.position;if(c.y<2.4&&Math.hypot(c.x-f.x,c.z-f.z)<f.r+e.radius)inFireSet.add(e)}
+  if(f.t<=0){disposeFire(f);FIRES.splice(i,1)}}
+ /* fire damage: 20 dmg every 500 ms while inside fire; stepping out burns 2 s (<500 ms in fire) or 3 s (>=500 ms) at 1 dmg every 100 ms */
+ for(const e of ENEMIES.slice()){
+  if(inFireSet.has(e)){
+   e.inFireT=(e.inFireT||0)+dt;
+   e.fireTick=(e.fireTick||0)+dt;
+   e.burn=Math.max(e.burn||0,e.inFireT>=FLARE_TICK_MS?FLARE_BURN_LONG:FLARE_BURN_SHORT);
+   e.burnTick=0;
+   while(e.fireTick>=FLARE_TICK_MS){e.fireTick-=FLARE_TICK_MS;if(e.alive)damageEnemy(e,FLARE_TICK_DMG,false)}
+   if(Math.random()<dt*10)spark(e.g.position.clone().setY(e.g.position.y+rand(.3,e.height)),0xffa830,1);
+  }else{
+   e.inFireT=0;e.fireTick=0;
+   if(e.burn>0){
+    e.burn=Math.max(0,e.burn-dt);
+    e.burnTick=(e.burnTick||0)+dt;
+    while(e.burnTick>=FLARE_BURN_STEP){e.burnTick-=FLARE_BURN_STEP;if(e.alive)damageEnemy(e,FLARE_BURN_DMG,false)}
+    if(Math.random()<dt*8)spark(e.g.position.clone().setY(e.g.position.y+rand(.3,e.height)),Math.random()<.5?0xffb830:0xff5510,1);
+   }else e.burnTick=0;
+  }
+ }
 }
-function explode(p,r,dmg,fromPlayer){
+function explode(p,r,dmg,fromPlayer,o){
  SFX.boom();const s=glowSprite(0xff8a3a,1);s.position.copy(p).setY(Math.max(p.y,.6));scene.add(s);FX.push({o:s,t:.45,T:.45,r:r*2.4,grow:1,kill(){scene.remove(s);s.material.dispose()}});
  debris(p.clone().setY(.3),0x6a5a48,8);
  const pd=Math.hypot(p.x-P.pos.x,p.y-(P.pos.y+.9),p.z-P.pos.z);P.shake=Math.max(P.shake,clamp(1-pd/25,0,1)*.6);
- if(fromPlayer){let k=0;for(const e of ENEMIES.slice()){const c=e.g.position,d=Math.hypot(p.x-c.x,p.z-c.z)-e.radius;if(d<r&&Math.abs(p.y-(c.y+e.height/2))<r+e.height/2){if(damageEnemy(e,dmg*(1-clamp(d,0,r)/r*.6),false))k++;hitmark(false,k>0)}}}
+ if(fromPlayer){let k=0;const T=o&&o.tiers;for(const e of ENEMIES.slice()){const c=e.g.position,d=Math.hypot(p.x-c.x,p.z-c.z)-e.radius;if(e===(o&&o.direct)||d<r&&Math.abs(p.y-(c.y+e.height/2))<r+e.height/2){
+   /* tiered launcher damage: direct hit, close, edge of the blast */
+   const dd=T?(e===o.direct?T[0]:d<r*.45?T[1]:T[2]):dmg*(1-clamp(d,0,r)/r*.6);dnRed=!!(T&&e===o.direct);const kd=damageEnemy(e,dd,false);dnRed=false;if(kd)k++;hitmark(false,k>0)}}
+  /* blast jump: your own launcher blast throws you away from it (no self damage) */
+  if(o&&o.jump){const bx=P.pos.x-p.x,by=P.pos.y+.6-p.y,bz=P.pos.z-p.z,bd=Math.hypot(bx,by,bz),R=r*1.05;
+   if(bd<R){const f=1-bd/R*.55,h=Math.hypot(bx,bz)||1,side=Math.min(1,h/R*1.6);P.vy=Math.max(P.vy,7+9*f);P.ground=false;P.vel.x+=bx/h*9*f*side;P.vel.z+=bz/h*9*f*side;P.slide=0;P.shake=Math.max(P.shake,.5)}}}
  else if(pd<r)hurtPlayer(dmg*(1-pd/r*.6),p);
 }
 /* generous headshot zone: a sphere around each head, bigger for Sniper and Crossbow */
@@ -131,7 +220,7 @@ function headAssist(o,d,h,w){
 }
 /* spare ammo: upgrade levels raise the reserve cap; a refill can be bought mid-match */
 const AMMO_REFILL=670,AMMO_UP=[2000,4000];
-const resMax=w=>Math.round(w.res*(1+.5*((AUTH.save&&AUTH.save.ammoLvl)||0)));
+const resMax=w=>w.fixedRes?w.res:Math.round(w.res*(1+.5*((AUTH.save&&AUTH.save.ammoLvl)||0)));
 function cashAvail(){return AUTH.save.cash+(MATCH.state!=='done'?MATCH.cash:0)}
 function spend(n){if(cashAvail()<n)return false;const fromMatch=Math.min(MATCH.cash,n);MATCH.cash-=fromMatch;AUTH.save.cash-=n-fromMatch;AUTH.persist();return true}
 function buyAmmo(){
