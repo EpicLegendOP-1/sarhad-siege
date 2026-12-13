@@ -38,11 +38,13 @@ const MM={
 const CHAIN_T=canvasTex(64,(c,s)=>{c.fillStyle='#2a2d31';c.fillRect(0,0,s,s);for(let i=0;i<8;i++){c.fillStyle=i%2?'#c9d1d8':'#7d868e';c.fillRect(0,i*s/8,s,s/16)}});
 CHAIN_T.wrapS=CHAIN_T.wrapT=THREE.RepeatWrapping;CHAIN_T.repeat.set(1,6);
 MM.chain=S_(0xffffff,.9,.3,{map:CHAIN_T});
-/* brick: red clay with pale mortar edges and a little grain */
-const BRICK_T=canvasTex(128,(c,s)=>{c.fillStyle='#d9d0bf';c.fillRect(0,0,s,s);c.fillStyle='#b9532f';c.fillRect(s*.05,s*.07,s*.9,s*.86);const r=gRand(5);
- for(let i=0;i<220;i++){c.fillStyle='rgba('+(120+r()*80|0)+','+(40+r()*30|0)+','+(20+r()*20|0)+','+(.15+r()*.25)+')';c.fillRect(s*(.05+r()*.88),s*(.07+r()*.84),2+r()*5,2+r()*4)}
- c.fillStyle='rgba(255,255,255,.12)';c.fillRect(s*.05,s*.07,s*.9,s*.06)});
-MM.brick=S_(0xffffff,0,.85,{map:BRICK_T});
+/* colourful building block texture: bright white base with clean bevel & stud highlights so instanceColor pops vibrantly */
+const BRICK_T=canvasTex(128,(c,s)=>{c.fillStyle='#ffffff';c.fillRect(0,0,s,s);
+ c.fillStyle='rgba(0,0,0,.22)';c.fillRect(0,0,s,s*.07);c.fillRect(0,s*.93,s,s*.07);c.fillRect(0,0,s*.05,s);c.fillRect(s*.95,0,s*.05,s);
+ c.fillStyle='rgba(255,255,255,.32)';c.fillRect(s*.06,s*.08,s*.88,s*.09);
+ c.fillStyle='rgba(0,0,0,.1)';c.fillRect(s*.06,s*.83,s*.88,s*.09);
+ c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=3;c.strokeRect(s*.14,s*.22,s*.72,s*.56)});
+MM.brick=S_(0xffffff,0,.55,{map:BRICK_T});
 /* katana grip: diamond wrap pattern */
 const WRAP_T=canvasTex(64,(c,s)=>{c.fillStyle='#d9a441';c.fillRect(0,0,s,s);c.fillStyle='#1d1a24';for(let k=-1;k<3;k++){c.beginPath();c.moveTo(s/2,k*s/2);c.lineTo(s,k*s/2+s/4);c.lineTo(s/2,k*s/2+s/2);c.lineTo(0,k*s/2+s/4);c.fill()}});
 WRAP_T.wrapS=WRAP_T.wrapT=THREE.RepeatWrapping;WRAP_T.repeat.set(3,5);
@@ -132,9 +134,11 @@ B.trowel=M=>{const S=M.S;
  A(S,g,MM.steel);
  const gl=new THREE.Shape();gl.moveTo(-.006,0);gl.lineTo(.006,0);gl.lineTo(.0015,.23);gl.lineTo(-.0015,.23);const g2=new THREE.ShapeGeometry(gl);g2.translate(0,.135,-.0865);A(S,g2,MM.gold);
  const g3=g2.clone();g3.rotateY(Math.PI);g3.translate(0,0,-.0115);A(S,g3,MM.gold);
- /* the brick in the left hand */
+ /* colourful building block stack in the left hand */
  const br=new THREE.Group();M.root.add(br);M.parts.brick=br;
- A(br,rbx(.11,.06,.22,0,0,0,.008),MM.brick);A(br,bx(.112,.004,.224,0,-.018,0),MM.cream);
+ A(br,rbx(.11,.034,.22,0,-.016,0,.007),MM.red);
+ A(br,rbx(.11,.034,.22,0,.018,0,.007),MM.blue);
+ A(br,rbx(.05,.022,.05,-.025,.042,-.05,.006),MM.yellow);A(br,rbx(.05,.022,.05,.025,.042,.05,.006),MM.green);
  const lh=H.hand('support',-1);lh.position.set(.0,-.06,.02);lh.rotation.set(.0,0,-.2);br.add(lh);M.hands.push(lh);
  addHand(M,'knife',1,V(0,0,0))};
 /* ---- Grenade: chunky pineapple shell, gold spoon and a pull ring ---- */
@@ -165,15 +169,17 @@ B.flash=M=>{const S=M.S;
  A(S,prof([[-.006,.088],[.01,.088],[.012,.094],[-.04,.05],[-.04,-.06],[-.033,-.06],[-.033,.046]],.014),MM.yellow);
  A(S,tor(.014,.0026,.02,.09,0,0,Math.PI/2,18),MM.steel);
  addHand(M,'knife',1,V(0,-.01,0))};
-/* ---- Satchel: taped explosive pack with a blinking light, and a clicker in the other hand ---- */
+/* ---- Satchel: 3-bar tactical charge pack with yellow caution band, blinking LED & glowing clicker ---- */
 B.satchel=M=>{const S=M.S;
- A(S,rbx(.05,.12,.17,.0,.0,-.09,.01),MM.olive);M.ledAt=V(0,.083,-.09);
- for(const z of[-.03,-.15])A(S,bx(.054,.124,.018,0,0,z),MM.black);
- A(S,rbx(.056,.03,.06,0,.065,-.09,.006),MM.black);
+ A(S,rbx(.054,.125,.175,.0,.0,-.09,.012),MM.olive);M.ledAt=V(0,.088,-.09);
+ A(S,bx(.058,.024,.178,0,-.022,-.09),MM.yellow);
+ for(const z of[-.035,-.09,-.145])A(S,bx(.056,.128,.014,0,0,z),MM.black);
+ A(S,rbx(.058,.032,.064,0,.068,-.09,.007),MM.black);
  for(const[a,b]of[[V(.01,.08,-.07),V(.02,.06,-.01)],[V(-.01,.08,-.07),V(-.015,.05,-.012)]])H.rod(S,a,b,.003,a.x>0?MM.red:MM.blue,6);
  addHand(M,'knife',1,V(0,0,.005));
  const det=new THREE.Group();M.root.add(det);M.parts.det=det;
- A(det,rbx(.04,.11,.03,0,0,0,.008),MM.black);A(det,cyl(.012,.012,.055,.07,0,0,12),MM.red);A(det,cyl(.003,.003,.055,.14,.012,.0,6),MM.dsteel);
+ A(det,rbx(.042,.115,.034,0,0,0,.008),MM.black);A(det,rbx(.045,.02,.036,0,-.03,0,.004),MM.yellow);
+ A(det,cyl(.014,.014,.055,.074,0,0,14),MM.glowR);A(det,cyl(.003,.003,.055,.15,.012,.0,6),MM.dsteel);
  const dl=H.hand('knife',-1);dl.position.set(0,-.01,.0);det.add(dl);M.hands.push(dl)};
 /* ---- Freeze Ray: white pistol-grip blaster with a frosty glowing coil and a coolant tank ---- */
 B.freeze=M=>{const S=M.S;
@@ -200,6 +206,7 @@ B.medkit=M=>{const S=M.S;
  const c=f.clone();c.scale.setScalar(.6);c.rotation.y=-Math.PI/2;c.position.set(-.2035,-.02,0);aft.push(c);
  const t=f.clone();t.scale.setScalar(.6);t.rotation.x=-Math.PI/2;t.position.set(-.065,.0595,0);const t2=t.clone();t2.position.x=-.155;aft.push(t,t2);
  for(const x of[-.196,-.024])A(S,rbx(.012,.14,.072,x,-.02,0,.004),MM.gold);
+ A(S,rbx(.14,.012,.074,-.11,.048,0,.004),MM.glowG); /* glowing medical status strip */
  A(S,cyl(.016,.016,-.06,.06,0,0,14),MM.black);
  H.rod(S,V(0,.06,0),V(-.025,.06,0),.01,MM.dsteel,8);H.rod(S,V(0,-.06,0),V(-.025,-.06,0),.01,MM.dsteel,8);
  const lid=new THREE.Group();S.add(lid);M.parts.lid=lid;
@@ -239,25 +246,30 @@ function animate(dt,w){const M=ITEMSET[w.id];if(!M)return;const r=M.root,p=POSE[
  let x=p[0]+Math.sin(P.bob)*.012*bk,y=p[1]-Math.abs(Math.cos(P.bob))*.014*bk+Math.sin(performance.now()*.0017)*.002,z=p[2],rx=p[3],ry=p[4],rz=p[5]+Math.sin(P.bob)*.02*bk;
  const spr=P.ground&&hs>7&&!on?1:0;AN.spr=mix(AN.spr||0,spr,Math.min(1,dt*8));x-=.03*AN.spr;y-=.04*AN.spr;rx+=.25*AN.spr*(w.melee?1:.4);
  if(P.slide>0){rz+=.25;y-=.03}
- /* equip: rise from below */
- if(AN.draw<AN.drawD){const e=1-ss(AN.draw/AN.drawD);y-=.28*e;rx-=.6*e;rz+=.4*e}
  const kind=on?AN.kind:'',id=w.id;
+ /* equip: snappy item-specific draw animations */
+ if(AN.draw<AN.drawD){const e=1-ss(AN.draw/AN.drawD);
+  if(id==='knife'){y-=.24*e;rx-=.8*e;rz+=Math.PI*2*e}
+  else if(id==='katana'){x+=.2*e;y-=.22*e;ry-=.9*e;rz+=.85*e}
+  else if(id==='scythe'){y-=.36*e;rx-=.7*e;ry+=.6*e}
+  else if(id==='chainsaw'){y-=.3*e;rx+=.35*e;x+=(Math.random()-.5)*.01*e}
+  else{y-=.28*e;rx-=.6*e;rz+=.4*e}}
  /* attacks */
- if(kind==='slash'){const a=ss(k/.35),b=ss((k-.35)/.65);x+=mix(.12*a,-.22,b)*(1-ss((k-.75)/.25));y+=.1*a-.12*b*(1-ss((k-.8)/.2));rz+=-1.1*a+1.9*b*(1-ss((k-.8)/.2));ry+=.5*a-1*b*(1-ss((k-.8)/.2));rx+=.4*a-.3*b*(1-ss((k-.8)/.2))}
- if(kind==='thrust'){const back=bump(k,0,.45),fw=bump(k,.35,.9);z+=.08*back-.32*fw;y+=.03*back;rx+=.25*back+.55*fw;x-=.1*fw}
- if(kind==='sweep'){const a=ss(k/.3),b=ss((k-.25)/.6),c=ss((k-.8)/.2);x+=.2*a-.5*b*(1-c);ry+=.6*a-1.6*b*(1-c);rz+=-.3*a+.5*b*(1-c);y+=.04*a}
- if(kind==='bash'){const a=ss(k/.3),b=bump(k,.25,.85);y+=.12*a*(1-b)-.05*b;rx+=-.9*a*(1-b)+.6*b;z-=.12*b}
- if(kind==='saw'){const b=bump(k,0,1);z-=.12*b;rx+=.1*b;x+=(Math.random()-.5)*.012*b}
- if(kind==='throw'){const a=ss(k/.35),b=bump(k,.3,.85);x+=.06*a*(1-b);y+=.1*a-.05*b;z+=.08*a-.34*b;rx+=-.5*a+.9*b}
- if(kind==='lob'){const b=bump(k,0,1);y-=.08*b;z-=.2*b;rx+=.6*b}
- if(kind==='build'){const b=bump(k,0,1);y+=.04*b;z-=.15*b;rx-=.4*b}
+ if(kind==='slash'){const a=ss(k/.3),b=ss((k-.3)/.7);x+=mix(.14*a,-.28,b)*(1-ss((k-.75)/.25));y+=.12*a-.15*b*(1-ss((k-.8)/.2));rz+=-1.25*a+2.2*b*(1-ss((k-.8)/.2));ry+=.55*a-1.15*b*(1-ss((k-.8)/.2));rx+=.45*a-.35*b*(1-ss((k-.8)/.2))}
+ if(kind==='thrust'){const back=bump(k,0,.42),fw=bump(k,.32,.92);z+=.1*back-.38*fw;y+=.04*back;rx+=.28*back+.62*fw;x-=.12*fw}
+ if(kind==='sweep'){const a=ss(k/.28),b=ss((k-.24)/.62),c=ss((k-.8)/.2);x+=.24*a-.58*b*(1-c);ry+=.7*a-1.85*b*(1-c);rz+=-.35*a+.65*b*(1-c);y+=.05*a}
+ if(kind==='bash'){const a=ss(k/.28),b=bump(k,.24,.88);y+=.15*a*(1-b)-.06*b;rx+=-1.05*a*(1-b)+.72*b;z-=.15*b}
+ if(kind==='saw'){const b=bump(k,0,1);z-=.16*b;rx+=.14*b;x+=(Math.random()-.5)*.016*b;y+=(Math.random()-.5)*.01*b}
+ if(kind==='throw'){const a=ss(k/.32),b=bump(k,.28,.88);x+=.07*a*(1-b);y+=.12*a-.06*b;z+=.1*a-.38*b;rx+=-.58*a+1.05*b;rz-=.25*a}
+ if(kind==='lob'){const b=bump(k,0,1);y-=.1*b;z-=.24*b;rx+=.72*b}
+ if(kind==='build'){const a=ss(k/.3),b=bump(k,.25,.9);y+=.1*a-.06*b;z+=.06*a-.26*b;rx+=-.5*a+.75*b;rz-=.2*b}
  if(kind==='deflect'){x-=.1;y+=.05;rz+=1.35;ry-=.5;rx+=.25}
- if(kind==='fire'){const b=bump(k,0,1);z+=.05*b;rx+=.12*b}
- if(kind==='det'){const b=bump(k,0,1);y+=.02*b}
+ if(kind==='fire'){const b=bump(k,0,1);z+=.08*b;rx+=.18*b}
+ if(kind==='det'){const b=bump(k,0,1);y+=.03*b;rz-=.12*b}
  /* hold states */
  if(id==='grenade'&&AN.hold>0){x+=.05;y+=.06;z+=.1;rx-=.4}
- if(id==='chainsaw'&&AN.rev>0){x+=(Math.random()-.5)*.006;y+=(Math.random()-.5)*.006;rx+=.1;z-=.05}
- if(id==='medkit'&&AN.hold>0){const h=AN.hold;x-=.12*ss(h*4);y+=.06*ss(h*4)+Math.sin(performance.now()*.012)*.004*ss(h*2);rx+=.3*ss(h*4);ry+=.3*ss(h*4)}
+ if(id==='chainsaw'&&AN.rev>0){x+=(Math.random()-.5)*.008;y+=(Math.random()-.5)*.008;rx+=.12;z-=.06}
+ if(id==='medkit'&&AN.hold>0){const h=AN.hold,kH=ss(h*4.5);x-=.15*kH;y+=.09*kH+Math.sin(performance.now()*.016)*.007*kH;z-=.06*kH;rx+=.35*kH;ry+=.42*kH}
  if(id==='katana'&&S.deflectT>0&&kind!=='deflect'){x-=.1;y+=.05;rz+=1.35;ry-=.5;rx+=.25}
  /* camera kick */
  x+=AN.shake*(Math.random()-.5)*.02;y+=AN.shake*(Math.random()-.5)*.02;AN.shake=Math.max(0,AN.shake-dt*6);
@@ -343,48 +355,70 @@ function feedback(killed,head,crit){hitmark(head||crit,killed);if(crit)sfx.crit(
 function hitFx(e,col){const p=e.g.position.clone();p.y+=Math.min(e.height*.6,1.3);spark(p,col||0xff6a4a,3)}
 
 /* ================= world effects ================= */
-/* --- bricks (Trowel walls): one instanced mesh for the look, hidden boxes for bullets and bodies --- */
-const BRICK={w:.8,h:.42,d:.42,hp:40};
-const BR_IM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),MM.brick,64);BR_IM.count=0;BR_IM.castShadow=true;BR_IM.receiveShadow=true;BR_IM.frustumCulled=false;
+/* --- colourful breakable block wall (Trowel): ~5.1 m tall x 5.25 m wide (between Juggernaut and Titan) --- */
+const BRICK={w:1.05,h:.85,d:.52,hp:60};
+const BLOCK_COLS=[0xff4545,0x3b8bff,0xffd22b,0x34d058,0xff8524,0xa855f7,0x1cd4d4,0xff5ca8];
+const BR_IM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),MM.brick,160);BR_IM.count=0;BR_IM.castShadow=true;BR_IM.receiveShadow=true;BR_IM.frustumCulled=false;
 const HIDE=new THREE.MeshBasicMaterial({visible:false});
 const BRICKS=[];let brickSeq=0;
 const _bm=new THREE.Matrix4(),_bq=new THREE.Quaternion(),_bs=V(1,1,1),_bc=new THREE.Color();
-function brickColor(i){const v=.82+((i*7919)%13)/13*.3;return _bc.setRGB(v,v*.92,v*.88)}
-function addBrick(b){/* b: {id,owner,x,y,z,ax (0: long side along x, 1: along z),fly:[x,y,z]} */
- b.hp=BRICK.hp;b.t=0;b.life=(W('trowel').brickLife||30);b.land=b.fly?.22+b.k*.035:0;b.from=b.fly?V(b.fly[0],b.fly[1],b.fly[2]):null;b.solid=null;
+function brickColor(b){return _bc.setHex(b.col||BLOCK_COLS[0])}
+function addBrick(b){/* b: {id,wid,owner,x,y,z,ax (0: long side along x, 1: along z),fly:[x,y,z]} */
+ b.hp=BRICK.hp;b.t=0;b.life=(W('trowel').brickLife||20);b.land=b.fly?.18+b.k*.018:0;b.from=b.fly?V(b.fly[0],b.fly[1],b.fly[2]):null;b.solid=null;
+ b.wid=b.wid||String(b.id||'').replace(/\d+$/,'');
+ b.col=b.col||BLOCK_COLS[Math.abs(((b.k||0)*3+Math.round(b.x*2+b.y*3+b.z*2)))%BLOCK_COLS.length];
  const sx=b.ax?BRICK.d:BRICK.w,sz=b.ax?BRICK.w:BRICK.d;b.sx=sx;b.sz=sz;
  const m=new THREE.Mesh(BOXG,HIDE);m.scale.set(sx,BRICK.h,sz);m.position.set(b.x,b.y+BRICK.h/2,b.z);m.userData.onHit=(d)=>damageBrick(b,d,true);m.userData.brick=b;m.updateMatrixWorld(true);b.m=m;
  BRICKS.push(b);if(!b.land)solidify(b);
- const mine=BRICKS.filter(x=>x.owner===b.owner);if(mine.length>(W('trowel').maxBricks||25))removeBrick(mine[0],false)}
+ const mine=BRICKS.filter(x=>x.owner===b.owner);if(mine.length>(W('trowel').maxBricks||90))removeBrick(mine[0],false)}
 function solidify(b){if(b.solid||b.dead)return;
  /* never close a brick on top of someone: skip it if a body stands there */
  const s={x0:b.x-b.sx/2,x1:b.x+b.sx/2,y0:b.y,y1:b.y+BRICK.h,z0:b.z-b.sz/2,z1:b.z+b.sz/2,m:b.m,cover:false,brick:b};
  const body=(x,z,y)=>x>s.x0-.42&&x<s.x1+.42&&z>s.z0-.42&&z<s.z1+.42&&y<s.y1&&y+1.75>s.y0;
  if(body(P.pos.x,P.pos.z,P.pos.y)){b.wait=(b.wait||0)+1;if(b.wait>60){removeBrick(b,false)}return}
  for(const e of ENEMIES)if(e.alive&&e.type!=='drone'&&body(e.g.position.x,e.g.position.z,e.g.position.y)){b.wait=(b.wait||0)+1;if(b.wait>60)removeBrick(b,false);return}
- b.solid=s;solids.push(s);solidMeshes.push(b.m);rebuildTargets();sfx.brick(b.k||0)}
+ b.solid=s;solids.push(s);solidMeshes.push(b.m);rebuildTargets();if((b.k||0)%3===0)sfx.brick(b.k||0)}
 function removeBrick(b,fx){if(b.dead)return;b.dead=true;const i=BRICKS.indexOf(b);if(i>=0)BRICKS.splice(i,1);
  if(b.solid){const j=solids.indexOf(b.solid);if(j>=0)solids.splice(j,1);const k=solidMeshes.indexOf(b.m);if(k>=0)solidMeshes.splice(k,1);rebuildTargets()}
- if(fx){debris(V(b.x,b.y+.2,b.z),0xb5502f,5);sfx.crumble()}}
+ if(fx){debris(V(b.x,b.y+BRICK.h*.5,b.z),b.col||0xff4545,6);sfx.crumble()}}
 function damageBrick(b,d,mine){if(b.dead||!b.solid)return;b.hp-=d;if(b.hp<=0){removeBrick(b,true);if(inDuel())tx({t:'u',k:'bd',id:b.id})}}
 function brickAt(q,d){for(const b of BRICKS){const s=b.solid;if(s&&q.x>s.x0-.08&&q.x<s.x1+.08&&q.z>s.z0-.08&&q.z<s.z1+.08&&q.y>s.y0-.08&&q.y<s.y1+.08){damageBrick(b,d);return true}}return false}
-function bricksBlast(p,r,d){for(const b of BRICKS.slice()){const dd=Math.hypot(b.x-p.x,b.y+.2-p.y,b.z-p.z);if(dd<r)damageBrick(b,d*(1-dd/r*.5))}}
+function bricksBlast(p,r,d){for(const b of BRICKS.slice()){const dd=Math.hypot(b.x-p.x,b.y+BRICK.h*.5-p.y,b.z-p.z);if(dd<r)damageBrick(b,d*(1-dd/r*.5))}}
 function clearBricks(){for(const b of BRICKS.slice())removeBrick(b,false);BRICKS.length=0}
-function tickBricks(dt){let n=0;
+function toppleWall(wid,fx,fz){let hit=0;
+ for(const b of BRICKS){if(b.dead||b.fall||b.wid!==wid)continue;
+  if(b.solid){const j=solids.indexOf(b.solid);if(j>=0)solids.splice(j,1);const k=solidMeshes.indexOf(b.m);if(k>=0)solidMeshes.splice(k,1);b.solid=null}
+  const dx=b.x-fx,dz=b.z-fz,l=Math.hypot(dx,dz)||1;
+  b.fall={t:0,vx:dx/l*(2.5+Math.random()*2.5)+rand(-.8,.8),vy:1.2+Math.random()*2,vz:dz/l*(2.5+Math.random()*2.5)+rand(-.8,.8),rx:rand(-5,5),rz:rand(-5,5),px:b.x,py:b.y+BRICK.h/2,pz:b.z};
+  hit++}
+ if(hit){rebuildTargets();sfx.crumble()}}
+function tickBricks(dt){let n=0;const pSpd=Math.hypot(P.vel.x,P.vel.z);
  for(const b of BRICKS.slice()){b.t+=dt;
-  if(b.land&&b.t<b.land&&b.from){const k=ss(b.t/b.land);tmpV.set(mix(b.from.x,b.x,k),mix(b.from.y,b.y+BRICK.h/2,k)+Math.sin(k*Math.PI)*1.2,mix(b.from.z,b.z,k));}
+  if(b.fall){const f=b.fall;f.t+=dt;f.vy-=16*dt;f.px+=f.vx*dt;f.py=Math.max(BRICK.h*.35,f.py+f.vy*dt);f.pz+=f.vz*dt;
+   if(f.t>.55){removeBrick(b,true);continue}
+   const sc=Math.max(.1,1-f.t/.65);tmpV.set(f.px,f.py,f.pz);_bs.set(b.sx*sc,BRICK.h*sc,b.sz*sc);
+   _bq.setFromEuler(new THREE.Euler(f.rx*f.t,0,f.rz*f.t));_bm.compose(tmpV,_bq,_bs);BR_IM.setMatrixAt(n,_bm);
+   brickColor(b);BR_IM.setColorAt(n,_bc);n++;continue}
+  if(b.land&&b.t<b.land&&b.from){const k=ss(b.t/b.land);tmpV.set(mix(b.from.x,b.x,k),mix(b.from.y,b.y+BRICK.h/2,k)+Math.sin(k*Math.PI)*1.4,mix(b.from.z,b.z,k));}
   else{tmpV.set(b.x,b.y+BRICK.h/2,b.z);if(!b.solid)solidify(b)}
   if(b.t>b.life){removeBrick(b,true);continue}
+  /* if player or any ground entity runs into a settled wall, the whole wall topples down */
+  if(b.solid&&b.t>b.land+.3){const s=b.solid,pad=.58;
+   if(pSpd>1.2&&P.pos.x>s.x0-pad&&P.pos.x<s.x1+pad&&P.pos.z>s.z0-pad&&P.pos.z<s.z1+pad&&P.pos.y<s.y1&&P.pos.y+1.75>s.y0){toppleWall(b.wid,P.pos.x,P.pos.z);continue}
+   let rammed=0;for(const e of ENEMIES){if(!e.alive||e.type==='drone')continue;const ep=e.g.position,r=e.radius+.22;
+    if(ep.x>s.x0-r&&ep.x<s.x1+r&&ep.z>s.z0-r&&ep.z<s.z1+r&&ep.y<s.y1&&ep.y+e.height>s.y0){toppleWall(b.wid,ep.x,ep.z);rammed=1;break}}
+   if(rammed)continue}
   const sink=b.t>b.life-.6?(b.t-(b.life-.6))/.6:0,sc=1-sink*.6;
   _bs.set(b.sx*sc,BRICK.h*sc,b.sz*sc);_bq.identity();if(b.land&&b.t<b.land)_bq.setFromEuler(new THREE.Euler(b.t*9,b.t*5,0));
   _bm.compose(tmpV,_bq,_bs);BR_IM.setMatrixAt(n,_bm);
+  const dmgTint=.55+.45*cl(b.hp/BRICK.hp,0,1);brickColor(b).multiplyScalar(dmgTint);BR_IM.setColorAt(n,_bc);
   n++}
- BR_IM.count=n;if(n)BR_IM.instanceMatrix.needsUpdate=true;
+ BR_IM.count=n;if(n){BR_IM.instanceMatrix.needsUpdate=true;if(BR_IM.instanceColor)BR_IM.instanceColor.needsUpdate=true}
  if(!BR_IM.parent)scene.add(BR_IM)}
-/* lay out a wall: 3 bricks wide (offset rows) and 4 rows high, facing me, snapped to the map's grid */
+/* lay out a giant colourful wall: 5 blocks wide x 6 rows high (~5.25 m wide x 5.1 m tall — bigger than Juggernaut, almost Titan size) */
 function planWall(at,face){const ax=Math.abs(face.x)>Math.abs(face.z)?1:0,out=[];
  let gy=0;for(const s of solids)if(!s.brick&&at.x>s.x0&&at.x<s.x1&&at.z>s.z0&&at.z<s.z1&&s.y1<=at.y+.6&&s.y1>gy)gy=s.y1;
- for(let row=0;row<4;row++){const off=row%2?BRICK.w/2:0,n=row%2?2:3;
+ for(let row=0;row<6;row++){const n=5;
   for(let i=0;i<n;i++){const o=(i-(n-1)/2)*BRICK.w;const x=ax?at.x:at.x+o,z=ax?at.z+o:at.z;out.push({x:+x.toFixed(2),y:+(gy+row*BRICK.h).toFixed(2),z:+z.toFixed(2),ax,k:out.length})}}
  return out}
 
@@ -522,30 +556,27 @@ function buildWall(w){if(S.buildCd>0){denied('Trowel recharging');return}
 function denied(msg){if(S._dn>0)return;S._dn=.6;feed(msg);SFX.empty()}
 /* utility */
 function canUse(w){if(!w.charges)return true;return (S.uses[w.id]||0)<w.charges}
-function useCharge(w){if(!w.charges)return;S.uses[w.id]=(S.uses[w.id]||0)+1;S.recharge[w.id]=S.recharge[w.id]>0?S.recharge[w.id]:w.recharge}
+function useCharge(w){if(!w.charges)return;S.uses[w.id]=(S.uses[w.id]||0)+1;if(w.recharge>0)S.recharge[w.id]=S.recharge[w.id]>0?S.recharge[w.id]:w.recharge}
 function throwVel(power){const cb=camB(),d=cb.f.clone().addScaledVector(cb.u,.12).normalize();const v=d.multiplyScalar(power);v.x+=P.vel.x*.4;v.z+=P.vel.z*.4;return{o:eye().addScaledVector(cb.f,.5).addScaledVector(cb.r,.18).addScaledVector(cb.u,-.1),v}}
 function throwGrenade(w,lob){const left=Math.max(.05,w.fuse-(S.cook>=0?S.cook:0));S.cook=-1;AN.hold=0;const{o,v}=throwVel(lob?8:19);throwItem('frag',o,v,{fuse:left});S.abCd.grenade=w.cd;startAnim(lob?'lob':'throw',.4);sfx.whoosh()}
 function useUtil(w,alt){const id=w.id;
  if(id==='smoke'||id==='flash'){if(!canUse(w)){denied('No '+w.name+' left · recharging');return}if(S.cd>0)return;S.cd=w.cd;useCharge(w);const{o,v}=throwVel(alt?9:17);throwItem(id,o,v,{fuse:id==='flash'?w.fuse:1.1});startAnim(alt?'lob':'throw',.4);sfx.pin();sfx.whoosh();return}
- if(id==='satchel'){if(alt){detonateAll();return}if(S.cd>0)return;if(S.charges.length>=w.charges){denied('3 charges out · right click to blow them');return}if(!canUse(w)){denied('Satchels recharging');return}S.cd=w.cd;useCharge(w);const{o,v}=throwVel(15);const t=throwItem('satchel',o,v,{});S.charges.push(t);startAnim('throw',.35);sfx.whoosh();return}
+ if(id==='satchel'){if(alt){detonateAll();return}if(S.cd>0)return;if(!canUse(w)){denied('No satchels left');return}S.cd=w.cd;useCharge(w);const{o,v}=throwVel(15);const t=throwItem('satchel',o,v,{});S.charges.push(t);startAnim('throw',.35);sfx.whoosh();return}
  if(id==='freeze'){if(S.cd>0)return;if(!canUse(w)){denied('Freeze Ray recharging');return}S.cd=w.cd;useCharge(w);const cb=camB(),M=ITEMSET.freeze;M.root.updateMatrixWorld(true);const o=M.muz.clone().applyMatrix4(M.root.matrixWorld);const v=cb.f.clone().addScaledVector(cb.u,.05).normalize().multiplyScalar(28);throwItem('cryo',o,v,{});startAnim('fire',.3);sfx.cryo();return}}
-function detonate(t){if(t.dead)return;const q=t.g.position.clone(),w=W('satchel'),crit=!!t.stuck,r=w.radius,dmg=crit?w.crit:w.dmg;removeThrown(t);boomFx(q,r);bricksBlast(q,r,60);
- let k=0;for(const e of ENEMIES.slice()){if(!e.alive)continue;const c=e.g.position,d=Math.hypot(q.x-c.x,q.z-c.z)-e.radius;if(d<r&&Math.abs(q.y-(c.y+e.height/2))<r){const dd=dmg*(1-cl(d,0,r)/r*.5);if(hitE(e,dd,crit&&t.stuck&&t.stuck.e===e,'satchel'))k++;hitmark(false,k>0)}}
- const f=knock(q,r,1.35);if(f>0)selfHurt(dmg*.3*f,q);
+function detonate(t){if(t.dead)return;const q=t.g.position.clone(),w=W('satchel'),r=w.radius,dmg=w.dmg;removeThrown(t);boomFx(q,r);bricksBlast(q,r,70);
+ let k=0;for(const e of ENEMIES.slice()){if(!e.alive)continue;const c=e.g.position,d=Math.hypot(q.x-c.x,q.z-c.z)-e.radius;if(d<r&&Math.abs(q.y-(c.y+e.height/2))<r){const close=d<=r*.55,dd=close?dmg:dmg*(1-((d-r*.55)/(r*.45))*.5);if(hitE(e,dd,close&&t.stuck&&t.stuck.e===e,'satchel'))k++;hitmark(false,k>0)}}
+ knock(q,r,1.35); /* satchel blast jump deals 0 self-damage to the thrower */
  if(inDuel())tx({t:'u',k:'bx',id:t.id,kind:'satchel',p:[+q.x.toFixed(2),+q.y.toFixed(2),+q.z.toFixed(2)]});
  /* chain: nearby charges go off too */
  for(const o of THROWN.slice())if(o.mine&&o.kind==='satchel'&&!o.dead&&o.g.position.distanceTo(q)<r*.9)setTimeout(()=>detonate(o),90)}
-function detonateAll(){const list=S.charges.slice();if(!list.length){denied('No satchels out');return}startAnim('det',.25);sfx.click();list.forEach((t,i)=>setTimeout(()=>detonate(t),60+i*80))}
-/* medkit: tap = quick heal, hold = long heal; getting hit or switching away cancels it */
-function startHeal(w){if(S.healCd>0){denied('Medkit recharging · '+Math.ceil(S.healCd)+' s');return}if(P.hp>=P.maxHp){denied('Already at full health');return}S.heal={t:0,held:true,mode:'quick'};S.lastHp=P.hp;sfx.zip()}
+function detonateAll(){const list=S.charges.slice();if(!list.length){denied('No satchels out');return}startAnim('det',.28);sfx.click();list.forEach((t,i)=>setTimeout(()=>detonate(t),60+i*80))}
+/* medkit: left click = quick heal (+30 HP), right click = full heal (+100 HP); both trigger 60 s cooldown; getting hit or switching away cancels it */
+function startHeal(w,mode){if(S.healCd>0){denied('Medkit recharging · '+Math.ceil(S.healCd)+' s');return}if(P.hp>=P.maxHp){denied('Already at full health');return}S.heal={t:0,mode:mode==='long'?'long':'quick'};S.lastHp=P.hp;sfx.zip();hudAbil()}
 function cancelHeal(silent){if(!S.heal)return;const h=S.heal;S.heal=null;AN.hold=0;if(!silent){sfx.cancel();feed('Heal cancelled')}S.healCd=Math.max(S.healCd,h.mode==='long'?5:2);hudAbil()}
 function tickHeal(dt,w){const h=S.heal;if(!h)return;h.t+=dt;AN.hold+=dt;
  if(P.hp<S.lastHp-.01){cancelHeal();return}S.lastHp=P.hp;
- if(h.held&&!M1)h.held=false;
- if(h.mode==='quick'&&h.held&&h.t>=w.quickT)h.mode='long';
- if(h.mode==='long'&&!h.held){cancelHeal();return}
  const T=h.mode==='quick'?w.quickT:w.longT;
- if(h.t>=T){const n=h.mode==='quick'?w.quick:w.long;S.heal=null;AN.hold=0;healPlayer(n);S.lastHp=P.hp;S.healCd=w.cd;sfx.heal();spark(V(P.pos.x,P.pos.y+1.2,P.pos.z),0x6dff97,8);hudAbil()}}
+ if(h.t>=T){const n=h.mode==='quick'?w.quick:w.long;S.heal=null;AN.hold=0;healPlayer(n);S.lastHp=P.hp;S.healCd=w.cd;sfx.heal();spark(V(P.pos.x,P.pos.y+1.2,P.pos.z),0x6dff97,10);hudAbil()}}
 
 /* ================= per frame ================= */
 let lastId=null;
@@ -586,7 +617,7 @@ function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);let p
     else if(m1u)throwGrenade(w,false);else if(m2d)throwGrenade(w,true)}
    else if(m2d&&!(S.abCd.grenade>0)){S.cook=0;throwGrenade(w,true)}
    else if(m1d&&S.abCd.grenade>0)denied('Grenade ready in '+Math.ceil(S.abCd.grenade)+' s')}
-  else if(w.id==='medkit'){if(m1d&&!S.heal)startHeal(w);tickHeal(dt,w)}
+  else if(w.id==='medkit'){if(m1d&&!S.heal)startHeal(w,'quick');if(m2d&&!S.heal)startHeal(w,'long');tickHeal(dt,w)}
   else{if(m1d)useUtil(w,false);if(m2d)useUtil(w,true)}
  }
  animate(dt,w);
@@ -611,11 +642,11 @@ function hudAbil(){const w=cw();if(!w||!(w.melee||w.util))return;let a='',r='';
  if(w.id==='trowel'){const n=BRICKS.filter(b=>b.owner==='me').length;a=n+'';r='Bricks up · '+(S.buildCd>0?'build in '+Math.ceil(S.buildCd)+' s':'build ready ('+(SETTINGS.touch?'SKILL':'right click')+')')}
  if(w.id==='grenade')r=S.cook>=0?'Cooking… '+Math.max(0,w.fuse-S.cook).toFixed(1)+' s':S.abCd.grenade>0?'Next grenade in '+Math.ceil(S.abCd.grenade)+' s':'Hold to cook, let go to throw';
  if(w.charges&&w.id!=='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=left<w.charges?'Recharging '+Math.ceil(S.recharge[w.id]||0)+' s':w.ability}
- if(w.id==='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=S.charges.length+' out · '+(SETTINGS.touch?'SKILL':'right click')+' to blow'+(left<w.charges?' · +1 in '+Math.ceil(S.recharge.satchel||0)+' s':'')}
- if(w.id==='medkit'){r=S.heal?(S.heal.mode==='quick'?'Healing…':'Long heal '+Math.ceil(w.longT-S.heal.t)+' s'):S.healCd>0?'Ready in '+Math.ceil(S.healCd)+' s':'Tap +25 · hold 6 s +70'}
+ if(w.id==='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=S.charges.length+' out · '+(SETTINGS.touch?'SKILL':'right click')+' to blow'}
+ if(w.id==='medkit'){r=S.heal?(S.heal.mode==='quick'?'Quick heal +30…':'Full heal +100 · '+Math.ceil(w.longT-S.heal.t)+' s'):S.healCd>0?'Ready in '+Math.ceil(S.healCd)+' s':(SETTINGS.touch?'FIRE +30 · HEAL +100 (60 s cd)':'Left click +30 · right click +100 (60 s cd)')}
  $('hWep').textContent=w.name;$('hAmmo').textContent=a||'';$('hRes').textContent='';$('hRl').textContent=r;
  const ab=$('abar');if(ab){let k=-1;if(S.heal)k=S.heal.t/(S.heal.mode==='quick'?w.quickT:w.longT);else if(w.id==='grenade'&&S.cook>=0)k=S.cook/w.fuse;ab.style.display=k>=0?'block':'none';if(k>=0)ab.firstElementChild.style.width=(cl(k,0,1)*100)+'%';ab.classList.toggle('heal',!!S.heal)}
- const ta=$('tAlt');if(ta){ta.textContent={knife:'LUNGE',chainsaw:'REV',katana:'GUARD',scythe:'DASH',trowel:'BUILD',grenade:'LOB',smoke:'LOB',flash:'LOB',satchel:'BOOM'}[w.id]||'SKILL'}}
+ const ta=$('tAlt');if(ta){ta.textContent={knife:'LUNGE',chainsaw:'REV',katana:'GUARD',scythe:'DASH',trowel:'BUILD',grenade:'LOB',smoke:'LOB',flash:'LOB',satchel:'BOOM',medkit:'HEAL'}[w.id]||'SKILL'}}
 
 /* ================= hooks into the rest of the game ================= */
 /* reset at the start of a match and each duel round */
@@ -674,7 +705,7 @@ function rxU(m){const D=DUEL,r=D.rival;if(!m||typeof m!=='object')return;const p
    else if(m.kind==='flash')flashAt(p,false);
    else if(m.kind==='cryo')cryoAt(p,false);break}
   case'pop':{const t=THROWN.find(x=>x.id===m.id&&x.mine);if(t)detonate(t);break}
-  case'bw':{const f=p3(m.f);if(!Array.isArray(m.b))return;for(const[i,b]of m.b.slice(0,12).entries()){if(!Array.isArray(b))continue;addBrick({id:String(m.id).slice(0,30)+i,owner:'op',x:+b[0],y:+b[1],z:+b[2],ax:b[3]?1:0,k:i,fly:f?[f.x,f.y,f.z]:null})}if(r)r._swing=0;break}
+  case'bw':{const f=p3(m.f);if(!Array.isArray(m.b))return;for(const[i,b]of m.b.slice(0,36).entries()){if(!Array.isArray(b))continue;addBrick({id:String(m.id).slice(0,30)+i,owner:'op',x:+b[0],y:+b[1],z:+b[2],ax:b[3]?1:0,k:i,fly:f?[f.x,f.y,f.z]:null})}if(r)r._swing=0;break}
   case'bd':{const b=BRICKS.find(x=>x.id===m.id);if(b)removeBrick(b,true);break}
   case'df':if(r){r._guard=1}break;
   case'da':if(r)for(let i=0;i<5;i++)setTimeout(()=>{if(DUEL.rival)spark(DUEL.rival.g.position.clone().setY(1),0xc77dff,1)},i*40);break;

@@ -21,8 +21,8 @@ begin
 
   -- keep in step with js/weapons.js
   insert into public.shop_prices (item, price) values
-    ('knife', 4000), ('chainsaw', 3000), ('katana', 9000), ('scythe', 8000), ('trowel', 40000),
-    ('smoke', 2000), ('flash', 3000), ('satchel', 7000), ('freeze', 9000), ('medkit', 45000)
+    ('knife', 2500), ('chainsaw', 2000), ('katana', 6700), ('scythe', 5000), ('trowel', 20000),
+    ('smoke', 1500), ('flash', 2000), ('satchel', 4000), ('freeze', 5000), ('medkit', 30000)
   on conflict (item) do update set price = excluded.price;
 
   insert into public.wallets (id) select id from old_value on conflict (id) do nothing;
