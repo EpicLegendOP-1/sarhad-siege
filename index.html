@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/duel.css">
 <link rel="stylesheet" href="css/skins.css">
 <link rel="stylesheet" href="css/weapons.css">
+<link rel="stylesheet" href="css/arsenal.css">
 </head><body>
 <div id="intro" class="scr on">
   <div id="studio" class="tt">Epic Studios<small>presents</small></div>
@@ -51,6 +52,7 @@
   <button class="btn" id="bAdmin" hidden>Control panel</button>
   <button class="btn" id="bOut">Sign out</button>
   <div class="motd" id="motd" hidden></div>
+  <button type="button" class="wupd" id="wUpd"><span class="wupd-tag">NEW</span><b>Weapon Update</b><small>Melee &amp; Utility are here · 12 new items</small></button>
   <button class="onl" id="mOnline" hidden></button>
   <div class="spacer"></div>
   <div class="foot" id="mProg"></div><div class="foot" id="mCtl"></div><div class="foot">Made by Epic Studios</div>
@@ -61,6 +63,8 @@
     <div class="wtabs" id="wTabs">
       <button type="button" data-wt="pri" class="on">Primary</button>
       <button type="button" data-wt="sec">Secondary</button>
+      <button type="button" data-wt="mel">Melee<i class="wnew">NEW</i></button>
+      <button type="button" data-wt="utl">Utility<i class="wnew">NEW</i></button>
       <button type="button" data-wt="gear">Gear</button>
     </div>
     <div id="wPaneGuns">
@@ -205,13 +209,21 @@
   <div id="boss"></div><div id="dbar"></div>
   <div class="pl" id="hHp"><span id="hHpN">150</span><div class="bar"><i id="hHpB" style="width:100%"></i></div><small id="hSpr"></small></div>
   <div class="pl" id="hAm"><div id="hWep"></div><span id="hAmmo">0</span> <span id="hRes"></span><div id="hRl"></div><div id="hStrike" style="display:none"></div></div>
-  <div id="slideFx"></div>
+  <div id="slideFx"></div><div id="smokeFx"></div><div id="iceFx"></div><div id="flashFx"></div><div id="abar"><i></i></div>
   <div id="xh"><i></i><i></i><i></i><i></i></div><div id="rdot"></div><div id="hm"></div><div id="dmg"></div><div id="dir"></div><div id="msg"></div><div id="feed"></div>
 </div>
 <div id="tc" class="scr"><div id="stick"><i></i></div>
-  <div class="tb" id="tFire">FIRE</div><div class="tb" id="tJump">JUMP</div><div class="tb" id="tSlide">SLIDE</div><div class="tb" id="tAim">AIM</div><div class="tb" id="tRel">R</div><div class="tb" id="tSwap">SWAP</div><div class="tb" id="tStrike" style="display:none">DRONE</div><div class="tb" id="tPause">II</div>
+  <div class="tb" id="tFire">FIRE</div><div class="tb" id="tJump">JUMP</div><div class="tb" id="tSlide">SLIDE</div><div class="tb" id="tAim">AIM</div><div class="tb" id="tRel">R</div><div class="tb" id="tSwap">SWAP</div><div class="tb" id="tMel">MELEE</div><div class="tb" id="tUtl">UTIL</div><div class="tb" id="tAlt">SKILL</div><div class="tb" id="tStrike" style="display:none">DRONE</div><div class="tb" id="tPause">II</div>
 </div>
 <div id="inv" hidden><div id="invT"></div><div class="two"><button class="btn sm pri" id="invYes">Accept</button><button class="btn sm" id="invNo">Decline</button></div></div>
+<div id="wuPop" hidden><div class="wupop">
+  <div class="wuhead"><span class="wupd-tag">NEW</span><h2 class="tt">Weapon Update</h2><p>Two new slots join your loadout: <b>Melee</b> (key 3) and <b>Utility</b> (key 4). Left click attacks, right click uses the item's skill. Unlock them on the Weapons screen.</p></div>
+  <div class="wucols">
+   <div><h3>Melee</h3><ul id="wuMel"></ul></div>
+   <div><h3>Utility</h3><ul id="wuUtl"></ul></div>
+  </div>
+  <div class="two"><button class="btn pri" id="wuGo" type="button">See them in Weapons</button><button class="btn" id="wuClose" type="button">Close</button></div>
+</div></div>
 <div id="fade"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/core.js"></script>
@@ -240,6 +252,7 @@
 <script src="js/duel.js"></script>
 <script src="js/rivalgun.js"></script>
 <script src="js/skins.js"></script>
+<script src="js/arsenal.js"></script>
 <script src="js/weaponsui.js"></script>
 <script src="js/uifx.js"></script>
 <script src="js/main.js"></script>

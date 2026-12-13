@@ -5,6 +5,9 @@
 /* The Admin login has no password in this code: the online database checks it, like any other account.
    Control panel power comes only from the database's admins list, never from anything in this file. */
 const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg||'The server is taking too long. Try again.')),ms))]);
+/* every slot must hold an owned item of that slot; the free starters are always owned */
+const SLOT_DEF={pri:'ar',sec:'pistol',mel:'fists',utl:'grenade'};
+function fixSlots(s){if(!Array.isArray(s.owned))s.owned=[];for(const k in SLOT_DEF){const d=SLOT_DEF[k];if(!s.owned.includes(d))s.owned.push(d);if(!WEAPONS.some(w=>w.id===s[k]&&w.slot===k&&s.owned.includes(w.id)))s[k]=d}}
 const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kind:null,name:'',key:null,rec:null,save:NEW_SAVE(),ready:false,_q:{},_session:null,
  async init(){
   try{
@@ -100,7 +103,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
    const gifted=had.filter(id=>s.owned.includes(id)).concat(got);
    for(const id of had)if(!now.includes(id)&&s.owned.includes(id)&&!(this.rec&&this.rec.admin)){s.owned=s.owned.filter(x=>x!==id);gifted.splice(gifted.indexOf(id),1);changed=true}
    s.gifted=[...new Set(gifted)];
-   if(!WEAPONS.some(w=>w.id===s.pri&&w.slot==='pri'&&s.owned.includes(w.id)))s.pri='ar';if(!WEAPONS.some(w=>w.id===s.sec&&w.slot==='sec'&&s.owned.includes(w.id)))s.sec='pistol';
+   fixSlots(s);
    if(got.length)this.giftNote='The owner gave you: '+got.map(id=>W(id).name).join(', ');
    if(changed){this.persist();if(got.length&&!quiet)feed('New weapon from the owner: '+got.map(id=>W(id).name).join(', '));if(MODE.cur==='menu')renderMenu()}
   }catch(e){console.warn(e)}},
@@ -120,8 +123,8 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
   this.logout();this.banned=true;try{for(const k in VM)VM[k].visible=false;toLogin()}catch(e){location.reload()}},
  claudeProfile(){return Promise.resolve(null)},
  loginClaude(){return Promise.reject(new Error('Claude sign-in is only in the Claude version of the game.'))},
- _enter(kind,key,rec){this.kind=kind;this.key=key;this.rec=rec;this.name=rec.name;this.save=Object.assign(NEW_SAVE(),rec.save||{});const s=this.save;s.owned=s.owned.filter(id=>ALL_WEAPONS.includes(id));for(const d of['ar','pistol'])if(!s.owned.includes(d))s.owned.push(d);
-  if(!WEAPONS.some(w=>w.id===s.pri&&w.slot==='pri'&&s.owned.includes(w.id)))s.pri='ar';if(!WEAPONS.some(w=>w.id===s.sec&&w.slot==='sec'&&s.owned.includes(w.id)))s.sec='pistol';
+ _enter(kind,key,rec){this.kind=kind;this.key=key;this.rec=rec;this.name=rec.name;this.save=Object.assign(NEW_SAVE(),rec.save||{});const s=this.save;s.owned=s.owned.filter(id=>ALL_WEAPONS.includes(id));for(const d of['ar','pistol','fists','grenade'])if(!s.owned.includes(d))s.owned.push(d);
+  fixSlots(s);
   try{localStorage.setItem('ss_session',JSON.stringify(kind==='online'?{kind}:{kind,key}))}catch(e){}},
  async restore(){try{const s=JSON.parse(localStorage.getItem('ss_session')||'null');if(!s)return false;
    if(s.kind==='online'){if(!this.online||!this._session)return false;await this._enterOnline(this._session.user);return true}
@@ -143,7 +146,7 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
   if(+got.cash<+sent.cash){s.cash=Math.max(0,Math.min(s.cash,+got.cash||0));changed=true}
   if(Array.isArray(got.owned)&&sent.owned.some(id=>!got.owned.includes(id))){s.owned=s.owned.filter(id=>got.owned.includes(id));changed=true}
   for(const k of['strike','ammoLvl'])if((+got[k]||0)<(+sent[k]||0)){s[k]=+got[k]||0;changed=true}
-  if(!changed)return;if(!s.owned.includes(s.pri))s.pri='ar';if(!s.owned.includes(s.sec))s.sec='pistol';
+  if(!changed)return;fixSlots(s);
   if(typeof MODE!=='undefined'&&MODE.cur==='menu')renderMenu()},
  startMatch(){if(this.kind==='online')this._matchP=this.sb.rpc('start_match').then(r=>{if(r.error)console.warn('start_match',r.error)},e=>console.warn(e))},
  recordMatch(m){

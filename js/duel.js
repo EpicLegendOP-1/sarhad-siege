@@ -525,7 +525,7 @@ const DUEL={
   const a=this.acc||(this.acc={d:0,hd:false,w:this._w||cw().id,t0:performance.now()});a.d+=d;a.hd=a.hd||!!head},
  inHit(m){
   if(this.state!=='fight'||m.r!==this.round||!(m.d>0))return;
-  const o=this.opp,okW=!m.w||[o.pri,o.sec].includes(m.w);if(!okW)return;
+  const o=this.opp,okW=!m.w||[o.pri,o.sec,o.mel||'fists',o.utl||'grenade'].includes(m.w);if(!okW)return;
   const now=performance.now()/1000;this.bucket=Math.min(170,this.bucket+(now-(this.bucketT||now))*220);this.bucketT=now;
   const d=Math.min(m.d,this.bucket,200);this.bucket-=d;if(d<=0)return;
   P.hp=Math.max(0,P.hp-d);SFX.hurt();P.shake=Math.max(P.shake,.15);$('dmg').style.opacity=1;setTimeout(()=>$('dmg').style.opacity=0,120);
@@ -710,7 +710,7 @@ SCREENS.push('dpick');
 if(SETTINGS.autoShoot===undefined)SETTINGS.autoShoot=!!COARSE;
 const AUTO_RC=new THREE.Raycaster();AUTO_RC.far=200;let autoT=0,autoOn=false,autoChk=0;
 function autoTarget(){const cb=camBasis(),w=cw();AUTO_RC.set(cb.o,cb.f);let h=AUTO_RC.intersectObjects(hitTargets,false)[0];h=headAssist(cb.o,cb.f,h,w);
- const e=h&&h.object.userData.enemy;return !!(e&&e.alive&&h.distance<Math.max(60,(w.drop&&w.drop[1])||60))}
+ const e=h&&h.object.userData.enemy;if(w.util)return false;if(w.melee)return !!(e&&e.alive&&h.distance<w.reach+1.2);return !!(e&&e.alive&&h.distance<Math.max(60,(w.drop&&w.drop[1])||60))}
 {const _u=updatePlayer;updatePlayer=function(dt){
   const use=SETTINGS.touch&&SETTINGS.autoShoot&&MODE.cur==='play'&&!(DUEL.active&&DUEL.state!=='fight');
   if(!use){autoT=0;autoOn=false;return _u(dt)}

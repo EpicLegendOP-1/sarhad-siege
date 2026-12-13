@@ -497,8 +497,10 @@ function build(w){
  const old=VM[w.id];if(old){camera.remove(old);old.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry!==BOXG&&o.geometry!==CYL)o.geometry.dispose()})}
  VSP.add(M.root);VM[w.id]=M.root;G.models[w.id]=M;
 }
-for(const w of WEAPONS){try{build(w)}catch(e){console.error('gun model',w.id,e)}}
+for(const w of WEAPONS){if(!B[w.id])continue;try{build(w)}catch(e){console.error('gun model',w.id,e)}}
 G.bake=bake;
+/* building blocks for js/arsenal.js (melee and utility models share the same hands, sleeves and paint) */
+G.H={hand,forearm,ext,lathe,tube,box,disc,ring,A,rod,bake,sm,shape,toy,V,D2R,MT};
 /* Low graphics (phones): the same guns with cheaper per-vertex lighting */
 const LOWM=new Map();
 function lowMat(m){if(!m.isMeshStandardMaterial)return m;if(!LOWM.has(m)){const c=m.color.clone();if(m.metalness>.5)c.multiplyScalar(1.25);

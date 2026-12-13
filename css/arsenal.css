@@ -1,0 +1,46 @@
+/* Sarhad Siege · Melee & Utility: tabs, rarity, HUD effects, touch buttons, Weapon Update announcement */
+.wtabs{grid-template-columns:repeat(5,1fr)}
+.wtabs button{position:relative;font-size:14px;letter-spacing:0;padding:7px 2px 5px}
+.wnew{position:absolute;top:-7px;right:-3px;font:800 8.5px/1 Inter,sans-serif;letter-spacing:.06em;padding:2px 4px;border-radius:3px;background:#ff4d3d;color:#fff;font-style:normal;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.wrow.rare{border-color:rgba(111,184,255,.55);background:linear-gradient(90deg,rgba(80,150,255,.16),rgba(20,40,80,.1))}
+.wrow.rare .wrar{background:linear-gradient(90deg,#8fd0ff,#3d8bff);color:#04162e}
+.wprice .wrar{display:inline-block;margin:0 4px 0 0;vertical-align:middle;font-size:9px;padding:1px 4px;letter-spacing:.02em}
+.wcard.rare{border-left-color:#5aa8ff}.wcard.rare .wtype{color:#8fd0ff}
+/* HUD: smoke you stand in, frozen screen, flash white-out, cast bar */
+#smokeFx,#iceFx,#flashFx{position:absolute;inset:0;pointer-events:none;opacity:0}
+#smokeFx{background:radial-gradient(circle at 50% 50%,rgba(214,218,222,.82),rgba(196,201,206,.97));transition:opacity .25s}
+#iceFx{background:radial-gradient(circle at 50% 50%,rgba(190,240,255,0) 38%,rgba(170,230,255,.55) 78%,rgba(220,250,255,.85));box-shadow:inset 0 0 120px rgba(150,225,255,.9);transition:opacity .2s}
+#iceFx.on{opacity:1}
+#flashFx{background:#fff;z-index:6}
+#abar{position:absolute;left:50%;top:62%;width:180px;height:8px;margin-left:-90px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.35);border-radius:5px;display:none;overflow:hidden}
+#abar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb347,#ff5a2a)}
+#abar.heal i{background:linear-gradient(90deg,#6dff97,#2fc271)}
+/* touch: melee, utility and skill buttons */
+#tMel{right:28px;bottom:290px;width:54px;height:54px;font-size:13px}
+#tUtl{right:90px;bottom:290px;width:54px;height:54px;font-size:14px}
+#tAlt{right:126px;bottom:200px;border-color:#ffc640;font-size:15px;display:none}
+body.holdItem #tAlt{display:grid}body.holdItem #tAim,body.holdItem #tRel{display:none}
+/* main menu: Weapon Update card + popup */
+.wupd{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:0 10px;align-items:center;text-align:left;cursor:pointer;padding:10px 14px;border-radius:6px;border:1px solid rgba(255,198,64,.7);
+ background:linear-gradient(100deg,rgba(255,170,40,.3),rgba(140,60,10,.25) 60%,rgba(20,20,30,.6));color:#fff;position:relative;overflow:hidden;box-shadow:0 0 18px rgba(255,170,40,.25)}
+.wupd::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,230,160,.28) 48%,transparent 62%);background-size:250% 100%;animation:wshine 3.2s linear infinite;pointer-events:none}
+.wupd b{font:600 24px/1 Teko,sans-serif;letter-spacing:.05em;color:#ffe08a}.wupd small{grid-column:2;font-size:12.5px;color:#f3e6c6}
+.wupd .wupd-tag{grid-row:1/3}
+.wupd-tag{font:800 11px/1 Inter,sans-serif;letter-spacing:.1em;padding:5px 7px 4px;border-radius:4px;background:#ff4d3d;color:#fff;animation:wpulse 1.6s ease-in-out infinite}
+@keyframes wpulse{50%{box-shadow:0 0 0 4px rgba(255,77,61,.25)}}
+#wuPop{position:fixed;inset:0;z-index:40;background:rgba(5,8,12,.72);display:grid;place-items:center;padding:16px}
+#wuPop[hidden]{display:none}
+.wupop{width:min(760px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#1a2129,#10151b);border:1px solid rgba(255,198,64,.55);border-radius:10px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 30px rgba(255,170,40,.18)}
+.wuhead h2{display:inline-block;margin:0 0 0 10px;font-size:40px;color:#ffe08a;vertical-align:middle}
+.wuhead p{color:#d7dee5;font-size:14px;margin:8px 0 12px}
+.wucols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.wucols h3{font:600 22px/1 Teko,sans-serif;letter-spacing:.06em;color:#9fe8ff;margin:0 0 6px}
+.wucols ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.wucols li{display:grid;grid-template-columns:52px 1fr;gap:2px 10px;align-items:center;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:6px 8px}
+.wucols li img{grid-row:1/3;width:52px;height:52px;object-fit:contain}
+.wucols li b{font-size:14px;color:#fff}.wucols li b i{font:800 9px/1 Inter,sans-serif;letter-spacing:.08em;font-style:normal;padding:2px 4px;border-radius:3px;margin-left:6px;vertical-align:middle;background:#3d8bff;color:#fff}
+.wucols li.legendary{border-color:rgba(255,186,64,.7);background:linear-gradient(90deg,rgba(255,170,40,.2),rgba(0,0,0,.3))}.wucols li.legendary b i{background:linear-gradient(90deg,#ffcf4a,#ff8a1f);color:#2a1300}
+.wucols li small{font-size:12px;color:#aeb9c3;line-height:1.3}
+.wupop .two{margin-top:14px}
+@media(max-width:640px){.wucols{grid-template-columns:1fr}.wuhead h2{font-size:32px}}
+.wrow.common .wrar{background:linear-gradient(90deg,#c9d2db,#8e9aa6);color:#141a21}
