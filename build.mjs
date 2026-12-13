@@ -13,9 +13,9 @@ import * as acorn from 'acorn';
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const OUT = path.join(ROOT, 'dist');
 /* the game only runs on these addresses. Add your own domain here if you get one. */
-const HOSTS = ['sarhadsiege.vercel.app', 'sarhadseige2.vercel.app', 'localhost', '127.0.0.1'];
-const HOST_PREFIXES = ['sarhadsiege-', 'sarhadseige2-']; // Vercel preview links, like sarhadsiege-git-branch-name.vercel.app
-const SITE = 'https://sarhadsiege.vercel.app';
+const HOSTS = ['sarhadsiege2.vercel.app', 'sarhadseige2.vercel.app', 'localhost', '127.0.0.1'];
+const HOST_PREFIXES = ['sarhadsiege2-', 'sarhadseige2-']; // Vercel preview links, like sarhadseige2-git-branch-name.vercel.app
+const SITE = 'https://sarhadsiege2.vercel.app';
 /* never copied to the live site */
 const SKIP = new Set(['.git', '.github', 'node_modules', 'dist', 'supabase', 'build.mjs', 'package.json', 'package-lock.json',
   '.gitignore', 'README.md', 'LICENSE', 'vercel.json', '.vercel']);
