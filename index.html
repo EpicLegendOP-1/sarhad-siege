@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/ui2.css">
 <link rel="stylesheet" href="css/duel.css">
 <link rel="stylesheet" href="css/skins.css">
+<link rel="stylesheet" href="css/weapons.css">
 </head><body>
 <div id="intro" class="scr on">
   <div id="studio" class="tt">Epic Studios<small>presents</small></div>
@@ -43,7 +44,7 @@
   <div class="cash" id="mCash"></div>
   <button class="btn pri" id="bPlay">Play</button>
   <button class="btn" id="bDuel">Duels</button>
-  <button class="btn" id="bArm">Armory</button>
+  <button class="btn" id="bArm">Weapons</button>
   <button class="btn" id="bSkin">Skins</button>
   <button class="btn" id="bLb">Leaderboard</button>
   <button class="btn" id="bSet">Settings</button>
@@ -55,15 +56,40 @@
   <div class="spacer"></div>
   <div class="foot" id="mProg"></div><div class="foot" id="mCtl"></div><div class="foot">Made by Epic Studios</div>
 </div><div id="mapName" class="tt"></div></div>
-<div id="arm" class="scr"><div class="col wide">
-  <h2 class="tt">Armory</h2><div class="cash" id="aCash"></div><p class="note" id="aNote"></p>
-  <div class="tag">Primary</div><div class="wlist" id="aPri"></div>
-  <div class="tag">Secondary</div><div class="wlist" id="aSec"></div>
-  <div class="tag">Ability</div><div class="w"><b>Drone Strike</b><div class="act"><button class="btn sm" id="aStrike">$2000</button></div><span class="st" id="aStrikeInfo"></span></div>
-  <div class="tag">Spare ammo</div><div class="w"><b>Ammo pouch upgrade</b><div class="act"><button class="btn sm" id="aUp">$2000</button></div><span class="st" id="aUpInfo"></span></div>
-  <p class="note">In a match, press B (or open the pause menu) to refill spare ammo for $670.</p>
-  <button class="btn" id="aBack">Back</button>
-</div></div>
+<div id="arm" class="scr">
+  <div class="col wcol">
+    <div class="wtop"><h2 class="tt">Weapons</h2><div class="cash" id="aCash"></div></div>
+    <div class="wtabs" id="wTabs">
+      <button type="button" data-wt="pri" class="on">Primary</button>
+      <button type="button" data-wt="sec">Secondary</button>
+      <button type="button" data-wt="gear">Gear</button>
+    </div>
+    <div id="wPaneGuns">
+      <div class="wslist" id="wOwned"></div>
+      <div class="wlockbox" id="wLockBox" hidden>
+        <div class="wlockhd">Locked · unlock with cash</div>
+        <div class="wslist" id="wLocked"></div>
+      </div>
+    </div>
+    <div id="wPaneGear" hidden>
+      <div class="tag">Ability</div><div class="w"><b>Drone Strike</b><div class="act"><button class="btn sm" id="aStrike">$2000</button></div><span class="st" id="aStrikeInfo"></span></div>
+      <div class="tag">Spare ammo</div><div class="w"><b>Ammo pouch upgrade</b><div class="act"><button class="btn sm" id="aUp">$2000</button></div><span class="st" id="aUpInfo"></span></div>
+      <p class="note">In a wave match, press B (or open the pause menu) to refill spare ammo for $670.</p>
+      <p class="note" id="aNote"></p>
+    </div>
+    <div id="aPri" hidden></div><div id="aSec" hidden></div>
+    <div class="spacer"></div>
+    <button class="btn" id="aBack">Back</button>
+  </div>
+  <div class="wstage" id="wStage">
+    <div class="wdrag" id="wDragHint">Drag to rotate</div>
+    <div class="wcard" id="wCard">
+      <div class="wmeta"><span class="wtype" id="wType"></span><h3 class="tt" id="wName"></h3><p id="wInfo"></p></div>
+      <div class="wstats" id="wStats"></div>
+      <button class="btn pri" id="wAct" type="button">Equip</button>
+    </div>
+  </div>
+</div>
 <div id="skins" class="scr"><div class="col wide skcol">
   <h2 class="tt">Skins</h2>
   <p class="note">Pick how you look. In Duels your opponent sees you as a blocky fighter wearing this skin. All skins are free, except exclusive ones (gold frame).</p>
@@ -96,7 +122,7 @@
   <h2 class="tt">Duels</h2>
   <p class="note">One real player, first to 5 rounds. You both vote for the map when the match is found.</p>
   <input type="hidden" id="dMap" value="any">
-  <div class="dload"><div class="tag">Your guns</div><p class="dguns"><b id="dGuns"></b><small>Your starting Armory loadout. After each round you get 10 s to pick a new loadout.</small></p></div>
+  <div class="dload"><div class="tag">Your guns</div><p class="dguns"><b id="dGuns"></b><small>Your starting Weapons loadout. You get 10 s to pick Primary &amp; Secondary in the duel.</small></p></div>
   <button class="btn pri" id="dFind">Find opponent</button>
   <div class="tag" id="dOnTag">Online now</div>
   <div class="wlist" id="dOnline"></div>
@@ -118,16 +144,20 @@
   <button class="btn sm" id="vLeave">Leave</button>
 </div></div>
 <div id="dpick" class="scr"><div class="dpwrap">
-  <div class="dptop">
+  <div class="dpban">
+    <b id="dpTitle">Map: Wagah</b>
+    <div class="dptmr"><b id="dpTime">10s</b><div class="vbar"><i id="dpBar"></i></div></div>
+  </div>
+  <div class="dprow">
     <div class="dpscore"><div id="dpMe"></div><b id="dpMyN">0</b><span>-</span><b id="dpOpN">0</b><div id="dpOp"></div></div>
-    <div class="dpround" id="dpRes"></div>
-    <h2 class="tt" id="dpTitle">Select loadout</h2>
-    <div class="vtimer"><b id="dpTime">10s</b><div class="vbar"><i id="dpBar"></i></div></div>
+    <div class="cash" id="dpCash"></div>
   </div>
-  <div class="dpcols">
-    <div class="dpcol"><div class="tag">Primary weapon</div><div class="wlist" id="dpPri"></div></div>
-    <div class="dpcol"><div class="tag">Secondary weapon</div><div class="wlist" id="dpSec"></div></div>
+  <div class="dpround" id="dpRes"></div>
+  <div class="dpslots" id="dpSlots">
+    <button type="button" class="dpslot on" data-slot="pri" id="dpSlotPri"><img id="dpImgPri" alt="" hidden><span>Primary</span></button>
+    <button type="button" class="dpslot" data-slot="sec" id="dpSlotSec"><img id="dpImgSec" alt="" hidden><span>Secondary</span></button>
   </div>
+  <div class="dpgrid" id="dpGrid"></div>
   <div class="dpfoot">
     <div class="dpcur"><b id="dpGuns"></b><small id="dpHint"></small></div>
     <button class="btn sm pri" id="dpReady" type="button">Lock in</button>
@@ -211,6 +241,7 @@
 <script src="js/duel.js"></script>
 <script src="js/rivalgun.js"></script>
 <script src="js/skins.js"></script>
+<script src="js/weaponsui.js"></script>
 <script src="js/uifx.js"></script>
 <script src="js/main.js"></script>
 </body></html>

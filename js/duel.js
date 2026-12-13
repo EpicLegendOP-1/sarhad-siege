@@ -173,7 +173,7 @@ const DUEL={
    case'po':if(typeof m.n==='number'){const r=performance.now()-m.n;if(r>=0&&r<5000)this.rtt=this.rtt?this.rtt*.7+r*.3:r}break;
    case'ld':if(this.opp){if(WEAPONS.some(w=>w.id===m.pri&&w.slot==='pri'))this.opp.pri=m.pri;if(WEAPONS.some(w=>w.id===m.sec&&w.slot==='sec'))this.opp.sec=m.sec}break;
    case'lr':if(typeof m.s==='number'){this.oppReadySeq=m.on?m.s:0;if(this.state==='loadout'&&m.s===this.lseq){this.renderLoadoutHint();this.maybeEndLoadout()}}break;
-   case'lg':if(this.role==='guest'&&(this.state==='loadout'||this.state==='round'))this.finishLoadout(m.s);break;
+   case'lg':if(this.role==='guest'){if(this.state==='loadout'||this.state==='round')this.finishLoadout(m.s);else if(MODE.cur==='load'&&m.s===1)this.lgPending=1}break;
    case'f':this.remoteShot(m);break;
    case'p':this.remoteProj(m);break;
    case'h':this.inHit(m);break;
@@ -214,16 +214,18 @@ const DUEL={
  voteAbort(msg){this.voting=false;this.tx({t:'q'},true);clearInterval(this.sendIv);this.sendIv=null;this.cleanup();this.searching(false);this.open();this.status(msg)},
  begin(){
   if(this.active)return;const m=MAPS.find(x=>x.id===this.map),o=this.opp;this.active=true;this.round=0;this.my=0;this.their=0;this.reported=false;this.lastRx=performance.now();
-  this.lseq=0;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lastBanner='';this.lgSent=false;
+  this.lseq=1;this.lgPending=0;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lastBanner='';this.lgSent=false;
   this.searching(false);this.status('');$('dRoom').textContent='';
   loadout=this.myLoadout();this.me.pri=loadout.pri;this.me.sec=loadout.sec;
   AUTH.sb.rpc('duel_open',{p_duel:this.id,p_opp:o.uid}).then(r=>{if(r&&r.error)console.warn('duel_open',r.error.message)},()=>{});
   clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs());
   document.body.classList.add('induel');
-  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','After each round ends, you have '+DUEL_LOADOUT_TIME+' seconds to pick a new loadout.'],1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
+  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','You get '+DUEL_LOADOUT_TIME+' seconds each round to pick your Primary and Secondary weapons.'],1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
    MATCH.mode='duel';MATCH.map=m;MATCH.state='duel';MATCH.score=0;MATCH.cash=0;MATCH.kills=0;MATCH.dmg=0;
    STRIKE.cd=0;if(STRIKE.active){scene.remove(STRIKE.active.g);STRIKE.active=null}bossSig='';$('boss').innerHTML='';
-   this.makeRival();MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();this.startRound();
+   this.makeRival();
+   if(this.lgPending===1){this.lgPending=0;MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();this.startRound()}
+   else{this.state='round';this.openLoadout(1)}
   });
  },
  /* spawns: the two players start in opposite corners of the map, each behind a tall wall that faces the other
@@ -276,7 +278,7 @@ const DUEL={
  },
  openLoadout(seq){
   if(!this.active||this.state!=='round'||this.lseq!==seq)return;
-  this.state='loadout';this.lgSent=false;
+  this.state='loadout';this.lgSent=false;this.pickSlot='pri';this.picked={pri:false,sec:false};this.pickMsg='';
   mouseL=mouseR=false;TOUCH.fire=TOUCH.aim=TOUCH.crouch=TOUCH.sprint=false;TOUCH.mx=TOUCH.my=0;
   P.adsK=0;$('scope').classList.remove('on');$('slideFx').style.opacity=0;$('dmg').style.opacity=0;
   for(const k in VM)VM[k].visible=false;
@@ -284,11 +286,12 @@ const DUEL={
   try{document.exitPointerLock()}catch(e){}
   this.pickEnd=performance.now()+DUEL_LOADOUT_TIME*1000;
   const nextR=this.drawNext?this.round:this.round+1;
+  const mName=(MATCH.map&&MATCH.map.name)||((MAPS.find(x=>x.id===this.map)||MAPS[0]).name);
   $('dpMe').innerHTML=chip(AUTH.name,MY_DEV(),'me');
   $('dpOp').innerHTML=chip(this.opp.name,this.opp.dev,'op');
   $('dpMyN').textContent=this.my;$('dpOpN').textContent=this.their;
   $('dpRes').textContent=this.lastBanner;
-  $('dpTitle').textContent='Select loadout · Round '+nextR;
+  $('dpTitle').textContent='Map: '+mName+' · Round '+nextR;
   this.renderLoadout();
   let lastSec=-1;
   const tick=()=>{
@@ -309,16 +312,29 @@ const DUEL={
   this.maybeEndLoadout();
  },
  renderLoadout(){
-  const s=AUTH.save||{owned:['ar','pistol']};
-  for(const slot of['pri','sec']){
-   const box=$(slot==='pri'?'dpPri':'dpSec');
-   box.innerHTML=WEAPONS.filter(w=>w.slot===slot).map(w=>{
-    const own=s.owned.includes(w.id),eq=loadout[slot]===w.id;
-    const st=w.type+' · '+w.info+' · Dmg '+w.dmg+(w.pellets>1?'×'+w.pellets:'')+(w.burst?'×'+w.burst:'')+' · Mag '+w.mag;
-    const tag=eq?'<span class="dptag eq">Equipped</span>':own?'<span class="dptag">Equip</span>':'<span class="dptag lk">Locked</span>';
-    return '<button type="button" class="w dpw'+(eq?' eq':'')+(own?'':' lk')+'" data-w="'+w.id+'"'+(own?'':' disabled')+'><b>'+esc(w.name)+'</b><div class="act">'+tag+'</div><span class="st">'+esc(st)+'</span></button>';
-   }).join('');
-  }
+  const s=AUTH.save||{owned:['ar','pistol'],cash:0},U=window.GUNUI,ico=id=>U?U.icon(id):'';
+  const slot=this.pickSlot||'pri',pk=this.picked||{pri:false,sec:false};
+  $('dpCash').textContent='Cash $'+(s.cash||0);
+  $('dpSlotPri').classList.toggle('on',slot==='pri');
+  $('dpSlotSec').classList.toggle('on',slot==='sec');
+  const ip=$('dpImgPri'),is=$('dpImgSec');
+  if(pk.pri){ip.src=ico(loadout.pri);ip.hidden=false}else ip.hidden=true;
+  if(pk.sec){is.src=ico(loadout.sec);is.hidden=false}else is.hidden=true;
+
+  const list=WEAPONS.filter(w=>w.slot===slot);
+  const owned=list.filter(w=>s.owned.includes(w.id)),locked=list.filter(w=>!s.owned.includes(w.id));
+  const rndSvg=U?U.RAND_SVG:'',lkSvg=U?U.LOCK_SVG:'';
+  let html='<button type="button" class="dptile rnd" data-rnd="1">'+rndSvg+'<span class="dpnm">Random</span></button>';
+  html+=owned.map(w=>{
+   const eq=loadout[slot]===w.id&&pk[slot];
+   return '<button type="button" class="dptile'+(eq?' eq':'')+'" data-w="'+w.id+'"><img alt="" src="'+ico(w.id)+'"><span class="dpnm">'+esc(w.name)+'</span></button>';
+  }).join('');
+  html+=locked.map(w=>{
+   const can=(s.cash||0)>=w.price;
+   return '<button type="button" class="dptile lk'+(can?' can':'')+'" data-buy="'+w.id+'"><span class="dplk">'+lkSvg+'$'+w.price+'</span><img alt="" src="'+ico(w.id)+'"><span class="dpnm">'+esc(w.name)+'</span></button>';
+  }).join('');
+  $('dpGrid').innerHTML=html;
+
   $('dpGuns').textContent=W(loadout.pri).name+' + '+W(loadout.sec).name;
   const rb=$('dpReady');
   rb.textContent=this.myReady?'Locked in':'Lock in';
@@ -328,15 +344,46 @@ const DUEL={
  },
  renderLoadoutHint(){
   const opR=this.oppReadySeq===this.lseq,opN=this.opp?this.opp.name:'Opponent';
-  $('dpHint').textContent=this.myReady?(opR?'Both locked in · starting…':'Waiting for '+opN+'…'):(opR?opN+' is locked in · pick your guns':'Click any owned gun to switch before the next round');
+  const base=this.pickMsg||(this.pickSlot==='pri'?'Pick your Primary weapon (or unlock a locked one with cash)':'Pick your Secondary weapon');
+  $('dpHint').textContent=this.myReady?(opR?'Both locked in · starting…':'Waiting for '+opN+'…'):(opR?opN+' is locked in · '+base:base);
+ },
+ setPickSlot(slot){
+  if(!this.active||this.state!=='loadout'||(slot!=='pri'&&slot!=='sec'))return;
+  this.pickSlot=slot;this.pickMsg='';this.renderLoadout();
+ },
+ applyPick(w){
+  if(!w)return;
+  loadout[w.slot]=w.id;this.me[w.slot]=w.id;
+  if(!this.picked)this.picked={pri:false,sec:false};
+  this.picked[w.slot]=true;
+  if(this.myReady){this.myReady=false;this.tx({t:'lr',s:this.lseq,on:0},true)}
+  if(w.slot==='pri'&&!this.picked.sec)this.pickSlot='sec';
+  this.sendLoadout();this.renderLoadout();
  },
  pickGun(id){
   if(!this.active||this.state!=='loadout')return;
   const w=WEAPONS.find(x=>x.id===id),s=AUTH.save;
-  if(!w||!s||!s.owned.includes(w.id)||loadout[w.slot]===w.id)return;
-  loadout[w.slot]=w.id;this.me[w.slot]=w.id;
-  if(this.myReady){this.myReady=false;this.tx({t:'lr',s:this.lseq,on:0},true)}
-  this.sendLoadout();this.renderLoadout();
+  if(!w||!s||!s.owned.includes(w.id))return;
+  this.pickMsg='';this.applyPick(w);
+ },
+ pickRandom(){
+  if(!this.active||this.state!=='loadout')return;
+  const s=AUTH.save,slot=this.pickSlot||'pri';if(!s)return;
+  const pool=WEAPONS.filter(w=>w.slot===slot&&s.owned.includes(w.id));
+  if(!pool.length)return;
+  const cur=loadout[slot],others=pool.filter(w=>w.id!==cur);
+  const w=pick(others.length?others:pool);
+  this.pickMsg='Random: '+w.name;this.applyPick(w);
+ },
+ buyInDuel(id){
+  if(!this.active||this.state!=='loadout')return;
+  const w=WEAPONS.find(x=>x.id===id),s=AUTH.save;if(!w||!s)return;
+  if(s.owned.includes(w.id)){this.applyPick(w);return}
+  if((s.cash||0)<w.price){SFX.empty();this.pickMsg='Need $'+w.price+' to unlock '+w.name+' (you have $'+(s.cash||0)+')';this.renderLoadoutHint();return}
+  s.cash-=w.price;s.owned.push(w.id);s[w.slot]=w.id;AUTH.persist();
+  if(window.UISFX)UISFX.play('buy');else SFX.pick();
+  this.pickMsg='Unlocked '+w.name+' (-$'+w.price+')';
+  this.applyPick(w);
  },
  toggleReady(){
   if(!this.active||this.state!=='loadout')return;
@@ -647,7 +694,12 @@ function markOnline(){const on=new Set(ONLINE.list.map(p=>p.uid));
 $('vMaps').addEventListener('click',e=>{const b=e.target.closest('.vmap');if(b)DUEL.vote(b.dataset.m)});
 $('vLeave').onclick=()=>{if(DUEL.voting)DUEL.voteAbort('You left the map vote.')};
 SCREENS.push('dvote');
-$('dpick').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(b&&!b.disabled)DUEL.pickGun(b.dataset.w)});
+$('dpick').addEventListener('click',e=>{
+ const sb=e.target.closest('button[data-slot]');if(sb){DUEL.setPickSlot(sb.dataset.slot);return}
+ const rb=e.target.closest('button[data-rnd]');if(rb){DUEL.pickRandom();return}
+ const wb=e.target.closest('button[data-w]');if(wb){DUEL.pickGun(wb.dataset.w);return}
+ const bb=e.target.closest('button[data-buy]');if(bb){DUEL.buyInDuel(bb.dataset.buy);return}
+});
 $('dpReady').onclick=()=>DUEL.toggleReady();
 SCREENS.push('dpick');
 
