@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { minify } from 'terser';
 import JavaScriptObfuscator from 'javascript-obfuscator';
+import * as acorn from 'acorn';
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const OUT = path.join(ROOT, 'dist');
@@ -49,7 +50,17 @@ for (const m of html.matchAll(/<script\b[^>]*>/g)) {
 const used = new Set(game);
 
 // 1) one closed bundle: the files still share their top-level names with each other, but not with the page
-let src = game.map(f => '/* ' + f + ' */\n' + fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
+/* Separate scripts see a later file's top-level const/let as "not declared yet" (typeof X gives 'undefined').
+   In one shared scope that would throw instead, so top-level const/let become var, which behaves like before. */
+function hoistable(code, file) {
+  const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true });
+  let out = code;
+  for (const n of ast.body.slice().reverse()) {
+    if (n.type === 'VariableDeclaration' && n.kind !== 'var') out = out.slice(0, n.start) + 'var' + out.slice(n.start + n.kind.length);
+  }
+  return out;
+}
+let src = game.map(f => '/* ' + f + ' */\n' + hoistable(fs.readFileSync(path.join(ROOT, f), 'utf8'), f)).join('\n;\n');
 src = '(function(){\n' + src + '\n})();';
 
 // 2) shrink and rename everything inside

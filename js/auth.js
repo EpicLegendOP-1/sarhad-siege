@@ -174,8 +174,10 @@ const AUTH={isOwner:false,banned:false,motd:'',online:false,sb:null,uid:null,kin
  /* ---------- owner tools (the database only allows these for accounts in the admins table) ---------- */
  async adminData(){const[rows,b]=await Promise.all([this.topRows('best',100),this.sb.from('bans').select('user_id,name,best,created_at').order('created_at',{ascending:false})]);
   if(b.error)throw b.error;return{rows,bans:b.data.map(x=>({id:x.user_id,name:x.name,best:x.best,t:Date.parse(x.created_at)}))}},
- async adminBan(id){const r=await this.sb.rpc('admin_ban',{p_user:id});if(r.error)throw r.error},
- async adminUnban(id){const r=await this.sb.rpc('admin_unban',{p_user:id});if(r.error)throw r.error},
+ _noFn(e){return e&&(e.code==='PGRST202'||/could not find the function/i.test(e.message||''))}, // security.sql not run yet
+ async adminBan(id,r){const x=await this.sb.rpc('admin_ban',{p_user:id});if(!x.error)return;if(!this._noFn(x.error))throw x.error;
+  r=r||{};const a=await this.sb.from('bans').insert({user_id:id,name:r.name||'Player',best:+r.best||0});if(a.error&&a.error.code!=='23505')throw a.error;const d=await this.sb.from('leaderboard').delete().eq('id',id);if(d.error)throw d.error},
+ async adminUnban(id){const x=await this.sb.rpc('admin_unban',{p_user:id});if(!x.error)return;if(!this._noFn(x.error))throw x.error;const r=await this.sb.from('bans').delete().eq('user_id',id);if(r.error)throw r.error},
  async adminDelScore(id){const r=await this.sb.from('leaderboard').delete().eq('id',id);if(r.error)throw r.error},
  async adminFind(name){name=String(name||'').trim();if(!this.validName(name))throw new Error('Type a username: 3 to 16 letters, numbers or _.');
   const r=await this.sb.from('profiles').select('id,username').ilike('username',name.replace(/_/g,'\\_'));if(r.error)throw r.error;

@@ -18,8 +18,8 @@ create table if not exists public.shop_prices (
   price integer not null check (price >= 0)
 );
 insert into public.shop_prices (item, price) values
-  ('carbine', 800), ('shotgun', 1000), ('crossbow', 2000), ('sniper', 3000), ('gl', 3600),
-  ('revolver', 2000), ('smg', 1600), ('spray', 900), ('flare', 1200), ('daggers', 2200),
+  ('carbine', 3000), ('shotgun', 3500), ('crossbow', 6700), ('sniper', 7500), ('gl', 45000), ('wildcat', 10000),
+  ('spray', 1000), ('flare', 3000), ('daggers', 4500), ('revolver', 5000), ('smg', 6700), ('energy', 40000),
   ('strike1', 2000), ('strike2', 4000), ('ammo1', 2000), ('ammo2', 4000)
 on conflict (item) do update set price = excluded.price;
 
