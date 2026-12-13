@@ -38,6 +38,7 @@ addEventListener('keydown',e=>{
  if(c===B.sprintToggle){e.preventDefault();P.sprintOn=!P.sprintOn;feed(P.sprintOn?'Sprint on':'Sprint off')}
  if(c===B.reload)startReload();if(c===B.ammo)buyAmmo();if(c===B.strike)droneStrike();
  if(c===B.pri)swapTo('pri');if(c===B.sec)swapTo('sec');if(c===B.mel)swapTo('mel');if(c===B.utl)swapTo('utl');if(c===B.swap)swapTo(quickSwap());
+ if(c&&c===B.qmel)ARS.quick('mel');if(c&&c===B.qutl)ARS.quick('utl');
  if((c==='Escape'||c===B.pause)&&!locked)pauseGame();
 });
 addEventListener('keyup',e=>{K[e.code]=false;if(e.code===BINDS.jump)spaceHeld=false});

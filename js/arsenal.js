@@ -553,7 +553,7 @@ let lastId=null;
 let PU1=0,PU2=0;
 addEventListener('mousedown',e=>{if(e.button===0)PU1=1;else if(e.button===2)PU2=1},true);
 addEventListener('touchstart',e=>{for(const t of e.changedTouches){const el=t.target&&t.target.closest&&t.target.closest('#tFire,#tAlt');if(el)el.id==='tFire'?PU1=1:PU2=1}},{capture:true,passive:true});
-function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);const p1=PU1,p2=PU2;PU1=PU2=0;
+function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);let p1=PU1;const p2=PU2;PU1=PU2=0;quickTick(dt);
  tickTimers(dt);
  P.spdMul=1;if(P.slowT>0)P.spdMul*=.6;
  /* my frozen state */
@@ -561,6 +561,7 @@ function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);const
  if(!item){if(lastId&&ITEMSET[lastId])ITEMSET[lastId].root.visible=false;lastId=null;engine(false);document.body.classList.remove('holdItem');return}
  lastId=w.id;if(!document.body.classList.contains('holdItem'))document.body.classList.add('holdItem');
  const frozen=P.frozen>0,ready=P.sw<=0&&!frozen&&fightOn()&&MODE.cur==='play';
+ if(QK&&QK.slot===P.cur&&ready&&!QK.fired){p1=1;QK.fired=1}
  M1=(mouseL||TOUCH.fire||p1)&&ready;M2=(mouseR||TOUCH.alt||p2)&&ready;const m1d=M1&&!M1p,m2d=M2&&!M2p,m1u=!M1&&M1p;M1p=M1;M2p=M2;
  /* melee */
  if(w.melee){
@@ -618,11 +619,20 @@ function hudAbil(){const w=cw();if(!w||!(w.melee||w.util))return;let a='',r='';
 
 /* ================= hooks into the rest of the game ================= */
 /* reset at the start of a match and each duel round */
-function reset(){S.cd=0;S.abCd={};S.fuel=150;S.revT=0;S.deflectT=0;S.dashCd=0;S.buildCd=0;S.uses={};S.recharge={};S.cook=-1;S.heal=null;S.healCd=0;AN.hold=0;AN.rev=0;
+function reset(){QK=null;S.cd=0;S.abCd={};S.fuel=150;S.revT=0;S.deflectT=0;S.dashCd=0;S.buildCd=0;S.uses={};S.recharge={};S.cook=-1;S.heal=null;S.healCd=0;AN.hold=0;AN.rev=0;
  for(const t of THROWN.slice())removeThrown(t);THROWN.length=0;S.charges=[];clearBricks();
  for(const s of SMOKES){scene.remove(s.g)}SMOKES.length=0;blindT=0;P.frozen=0;P.slowT=0;const f=$('iceFx');if(f)f.classList.remove('on');engine(false);
  const sf=$('smokeFx');if(sf)sf.style.opacity=0;const ff=$('flashFx');if(ff)ff.style.opacity=0}
-function onSwap(prev,slot){if(S.heal)cancelHeal();if(S.cook>=0){/* switching while cooking drops a short throw */const w=W('grenade');throwGrenade(w,true)}
+/* quick melee / quick utility (PC keys F and G): pull it out fast, use it once, then go back */
+let QK=null;
+function quick(slot){if(MODE.cur!=='play'||P.hp<=0||P.frozen>0||!loadout[slot])return;
+ if(P.cur===slot){if(!QK)PU1=1;return}
+ if(QK)return;
+ const back=P.cur;QK={slot,back:null,t:0,fired:0};swapTo(slot);if(P.cur!==slot){QK=null;return}QK.back=back;P.sw=Math.min(P.sw,.12)}
+function quickTick(dt){if(!QK)return;QK.t+=dt;if(P.cur!==QK.slot){QK=null;return}
+ const busy=S.heal||S.cook>=0||AN.t<AN.dur||AN.hold>0||S.revT>0;
+ if(QK.fired&&QK.t>.3&&!busy||QK.t>8){const b=QK.back;QK=null;if(b&&b!==P.cur)swapTo(b)}}
+function onSwap(prev,slot){if(QK&&slot!==QK.slot)QK=null;if(S.heal)cancelHeal();if(S.cook>=0){/* switching while cooking drops a short throw */const w=W('grenade');throwGrenade(w,true)}
  AN.id=null;AN.rev=0;if(slot==='mel'||slot==='utl')tx({t:'u',k:'eq'})}
 const _up=updatePlayer;updatePlayer=function(dt){_up(dt);try{post(dt)}catch(e){console.error('arsenal',e)}};
 const _upp=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){_upp(dt);try{tick(dt)}catch(e){console.error('arsenal world',e)}};
@@ -708,5 +718,5 @@ $('wuGo').onclick=()=>{$('wuPop').hidden=true;$('bArm').click();const b=document
 {const _rm=renderMenu;renderMenu=function(){_rm();let seen=false;try{seen=!!localStorage.getItem(WU_KEY)}catch(e){}if(!seen&&MODE.cur==='menu'&&$('wuPop').hidden)setTimeout(()=>{if(MODE.cur==='menu')openUpdate()},700)}}
 {const _sh=show;show=function(id){_sh(id);if(id!=='menu'&&!$('wuPop').hidden)$('wuPop').hidden=true}}
 
-return{POSE,FR,reset,onSwap,post,tick,S,ITEMSET,BRICKS,SMOKES,THROWN,freezeE,freezeMe,blind,hudAbil,sfx,engine,brickAt,inSmoke};
+return{quick,POSE,FR,reset,onSwap,post,tick,S,ITEMSET,BRICKS,SMOKES,THROWN,freezeE,freezeMe,blind,hudAbil,sfx,engine,brickAt,inSmoke};
 })();
