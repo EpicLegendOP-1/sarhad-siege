@@ -17,16 +17,16 @@ const WEAPONS=[
  /* ---------- Melee (slot 3) and Utility (slot 4): no ammo, each has a left-click attack and a right-click ability.
     Distances are metres (the player is 1.75 m tall). Logic, models and effects live in js/arsenal.js. ---------- */
  {id:'fists',name:'Fists',type:'Melee',slot:'mel',melee:1,price:0,dmg:30,cd:.35,equip:.55,reach:2.2,speed:1.05,airJump:1,noAds:1,ability:'Double jump',info:'Fast punches · double jump while held · +5% speed'},
- {id:'knife',name:'Knife',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:2500,dmg:40,crit:150,cd:.6,heavyCd:1.25,equip:.45,reach:2.2,heavyReach:2.8,speed:1.1,noAds:1,ability:'Backstab',info:'Right click: heavy lunge · from behind it hits for 150 · +10% speed'},
+ {id:'knife',name:'Knife',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:2500,dmg:40,crit:150,cd:.6,heavyCd:1.25,equip:0,reach:4,heavyReach:4,speed:1.1,noAds:1,ability:'Backstab',info:'4 m reach · 3x hitbox · right click or F: instant heavy lunge (150 backstab) · +10% speed'},
  {id:'chainsaw',name:'Chainsaw',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:2000,dmg:60,cd:.6,equip:.6,reach:2.3,fuel:150,revDps:180,revSpeed:1.85,speed:.9,noAds:1,ability:'Rev & rush',info:'Hold right click: rev it, rush +85% faster and shred anything in front (180 damage a second) · -10% speed'},
- {id:'katana',name:'Katana',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:6700,dmg:45,cd:.7,equip:.65,reach:2.3,speed:1,deflect:1,deflectCd:4,noAds:1,ability:'Deflect',info:'Right click: 1 s guard that sends bullets back at the shooter (not explosions, fire or melee)'},
- {id:'scythe',name:'Scythe',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:5000,dmg:35,cd:.7,equip:1,reach:2.5,arc:1,speed:1,dashCd:4,noAds:1,ability:'Dash',info:'Wide sweep that hits everyone in front · right click: dash where you look (also up)'},
+ {id:'katana',name:'Katana',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:6700,dmg:45,cd:.7,equip:0,reach:2.3,speed:1,deflect:1,deflectCd:10,deflectDur:2,quickDeflectDur:1.5,noAds:1,ability:'Deflect',info:'Instant draw · right click: 2 s bullet deflect (F quick melee: 1.5 s then swaps back) · 10 s recharge'},
+ {id:'scythe',name:'Scythe',type:'Melee',slot:'mel',melee:1,rarity:'rare',price:5000,dmg:35,cd:.7,equip:0,reach:2.5,arc:1,speed:1,dashCd:4,noAds:1,ability:'Dash',info:'Instant draw · wide sweep · right click or F: instant dash where you look (4 s recharge)'},
  {id:'trowel',name:'Trowel',type:'Legendary melee',slot:'mel',melee:1,rarity:'legendary',price:20000,dmg:50,cd:.6,equip:.6,reach:2.2,speed:1.1,buildCd:4,buildRange:17,maxBricks:90,brickLife:20,noAds:1,ability:'Build wall',info:'Legendary · right click: build a giant colourful breakable block wall (20 s, collapses if rammed) · +10% speed'},
  {id:'grenade',name:'Grenade',type:'Utility',slot:'utl',util:1,price:0,dmg:75,radius:5.5,cd:3,fuse:2,equip:.4,speed:1,noAds:1,ability:'Cook & throw',info:'Hold to cook the 2 s fuse, let go to throw · right click: short lob · blast jumps cost a little health'},
- {id:'smoke',name:'Smoke Grenade',type:'Utility',slot:'utl',util:1,rarity:'rare',price:1500,dmg:0,radius:6.5,life:30,cd:.5,charges:3,recharge:15,equip:.4,speed:1,noAds:1,ability:'Smoke screen',info:'3 charges · a thick 30 s cloud that hides you and blocks aim · puts out fires'},
- {id:'flash',name:'Flashbang',type:'Utility',slot:'utl',util:1,rarity:'rare',price:2000,dmg:0,radius:16,fuse:1.5,blind:4,cd:.5,charges:2,recharge:12,equip:.4,speed:1,noAds:1,ability:'Flash blind',info:'2 charges · blinds anyone looking at it for up to 4 s (you too!) · stuns bots'},
- {id:'satchel',name:'Satchel',type:'Utility',slot:'utl',util:1,rarity:'rare',price:4000,dmg:50,crit:50,radius:4.6,life:90,cd:.45,charges:4,recharge:0,equip:0,speed:1,noAds:1,ability:'Remote detonate',info:'4 fixed sticky charges (no regen) · 50 dmg each up close (3 = 150) · no self-damage · right click blows them all'},
- {id:'freeze',name:'Freeze Ray',type:'Utility',slot:'utl',util:1,rarity:'rare',price:5000,dmg:0,radius:4.5,freeze:3.75,slow:2.5,cd:.4,charges:1,recharge:15,equip:.45,speed:1,noAds:1,ability:'Cryo freeze',info:'Freezes everyone in the burst for 3.75 s · the first hit on a frozen target breaks the ice at half damage'},
+ {id:'smoke',name:'Smoke Grenade',type:'Utility',slot:'utl',util:1,rarity:'rare',price:1500,dmg:0,radius:19.5,life:30,cd:.5,charges:3,recharge:0,equip:.4,speed:1,noAds:1,ability:'Smoke screen',info:'3 shots (refills per wave, duel round or buy ammo) · hold left click to aim landing spot · huge thick 30 s cloud'},
+ {id:'flash',name:'Flashbang',type:'Utility',slot:'utl',util:1,rarity:'rare',price:2000,dmg:0,radius:32,fuse:1.5,blind:5,cd:.5,charges:2,recharge:0,equip:.4,speed:1,noAds:1,ability:'Flash blind',info:'2 shots (refills per wave, duel round or buy ammo) · hold left click to aim · huge radius, 5 s blind'},
+ {id:'satchel',name:'Satchel',type:'Utility',slot:'utl',util:1,rarity:'rare',price:4000,dmg:50,crit:50,radius:4.6,life:90,cd:.45,charges:4,recharge:0,equip:0,speed:1,noAds:1,ability:'Remote detonate',info:'4 shots (refills per wave, duel round or buy ammo) · 50 dmg each up close (3 = 150) · no self-damage'},
+ {id:'freeze',name:'Freeze Ray',type:'Utility',slot:'utl',util:1,rarity:'rare',price:5000,dmg:0,radius:4.5,freeze:3.75,slow:2.5,cd:.4,charges:2,recharge:0,equip:.45,speed:1,noAds:1,ability:'Cryo freeze',info:'2 shots (refills per wave, duel round or buy ammo) · freezes everyone in the burst for 3.75 s'},
  {id:'medkit',name:'Medkit',type:'Legendary utility',slot:'utl',util:1,rarity:'legendary',price:30000,dmg:0,quick:30,quickT:.45,long:100,longT:3.5,cd:60,equip:.9,speed:.9,noAds:1,ability:'Self heal',info:'Legendary · left click: quick heal +30 HP · right click: full heal +100 HP · 60 s cooldown · getting hit cancels it'},
 ];
 /* rarity for every weapon: free starters are Common, other paid ones Rare unless set */
@@ -241,9 +241,13 @@ function cashAvail(){return AUTH.save.cash+(MATCH.state!=='done'?MATCH.cash:0)}
 function spend(n){if(cashAvail()<n)return false;const fromMatch=Math.min(MATCH.cash,n);MATCH.cash-=fromMatch;AUTH.save.cash-=n-fromMatch;AUTH.persist();return true}
 function buyAmmo(){
  if(MODE.cur!=='play'&&MODE.cur!=='pause')return;
- const full=Object.keys(P.ammo).every(id=>P.ammo[id].res>=resMax(W(id)));if(full){feed('Spare ammo is already full');return}
- if(!spend(AMMO_REFILL)){feed('Need $'+AMMO_REFILL+' for spare ammo');SFX.empty();return}
- for(const id in P.ammo)P.ammo[id].res=resMax(W(id));SFX.pick();feed('Spare ammo refilled -$'+AMMO_REFILL);hudAmmo();hudTop();if(MODE.cur==='pause')renderPauseInfo();
+ const ammoFull=Object.keys(P.ammo).every(id=>{const w=W(id);return w.melee||w.util||w.infinite||P.ammo[id].res>=resMax(w)});
+ const utilNeed=typeof ARS!=='undefined'&&ARS.S&&Object.keys(ARS.S.uses).some(k=>(ARS.S.uses[k]||0)>0);
+ if(ammoFull&&!utilNeed){feed('Ammo and utility are already full');return}
+ if(!spend(AMMO_REFILL)){feed('Need $'+AMMO_REFILL+' for ammo refill');SFX.empty();return}
+ for(const id in P.ammo){const w=W(id);if(!w.melee&&!w.util&&!w.infinite)P.ammo[id].res=resMax(w)}
+ if(typeof ARS!=='undefined'&&ARS.refillAll)ARS.refillAll();
+ SFX.pick();feed('Ammo & utility refilled -$'+AMMO_REFILL);hudAmmo();hudTop();if(MODE.cur==='pause')renderPauseInfo();
 }
 /* Drone Strike ability: buy $2000, upgrade $4000 = 1.5x faster and 1.5x damage */
 const STRIKE_PRICE=2000,STRIKE_UP=4000;
@@ -269,7 +273,7 @@ function updateStrike(dt){
   const k=Math.min(1,a.t/a.T);a.g.position.lerpVectors(a.from,a.to,k);a.g.lookAt(a.to);
   if(k>=1){explode(a.to.clone().setY(.5),a.st.r,a.st.dmg,true);P.shake=Math.max(P.shake,.5);scene.remove(a.g);a.ring.t=0;STRIKE.active=null}}
  const el=$('hStrike');if(!el)return;const l=strikeLvl();el.style.display=l?'':'none';$('tStrike').style.display=l?'':'none';
- if(l){const r=STRIKE.cd>0?Math.ceil(STRIKE.cd)+'s':'ready';el.textContent='Drone strike'+(l>=2?' II':'')+' [F] · '+r;el.classList.toggle('ready',STRIKE.cd<=0&&!STRIKE.active);$('tStrike').classList.toggle('dn',STRIKE.cd>0)}
+ if(l){const r=STRIKE.cd>0?Math.ceil(STRIKE.cd)+'s':'ready',dk=typeof keyName==='function'&&BINDS.strike?keyName(BINDS.strike):'E';el.textContent='Drone strike'+(l>=2?' II':'')+' ['+dk+'] · '+r;el.classList.toggle('ready',STRIKE.cd<=0&&!STRIKE.active);$('tStrike').classList.toggle('dn',STRIKE.cd>0)}
 }
 let hmT=0;
 function hitmark(head,kill){const h=$('hm');h.style.color=kill?'#ff4d3d':head?'#ffd24a':'#fff';h.style.opacity=1;hmT=.12}

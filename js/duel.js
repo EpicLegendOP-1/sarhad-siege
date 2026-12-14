@@ -590,11 +590,10 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
 {const _up=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){DUEL._w='flare';_up(dt);DUEL._w=null;updateRemoteProj(dt);tickDust(dt)}}
 {const _pd=playerDown;playerDown=function(){if(MATCH.mode==='duel'){DUEL.iDied(false);return}_pd()}}
 {const _ht=hudTop;hudTop=function(){if(MATCH.mode==='duel'){DUEL.hud();return}_ht()}}
-{const _ba=buyAmmo;buyAmmo=function(){if(MATCH.mode==='duel'){feed('No shop in duels: ammo refills every round');return}_ba()}}
+/* buyAmmo is allowed in duels so players can refill gun ammo and utility charges */
 {const _ds=droneStrike;droneStrike=function(){if(MATCH.mode==='duel'){feed('Drone Strike is off in duels');return}_ds()}}
 {const _us=updateStrike;updateStrike=function(dt){_us(dt);if(MATCH.mode==='duel'){$('hStrike').style.display='none';$('tStrike').style.display='none'}}}
-{const _ha=hudAmmo;hudAmmo=function(){_ha();if(MATCH.mode==='duel'&&/buy|B /i.test($('hRl').textContent))$('hRl').textContent='Out of spare ammo until next round'}}
-{const _rp=renderPauseInfo;renderPauseInfo=function(){if(MATCH.mode!=='duel'){$('pAmmo').hidden=false;return _rp()}$('pInfo').textContent='Duel vs '+DUEL.opp.name+' · '+DUEL.my+' - '+DUEL.their+' · the match keeps going while paused';$('pAmmo').hidden=true}}
+{const _rp=renderPauseInfo;renderPauseInfo=function(){$('pAmmo').hidden=false;if(MATCH.mode!=='duel')return _rp();$('pInfo').textContent='Duel vs '+DUEL.opp.name+' · '+DUEL.my+' - '+DUEL.their+' · Cash $'+cashAvail()+' · match continues while paused';$('pAmmo').textContent='Buy ammo & utility · $'+AMMO_REFILL;$('pAmmo').disabled=cashAvail()<AMMO_REFILL}}
 {const _q=MATCH.quit.bind(MATCH);MATCH.quit=function(){if(this.mode==='duel'||DUEL.active){DUEL.quit();return}_q()}}
 /* keep me in place (and hold fire) during the countdown and while I am down */
 {const _upd=updatePlayer;updatePlayer=function(dt){if(DUEL.active&&DUEL.state!=='fight'){mouseL=false;TOUCH.fire=false}_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}}}

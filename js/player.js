@@ -11,7 +11,7 @@ const SLOTS=['pri','sec','mel','utl'];
 const cw=()=>W(loadout[P.cur]||SLOT_DEF[P.cur]||loadout.pri);
 const isGun=w=>!w.melee&&!w.util;
 function resetPlayer(x,z,faceAway){
- Object.assign(P,{vy:0,hp:P.maxHp,regen:rand(3,5),slide:0,slideCd:0,cur:'pri',lastGun:'sec',rl:0,sw:0,cool:0,camY:0,kick:0,kickYaw:0,shake:0,burstLeft:0,sprintOn:false,ff:false,heat:0,vent:0,frozen:0,slowT:0,spdMul:1});
+ Object.assign(P,{vy:0,hp:P.maxHp,regen:rand(3,5),slide:0,slideCd:0,airSpd:0,cur:'pri',lastGun:'sec',rl:0,sw:0,cool:0,camY:0,kick:0,kickYaw:0,shake:0,burstLeft:0,sprintOn:false,ff:false,heat:0,vent:0,frozen:0,slowT:0,spdMul:1});
  for(const k of SLOTS)if(!loadout[k])loadout[k]=SLOT_DEF[k];
  if(MAP)[x,z]=freeSpot(x,z,0,1.75);P.pos.set(x,0,z);P.vel.set(0,0,0);rig.rotation.set(0,faceAway?Math.PI:0,0);pitchO.rotation.set(0,0,0);
  for(const k of SLOTS){const w=W(loadout[k]);P.ammo[w.id]={mag:w.mag,res:resMax(w)}}
@@ -57,9 +57,10 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 
 function holdJump(){if(spaceHeld&&P.ground&&MODE.cur==='play')doJump()}
 function doJump(){if(P.frozen>0)return;
- if(!P.ground){if(cw().airJump&&P.airLeft>0){P.airLeft--;P.vy=AIR_JUMP;P.ff=false;SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
+ if(!P.ground){if(cw().airJump&&P.airLeft>0){P.airLeft--;P.vy=AIR_JUMP;P.ff=false;if(cw().id==='daggers'){const sp=Math.max(Math.hypot(P.vel.x,P.vel.z),P.airSpd||0);if(sp>.2){const y=rig.rotation.y;P.vel.x=-Math.sin(y)*sp;P.vel.z=-Math.cos(y)*sp;P.airSpd=sp}}SFX.jump();ringMark(P.pos.x,P.pos.z,.8,0xcfe8ff,.25).o.position.y=P.pos.y+.05;feed('Double jump')}return}
  let boost=1;if(P.slide>0){const f=1-P.slide/SLIDE_DUR;if(f>.45&&f<.9){boost=1.22;feed('Slide jump')}P.slide=0;P.slideCd=SLIDE_REST}
  P.vel.multiplyScalar(boost);const sp=P.vel.length();if(sp>17)P.vel.multiplyScalar(17/sp);
+ P.airSpd=Math.hypot(P.vel.x,P.vel.z);
  P.vy=JUMP;P.ground=false;SFX.jump();
 }
 const slideMin=()=>P.adsK>.3?3.2:6; // aiming/scoped slows you, so the slide threshold drops too
@@ -101,7 +102,7 @@ function updatePlayer(dt){
  P.vy-=GRAV*dt;p.y+=P.vy*dt;
  if(P.vy>0)for(const s of solids)if(s.y0>=feet0+h-.05&&s.y0<p.y+h&&overlap(s,p.x,p.z,RAD-.05)){p.y=s.y0-h;P.vy=0;break}
  const gh=groundAt(p.x,p.z,Math.max(p.y,feet0));
- if(p.y<=gh&&P.vy<=0){p.y=gh;P.vy=0;P.ground=true;P.ff=false;P.airLeft=P.airJumps}else P.ground=p.y-gh<.001&&P.vy<=0;
+ if(p.y<=gh&&P.vy<=0){p.y=gh;P.vy=0;P.ground=true;P.ff=false;P.airLeft=P.airJumps;P.airSpd=Math.hypot(P.vel.x,P.vel.z)}else{P.ground=p.y-gh<.001&&P.vy<=0;if(!P.ground)P.airSpd=Math.max(P.airSpd||0,Math.hypot(P.vel.x,P.vel.z))}
  if(P.ground&&!P.wasGround&&crouchHold&&Math.hypot(P.vel.x,P.vel.z)>slideMin()&&P.slideCd<=0)startSlide();
  P.wasGround=P.ground;
  if(P.slide<=0&&P.ground&&crouchHold&&sprint&&Math.hypot(P.vel.x,P.vel.z)>7&&P.slideCd<=0&&!P._ch)startSlide();

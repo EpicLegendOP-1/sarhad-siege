@@ -68,16 +68,23 @@ B.fists=M=>{for(const s of[1,-1]){const f=new THREE.Group();M.root.add(f);M.part
    mk(cyl(.031,.031,-.085,-.03,0,0,16),MM.white);mk(cyl(.033,.033,-.068,-.058,0,0,16),MM.red||MM.white);
    g.position.set(s*.05,0,0);g.rotation.set(-.25,s*.25,s*-.12);M.S.add(g)}}
  M.S.visible=false;M.fist=1};
-/* ---- Knife: black rubber grip, gold guard, two-tone tanto-style blade ---- */
+/* ---- Knife: sleek classic combat knife — contoured black grip with steel pins, dark crossguard & gleaming clip-point blade ---- */
 B.knife=M=>{const S=M.S;
- A(S,latheY([[0,-.085],[.019,-.085],[.023,-.075],[.021,-.04],[.023,0],[.021,.04],[.022,.068],[.0,.068]]),MM.rubber);
- for(let i=0;i<5;i++)A(S,tor(.0225,.003,0,-.055+i*.026,0,Math.PI/2,0,18),MM.black);
- A(S,latheY([[0,-.1],[.016,-.1],[.022,-.092],[.02,-.084],[0,-.084]]),MM.gold);
- A(S,rbx(.034,.014,.1,0,.075,-.008,.005),MM.gold);
- A(S,prof([[-.016,.08],[.022,.08],[.026,.2],[.012,.29],[-.004,.31],[-.016,.25]],.007),MM.steel);
- A(S,prof([[.016,.088],[.024,.088],[.027,.2],[.013,.285],[.006,.284],[.02,.2]],.0074,0,.0008),MM.edge);
- A(S,prof([[-.016,.09],[-.008,.09],[-.008,.24],[-.016,.24]],.0078,0,.0006),MM.dsteel);
- addHand(M,'knife',1,V(0,0,0))};
+ /* ergonomic contoured black grip + steel pommel cap & side rivets */
+ A(S,rbx(.026,.145,.04,0,-.012,-.002,.011),MM.black);
+ for(let i=0;i<3;i++)A(S,rbx(.028,.012,.043,0,-.054+i*.036,-.003,.005),MM.rubber);
+ for(const y of[-.048,.024])A(S,cyl(.0045,.0045,-.014,.014,0,0,10).rotateZ(Math.PI/2).translate(0,y,-.002),MM.steel);
+ A(S,rbx(.028,.02,.044,0,-.092,-.002,.007),MM.dsteel);
+ A(S,tor(.014,.0035,0,-.108,-.002,0,Math.PI/2,18),MM.dsteel);
+ /* swept tactical crossguard */
+ A(S,rbx(.034,.018,.098,0,.068,-.005,.006),MM.dsteel);
+ A(S,rbx(.028,.012,.052,0,.079,-.002,.004),MM.black);
+ /* bold clip-point combat blade: satin steel body, razor bevel edge, spine clip & dark fuller groove */
+ A(S,prof([[-.02,.082],[.022,.082],[.028,.17],[.025,.255],[.01,.325],[-.008,.355],[-.018,.29],[-.02,.22]],.0075),MM.steel);
+ A(S,prof([[.012,.085],[.023,.085],[.029,.17],[.026,.255],[.011,.325],[-.007,.353],[-.002,.32],[.015,.25],[.018,.17]],.008,0,.0008),MM.edge);
+ A(S,prof([[-.014,.105],[-.005,.105],[-.005,.255],[-.014,.255]],.0084,0,.0005),MM.dsteel);
+ for(let i=0;i<3;i++)A(S,rbx(.0082,.007,.008,0,.095+i*.015,.02,.002),MM.dsteel);
+ addHand(M,'knife',1,V(0,-.006,0))};
 /* ---- Chainsaw: orange body, rear grip (right hand) and top handle (left hand), long bar with a running chain ---- */
 B.chainsaw=M=>{const S=M.S;
  A(S,rbx(.05,.13,.05,0,0,.01,.012),MM.black);                       /* rear grip */
@@ -228,7 +235,7 @@ try{const lo=SETTINGS.gfx==='low';G.low=!lo;G.setLow(lo)}catch(e){}
 
 /* ================= first-person poses and animation ================= */
 /* hip pose per item: position in the view [x,y,z] and turn [pitch,yaw,roll] */
-const POSE={fists:[0,-.13,-.5,0,0,0],knife:[.15,-.17,-.4,-1.05,.18,-.35],chainsaw:[.25,-.3,-.6,-.05,.15,.05],katana:[.17,-.2,-.42,-.75,.25,-.55],
+const POSE={fists:[0,-.13,-.5,0,0,0],knife:[.18,-.11,-.43,-.7,.34,-.22],chainsaw:[.25,-.3,-.6,-.05,.15,.05],katana:[.17,-.2,-.42,-.75,.25,-.55],
  scythe:[.2,-.36,-.55,-.18,.42,-.12],trowel:[.15,-.17,-.4,-.95,.2,-.3],grenade:[.16,-.17,-.38,.15,-.2,-.1],smoke:[.16,-.17,-.38,.12,-.2,-.1],
  flash:[.16,-.17,-.38,.12,-.2,-.1],satchel:[.17,-.17,-.38,.1,-.25,0],freeze:[.15,-.15,-.42,0,.04,0],medkit:[.2,-.16,-.48,.18,-.5,.1]};
 /* fists: knuckles forward, back of the hand up (the grip bar runs across, thumb inward) */
@@ -240,7 +247,7 @@ const AN={t:9,kind:'',dur:.3,side:0,draw:9,drawD:.5,id:null,hold:0,ld:0,shake:0,
 function startAnim(kind,dur,side){AN.t=0;AN.kind=kind;AN.dur=dur;if(side!==undefined)AN.side=side}
 const tmpV=V(0,0,0),wv=V(0,0,0),ev=V(0,0,0),UP=V(0,1,0),m4=new THREE.Matrix4();
 function animate(dt,w){const M=ITEMSET[w.id];if(!M)return;const r=M.root,p=POSE[w.id]||[.15,-.17,-.4,0,0,0];
- if(AN.id!==w.id){AN.id=w.id;AN.draw=0;AN.drawD=Math.max(.3,w.equip||.4);AN.t=9}
+ if(AN.id!==w.id){const keep=AN.t<.05;AN.id=w.id;AN.draw=keep?9:0;AN.drawD=Math.max(.25,w.equip||.3);if(!keep)AN.t=9}
  AN.t+=dt;AN.draw+=dt;
  const k=AN.t/AN.dur,on=k<1,hs=Math.hypot(P.vel.x,P.vel.z),bk=Math.min(1,hs/5.5)*(P.ground?1:0);
  let x=p[0]+Math.sin(P.bob)*.012*bk,y=p[1]-Math.abs(Math.cos(P.bob))*.014*bk+Math.sin(performance.now()*.0017)*.002,z=p[2],rx=p[3],ry=p[4],rz=p[5]+Math.sin(P.bob)*.02*bk;
@@ -331,7 +338,7 @@ function engine(on,rev){if(!AC)return;if(on&&!ENG.o){const o=AC.createOscillator
  if(!on){const e=ENG;setTimeout(()=>{if(ENG===e&&e.g.gain.value<.002){try{e.o.stop();e.o2.stop();e.lfo.stop()}catch(_){}ENG.o=null}},400)}}
 
 /* ================= shared helpers ================= */
-const S={cd:0,abCd:{},fuel:150,revT:0,deflectT:0,dashCd:0,buildCd:0,charges:[],uses:{},recharge:{},hold:0,heal:null,healCd:0,cook:-1,lastHp:150};
+const S={cd:0,lungeCd:0,abCd:{},fuel:150,revT:0,deflectT:0,dashCd:0,buildCd:0,charges:[],uses:{},recharge:{},hold:0,heal:null,healCd:0,cook:-1,lastHp:150};
 const camB=()=>camBasis();
 const eye=()=>new V3(P.pos.x,P.pos.y+P.eye,P.pos.z);
 const inDuel=()=>typeof DUEL!=='undefined'&&DUEL.active;
@@ -339,12 +346,13 @@ const tx=(m,rel)=>{if(inDuel()&&DUEL.state!=='done')DUEL.tx(m,rel!==false)};
 const fightOn=()=>!inDuel()||DUEL.state==='fight';
 /* hit something with my weapon (bots and the duel rival go through the same function); remembers which item did it */
 function hitE(e,d,head,id){if(!e||!e.alive||!(d>0))return false;const was=typeof DUEL!=='undefined'?DUEL._w:null;if(typeof DUEL!=='undefined')DUEL._w=id;let k=false;try{k=damageEnemy(e,d,head)}finally{if(typeof DUEL!=='undefined')DUEL._w=was}return k}
-/* enemies in front of me within reach (single closest, or everyone for a sweep) */
-function meleeTargets(reach,cone,all){const o=eye(),cb=camB(),f=V(cb.f.x,0,cb.f.z).normalize(),out=[];
- for(const e of ENEMIES){if(!e.alive||e.type==='drone'&&e.g.position.y>P.pos.y+3.2)continue;if(e.remote&&!e.g.visible)continue;
+/* enemies in front of me within reach (single closest, or everyone for a sweep); hMul widens hitbox without extending reach */
+function meleeTargets(reach,cone,all,hMul=1,noDrone=false){const o=eye(),cb=camB(),f=V(cb.f.x,0,cb.f.z).normalize(),out=[];
+ for(const e of ENEMIES){if(!e.alive)continue;if(e.type==='drone'&&(noDrone||e.g.position.y>P.pos.y+3.2*hMul))continue;if(e.remote&&!e.g.visible)continue;
   const c=e.g.position,dx=c.x-o.x,dz=c.z-o.z,hd=Math.hypot(dx,dz),d=hd-e.radius;if(d>reach)continue;
-  const top=c.y+e.height,bot=c.y;if(o.y<bot-1.2||o.y>top+1.4)continue;
-  const ang=hd<.05?0:Math.acos(cl((dx*f.x+dz*f.z)/hd,-1,1));if(ang>cone&&d>.35)continue;
+  const top=c.y+e.height,bot=c.y;if(o.y<bot-1.2*hMul||o.y>top+1.4*hMul)continue;
+  const ang=hd<.05?0:Math.acos(cl((dx*f.x+dz*f.z)/hd,-1,1)),hitAng=hMul>1?Math.atan2(e.radius*(hMul-1),Math.max(.2,hd)):0;
+  if(ang>cone+hitAng&&d>.35*hMul)continue;
   const ty=cl(o.y,bot+.3,top-.2);if(!rawLOS(o,V(c.x,ty,c.z)))continue;
   out.push({e,d,ang})}
  out.sort((a,b)=>a.d+a.ang-b.d-b.ang);return all?out:out.slice(0,1)}
@@ -426,20 +434,20 @@ function planWall(at,face){const ax=Math.abs(face.x)>Math.abs(face.z)?1:0,out=[]
 const SMOKE_T=canvasTex(128,(c,s)=>{const g=c.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);g.addColorStop(0,'rgba(235,238,240,.95)');g.addColorStop(.45,'rgba(220,224,228,.7)');g.addColorStop(.8,'rgba(210,214,218,.22)');g.addColorStop(1,'rgba(210,214,218,0)');c.fillStyle=g;c.fillRect(0,0,s,s);
  const r=gRand(19);for(let i=0;i<40;i++){c.fillStyle='rgba(180,186,192,'+(.05+r()*.08)+')';c.beginPath();c.arc(s*(.25+r()*.5),s*(.25+r()*.5),s*(.05+r()*.12),0,7);c.fill()}});
 const SMOKES=[];
-function smokeCloud(p,r,life,col){col=col||0xd9dde2;const g=new THREE.Group();g.position.copy(p);const n=SETTINGS.gfx==='low'?9:15,puffs=[];
+function smokeCloud(p,r,life,col){col=col||0xd9dde2;const g=new THREE.Group();g.position.copy(p);const n=SETTINGS.gfx==='low'?16:28,puffs=[];
  for(let i=0;i<n;i++){const m=new THREE.SpriteMaterial({map:SMOKE_T,color:col,transparent:true,depthWrite:false,opacity:0,fog:true});const sp=new THREE.Sprite(m);
-  const a=i/n*Math.PI*2+rand(-.3,.3),d=Math.sqrt(Math.random())*r*.62;sp.userData={x:Math.cos(a)*d,y:rand(.4,r*.55),z:Math.sin(a)*d,s:rand(r*.75,r*1.15),ph:rand(0,6),rot:rand(-.15,.15)};sp.position.set(sp.userData.x,sp.userData.y,sp.userData.z);sp.renderOrder=4;g.add(sp);puffs.push(sp)}
+  const a=i/n*Math.PI*2+rand(-.3,.3),d=Math.sqrt(Math.random())*r*.68;sp.userData={x:Math.cos(a)*d,y:rand(.5,r*.52),z:Math.sin(a)*d,s:rand(r*.9,r*1.38),ph:rand(0,6),rot:rand(-.15,.15)};sp.position.set(sp.userData.x,sp.userData.y,sp.userData.z);sp.renderOrder=4;g.add(sp);puffs.push(sp)}
  scene.add(g);const s={g,p:p.clone(),r,t:0,life,puffs};SMOKES.push(s);
  /* puts out fire under it */
  for(let i=FIRES.length-1;i>=0;i--){const f=FIRES[i];if(Math.hypot(f.x-p.x,f.z-p.z)<r+f.r*.5){f.t=Math.min(f.t,.6)}}
  return s}
 function tickSmokes(dt){let inside=0;const e=eye();
- for(let i=SMOKES.length-1;i>=0;i--){const s=SMOKES[i];s.t+=dt;const k=s.t/s.life,grow=ss(s.t/1.2),fade=1-ss((s.t-(s.life-3))/3);
+ for(let i=SMOKES.length-1;i>=0;i--){const s=SMOKES[i];s.t+=dt;const k=s.t/s.life,grow=ss(s.t/1.1),fade=1-ss((s.t-(s.life-3))/3);
   for(const sp of s.puffs){const u=sp.userData;sp.scale.setScalar(u.s*(.35+.65*grow)*(1+.08*Math.sin(s.t*.6+u.ph)));sp.position.set(u.x+Math.sin(s.t*.3+u.ph)*.4,u.y+s.t*.02,u.z+Math.cos(s.t*.25+u.ph)*.4);sp.material.rotation+=u.rot*dt;
-   const dc=sp.position.clone().add(s.g.position).distanceTo(e),near=cl((dc-1)/3,0,1);sp.material.opacity=.92*grow*fade*(.25+.75*near)}
-  const d=e.distanceTo(V(s.p.x,Math.min(e.y,s.p.y+s.r*.5),s.p.z));if(d<s.r*.85)inside=Math.max(inside,(1-d/(s.r*.85))*fade*grow);
+   const dc=sp.position.clone().add(s.g.position).distanceTo(e),near=cl((dc-1)/3,0,1);sp.material.opacity=.99*grow*fade*(.45+.55*near)}
+  const d=e.distanceTo(V(s.p.x,Math.min(e.y,s.p.y+s.r*.55),s.p.z));if(d<s.r*.92)inside=Math.max(inside,(1-d/(s.r*.92))*fade*grow);
   if(s.t>=s.life){scene.remove(s.g);s.puffs.forEach(sp=>sp.material.dispose());SMOKES.splice(i,1)}}
- const fx=$('smokeFx');if(fx)fx.style.opacity=Math.min(.94,inside*1.6).toFixed(2)}
+ const fx=$('smokeFx');if(fx)fx.style.opacity=Math.min(.98,inside*2.4).toFixed(2)}
 /* does a line pass through smoke? (bots cannot see through it; neither can aim assist) */
 function smokeBlocks(a,b){for(const s of SMOKES){if(s.t<.6||s.t>s.life-1.5)continue;const c=V(s.p.x,s.p.y+s.r*.35,s.p.z),ab=b.clone().sub(a),l=ab.length();if(!l)continue;ab.divideScalar(l);
   const t=cl(c.clone().sub(a).dot(ab),0,l),q=a.clone().addScaledVector(ab,t);if(q.distanceTo(c)<s.r*.8)return true}return false}
@@ -526,21 +534,25 @@ function thawMe(broke){P.frozen=0;P.slowT=W('freeze').slow;const f=$('iceFx');if
 /* ================= my attacks and abilities ================= */
 let M1=false,M2=false,M1p=false,M2p=false;
 function swing(w){S.cd=w.cd;const id=w.id;
+ if(id==='katana')S.deflectT=0; /* left-click slash never reflects shots */
  if(id==='fists'){AN.side^=1;startAnim('punch',.3)}else if(id==='scythe')startAnim('sweep',.5);else if(id==='trowel')startAnim('bash',.42);else if(id==='chainsaw')startAnim('saw',.45);else startAnim('slash',id==='katana'?.45:.38);
  sfx.whoosh(id==='knife'||id==='katana');tx({t:'u',k:'sw',w:id});
  const delay=id==='fists'?.07:id==='scythe'?.17:.12;
- setTimeout(()=>{if(MODE.cur!=='play'||cw().id!==id)return;const tg=meleeTargets(w.reach,id==='scythe'?1.2:.75,!!w.arc);let k=false;
+ setTimeout(()=>{if(MODE.cur!=='play'||cw().id!==id)return;const tg=meleeTargets(w.reach,id==='knife'?1.65:id==='scythe'?1.2:.75,!!w.arc,id==='knife'?3:1,id==='katana');let k=false;
   for(const{e}of tg){const kd=hitE(e,w.dmg,false,id);k=k||kd;hitFx(e);if(id==='fists')sfx.punch();else if(id==='trowel'||id==='chainsaw')sfx.thud();else sfx.slash()}
   if(tg.length){feedback(k,false,false);AN.shake=.6}else{const cb=camB();RC.set(cb.o,cb.f);RC.far=w.reach+.4;const h=RC.intersectObjects(hitTargets,false)[0];RC.far=250;if(h&&!h.object.userData.enemy){spark(h.point,0xffe0a0,2);if(h.object.userData.onHit)h.object.userData.onHit(w.dmg,h.point);sfx.thud()}}},delay*1000)}
-function knifeHeavy(w){S.cd=w.heavyCd;startAnim('thrust',.55);sfx.whoosh(1);tx({t:'u',k:'sw',w:'knife'});
+function knifeHeavy(w){if(S.lungeCd>0){denied('Lunge in '+Math.ceil(S.lungeCd)+' s');return false}
+ S.lungeCd=w.heavyCd;S.cd=Math.max(S.cd,.45);startAnim('thrust',.55);sfx.whoosh(1);tx({t:'u',k:'sw',w:'knife'});
  /* a short lunge forward */
  const cb=camB(),f=V(cb.f.x,0,cb.f.z).normalize();if(P.ground){P.vel.x+=f.x*4;P.vel.z+=f.z*4}
- setTimeout(()=>{if(MODE.cur!=='play'||cw().id!=='knife')return;const tg=meleeTargets(w.heavyReach,.7,false);
-  if(tg.length){const e=tg[0].e,back=isBehind(e),d=back?w.crit:w.dmg;const k=hitE(e,d,back,'knife');hitFx(e,back?0xffd24a:0xff6a4a);if(back){feed('Backstab!');spark(e.g.position.clone().setY(e.g.position.y+1.2),0xffd24a,8)}feedback(k,false,back);if(!back)sfx.stab();AN.shake=1}},200)}
-function deflect(w){if(S.abCd.katana>0){denied('Deflect recharging');return}S.deflectT=1;S.abCd.katana=w.deflectCd+1;startAnim('deflect',1);sfx.clang();tx({t:'u',k:'df'});feed('Deflect!')}
-function dash(w){if(S.dashCd>0){denied('Dash recharging');return}S.dashCd=w.dashCd;const cb=camB(),f=cb.f.clone();
+ setTimeout(()=>{if(MODE.cur!=='play')return;const tg=meleeTargets(w.heavyReach,1.65,false,3);
+  if(tg.length){const e=tg[0].e,back=isBehind(e),d=back?w.crit:w.dmg;const k=hitE(e,d,back,'knife');hitFx(e,back?0xffd24a:0xff6a4a);if(back){feed('Backstab!');spark(e.g.position.clone().setY(e.g.position.y+1.2),0xffd24a,8)}feedback(k,false,back);if(!back)sfx.stab();AN.shake=1}},200);return true}
+function deflect(w,isQuick){if(S.deflectT>0||S.abCd.katana>0){denied(S.deflectT>0?'Deflect active ('+S.deflectT.toFixed(1)+' s)':'Deflect in '+Math.ceil(S.abCd.katana)+' s');return false}
+ const dur=isQuick?(w.quickDeflectDur||1.5):(w.deflectDur||2);S.deflectT=dur;S.abCd.katana=dur+(w.deflectCd||10);startAnim('deflect',dur);sfx.clang();tx({t:'u',k:'df'});feed('Deflect! ('+dur+' s)');return true}
+function dash(w){if(S.dashCd>0){denied('Dash in '+Math.ceil(S.dashCd)+' s');return false}
+ S.dashCd=w.dashCd||4;const cb=camB(),f=cb.f.clone();
  const hz=Math.hypot(f.x,f.z)||1,sp=19;P.vel.x=f.x/hz*sp*Math.min(1,hz*1.3);P.vel.z=f.z/hz*sp*Math.min(1,hz*1.3);P.vy=Math.max(3.8,f.y*15);P.ground=false;P.slide=0;
- sfx.dash();startAnim('sweep',.4);P.fovKick=14;for(let i=0;i<6;i++)setTimeout(()=>{if(MODE.cur==='play')spark(V(P.pos.x,P.pos.y+1,P.pos.z),0xc77dff,1)},i*40);tx({t:'u',k:'da'})}
+ sfx.dash();startAnim('sweep',.38);P.fovKick=14;for(let i=0;i<6;i++)setTimeout(()=>{if(MODE.cur==='play')spark(V(P.pos.x,P.pos.y+1,P.pos.z),0xc77dff,1)},i*40);tx({t:'u',k:'da'});return true}
 function buildWall(w){if(S.buildCd>0){denied('Trowel recharging');return}
  const cb=camB();RC.set(cb.o,cb.f);RC.far=w.buildRange;const hs=RC.intersectObjects(hitTargets,false);RC.far=250;
  const h=hs.find(x=>!x.object.userData.enemy);let at;
@@ -559,10 +571,36 @@ function canUse(w){if(!w.charges)return true;return (S.uses[w.id]||0)<w.charges}
 function useCharge(w){if(!w.charges)return;S.uses[w.id]=(S.uses[w.id]||0)+1;if(w.recharge>0)S.recharge[w.id]=S.recharge[w.id]>0?S.recharge[w.id]:w.recharge}
 function throwVel(power){const cb=camB(),d=cb.f.clone().addScaledVector(cb.u,.12).normalize();const v=d.multiplyScalar(power);v.x+=P.vel.x*.4;v.z+=P.vel.z*.4;return{o:eye().addScaledVector(cb.f,.5).addScaledVector(cb.r,.18).addScaledVector(cb.u,-.1),v}}
 function throwGrenade(w,lob){const left=Math.max(.05,w.fuse-(S.cook>=0?S.cook:0));S.cook=-1;AN.hold=0;const{o,v}=throwVel(lob?8:19);throwItem('frag',o,v,{fuse:left});S.abCd.grenade=w.cd;startAnim(lob?'lob':'throw',.4);sfx.whoosh()}
+/* trajectory aim preview for Smoke Grenade & Flashbang (hold left click to aim, release to throw) */
+const AIM_PV=(()=>{const g=new THREE.Group(),dots=[];g.visible=false;
+ const dm=new THREE.MeshBasicMaterial({color:0x68f4ff,transparent:true,opacity:.85,depthWrite:false});
+ const dg=new THREE.SphereGeometry(.09,8,6);
+ for(let i=0;i<14;i++){const d=new THREE.Mesh(dg,dm);d.renderOrder=6;g.add(d);dots.push(d)}
+ const rm=new THREE.MeshBasicMaterial({color:0x68f4ff,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false});
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.55,.82,28),rm);ring.rotation.x=-Math.PI/2;ring.renderOrder=6;g.add(ring);
+ const dot=new THREE.Mesh(new THREE.CircleGeometry(.22,16),rm);dot.rotation.x=-Math.PI/2;dot.renderOrder=6;g.add(dot);
+ return{g,dots,ring,dot,dm,rm}})();
+function hideAimPreview(){AIM_PV.g.visible=false;S.aimUtil=null}
+function updateAimPreview(id){
+ if(!AIM_PV.g.parent)scene.add(AIM_PV.g);
+ const col=id==='flash'?0xffe45c:0x4de6d8;AIM_PV.dm.color.setHex(col);AIM_PV.rm.color.setHex(col);
+ const fuse=id==='flash'?W('flash').fuse:1.1,{o,v}=throwVel(17),q=o.clone(),vel=v.clone(),pts=[];
+ const dt=.025,steps=Math.ceil(fuse/dt),stride=Math.max(1,Math.floor(steps/AIM_PV.dots.length));
+ for(let i=0;i<steps;i++){const prev=q.clone();vel.y-=14*dt;q.addScaledVector(vel,dt);
+  if(MAP){if(Math.abs(q.x)>MAP.bx-.1){q.x=cl(q.x,-MAP.bx+.1,MAP.bx-.1);vel.x*=-.4}if(Math.abs(q.z)>MAP.bz-.1){q.z=cl(q.z,-MAP.bz+.1,MAP.bz-.1);vel.z*=-.4}}
+  const inS=pointInSolid(q),floor=q.y<=.06;
+  if(inS||floor){if(floor){q.y=.06;vel.y=Math.abs(vel.y)*.35;vel.x*=.7;vel.z*=.7}
+   else{q.copy(prev);const sx=pointInSolid(V(q.x+vel.x*dt*2,q.y,q.z)),sz=pointInSolid(V(q.x,q.y,q.z+vel.z*dt*2));if(sx)vel.x*=-.45;if(sz)vel.z*=-.45;if(!sx&&!sz)vel.y=Math.abs(vel.y)*.3}
+   if(vel.length()<.6&&floor)vel.set(0,0,0)}
+  if(i%stride===0&&pts.length<AIM_PV.dots.length)pts.push(q.clone())}
+ for(let i=0;i<AIM_PV.dots.length;i++){const d=AIM_PV.dots[i];
+  if(i<pts.length){d.visible=true;d.position.copy(pts[i])}else d.visible=false}
+ const hy=Math.max(.08,q.y);AIM_PV.ring.position.set(q.x,hy,q.z);AIM_PV.dot.position.set(q.x,hy,q.z);
+ AIM_PV.g.visible=true}
 function useUtil(w,alt){const id=w.id;
- if(id==='smoke'||id==='flash'){if(!canUse(w)){denied('No '+w.name+' left · recharging');return}if(S.cd>0)return;S.cd=w.cd;useCharge(w);const{o,v}=throwVel(alt?9:17);throwItem(id,o,v,{fuse:id==='flash'?w.fuse:1.1});startAnim(alt?'lob':'throw',.4);sfx.pin();sfx.whoosh();return}
- if(id==='satchel'){if(alt){detonateAll();return}if(S.cd>0)return;if(!canUse(w)){denied('No satchels left');return}S.cd=w.cd;useCharge(w);const{o,v}=throwVel(15);const t=throwItem('satchel',o,v,{});S.charges.push(t);startAnim('throw',.35);sfx.whoosh();return}
- if(id==='freeze'){if(S.cd>0)return;if(!canUse(w)){denied('Freeze Ray recharging');return}S.cd=w.cd;useCharge(w);const cb=camB(),M=ITEMSET.freeze;M.root.updateMatrixWorld(true);const o=M.muz.clone().applyMatrix4(M.root.matrixWorld);const v=cb.f.clone().addScaledVector(cb.u,.05).normalize().multiplyScalar(28);throwItem('cryo',o,v,{});startAnim('fire',.3);sfx.cryo();return}}
+ if(id==='smoke'||id==='flash'){if(!canUse(w)){denied('No '+w.name+' left · next wave or buy ammo');return}if(S.cd>0)return;S.cd=w.cd;useCharge(w);const{o,v}=throwVel(alt?9:17);throwItem(id,o,v,{fuse:id==='flash'?w.fuse:1.1});startAnim(alt?'lob':'throw',.4);sfx.pin();sfx.whoosh();return}
+ if(id==='satchel'){if(alt){detonateAll();return}if(S.cd>0)return;if(!canUse(w)){denied('No satchels left · next wave or buy ammo');return}S.cd=w.cd;useCharge(w);const{o,v}=throwVel(15);const t=throwItem('satchel',o,v,{});S.charges.push(t);startAnim('throw',.35);sfx.whoosh();return}
+ if(id==='freeze'){if(S.cd>0)return;if(!canUse(w)){denied('No Freeze Ray shots left · next wave or buy ammo');return}S.cd=w.cd;useCharge(w);const cb=camB(),M=ITEMSET.freeze;M.root.updateMatrixWorld(true);const o=M.muz.clone().applyMatrix4(M.root.matrixWorld);const v=cb.f.clone().addScaledVector(cb.u,.05).normalize().multiplyScalar(28);throwItem('cryo',o,v,{});startAnim('fire',.3);sfx.cryo();return}}
 function detonate(t){if(t.dead)return;const q=t.g.position.clone(),w=W('satchel'),r=w.radius,dmg=w.dmg;removeThrown(t);boomFx(q,r);bricksBlast(q,r,70);
  let k=0;for(const e of ENEMIES.slice()){if(!e.alive)continue;const c=e.g.position,d=Math.hypot(q.x-c.x,q.z-c.z)-e.radius;if(d<r&&Math.abs(q.y-(c.y+e.height/2))<r){const close=d<=r*.55,dd=close?dmg:dmg*(1-((d-r*.55)/(r*.45))*.5);if(hitE(e,dd,close&&t.stuck&&t.stuck.e===e,'satchel'))k++;hitmark(false,k>0)}}
  knock(q,r,1.35); /* satchel blast jump deals 0 self-damage to the thrower */
@@ -584,20 +622,21 @@ let lastId=null;
 let PU1=0,PU2=0;
 addEventListener('mousedown',e=>{if(e.button===0)PU1=1;else if(e.button===2)PU2=1},true);
 addEventListener('touchstart',e=>{for(const t of e.changedTouches){const el=t.target&&t.target.closest&&t.target.closest('#tFire,#tAlt');if(el)el.id==='tFire'?PU1=1:PU2=1}},{capture:true,passive:true});
-function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);let p1=PU1;const p2=PU2;PU1=PU2=0;quickTick(dt);
+function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);let p1=PU1,p2=PU2;PU1=PU2=0;quickTick(dt);
  tickTimers(dt);
  P.spdMul=1;if(P.slowT>0)P.spdMul*=.6;
  /* my frozen state */
  if(P.frozen>0){P.frozen-=dt;P.vel.x*=Math.max(0,1-dt*10);P.vel.z*=Math.max(0,1-dt*10);if(P.frozen<=0)thawMe(false)}
- if(!item){if(lastId&&ITEMSET[lastId])ITEMSET[lastId].root.visible=false;lastId=null;engine(false);document.body.classList.remove('holdItem');return}
+ if(!item){if(lastId&&ITEMSET[lastId])ITEMSET[lastId].root.visible=false;lastId=null;hideAimPreview();engine(false);document.body.classList.remove('holdItem');return}
  lastId=w.id;if(!document.body.classList.contains('holdItem'))document.body.classList.add('holdItem');
  const frozen=P.frozen>0,ready=P.sw<=0&&!frozen&&fightOn()&&MODE.cur==='play';
- if(QK&&QK.slot===P.cur&&ready&&!QK.fired){p1=1;QK.fired=1}
+ if(QK&&QK.slot===P.cur&&ready&&!QK.fired){if(QK.alt)p2=1;else p1=1;QK.fired=1}
  M1=(mouseL||TOUCH.fire||p1)&&ready;M2=(mouseR||TOUCH.alt||p2)&&ready;const m1d=M1&&!M1p,m2d=M2&&!M2p,m1u=!M1&&M1p;M1p=M1;M2p=M2;
  /* melee */
  if(w.melee){
+  if(w.id==='katana'&&M1)S.deflectT=0;
   if(M1&&S.cd<=0&&!(w.id==='chainsaw'&&S.revT>0))swing(w);
-  if(w.id==='knife'&&m2d&&S.cd<=0)knifeHeavy(w);
+  if(w.id==='knife'&&m2d)knifeHeavy(w);
   if(w.id==='katana'&&m2d)deflect(w);
   if(w.id==='scythe'&&m2d)dash(w);
   if(w.id==='trowel'&&m2d)buildWall(w);
@@ -617,13 +656,20 @@ function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);let p
     else if(m1u)throwGrenade(w,false);else if(m2d)throwGrenade(w,true)}
    else if(m2d&&!(S.abCd.grenade>0)){S.cook=0;throwGrenade(w,true)}
    else if(m1d&&S.abCd.grenade>0)denied('Grenade ready in '+Math.ceil(S.abCd.grenade)+' s')}
-  else if(w.id==='medkit'){if(m1d&&!S.heal)startHeal(w,'quick');if(m2d&&!S.heal)startHeal(w,'long');tickHeal(dt,w)}
-  else{if(m1d)useUtil(w,false);if(m2d)useUtil(w,true)}
- }
+  else if(w.id==='medkit'){hideAimPreview();if(m1d&&!S.heal)startHeal(w,'quick');if(m2d&&!S.heal)startHeal(w,'long');tickHeal(dt,w)}
+  else if(w.id==='smoke'||w.id==='flash'){
+   if(m1d&&!canUse(w)){denied('No '+w.name+' left · next wave or buy ammo');hideAimPreview()}
+   else if(M1&&canUse(w)&&S.cd<=0){S.aimUtil=w.id;AN.hold=1;updateAimPreview(w.id)}
+   else if(m1u&&S.aimUtil===w.id){hideAimPreview();AN.hold=0;useUtil(w,false)}
+   else if(!M1&&S.aimUtil===w.id){hideAimPreview();AN.hold=0}
+   if(m2d){hideAimPreview();AN.hold=0;useUtil(w,true)}
+  }
+  else{hideAimPreview();if(m1d)useUtil(w,false);if(m2d)useUtil(w,true)}
+ }else hideAimPreview();
  animate(dt,w);
  if(Math.random()<.2||m1d||m2d)hudAbil();
 }
-function tickTimers(dt){S.cd-=dt;S._dn=(S._dn||0)-dt;S.dashCd=Math.max(0,S.dashCd-dt);S.buildCd=Math.max(0,S.buildCd-dt);S.healCd=Math.max(0,S.healCd-dt);P.slowT=Math.max(0,(P.slowT||0)-dt);
+function tickTimers(dt){S.cd-=dt;S.lungeCd=Math.max(0,(S.lungeCd||0)-dt);S._dn=(S._dn||0)-dt;S.dashCd=Math.max(0,S.dashCd-dt);S.buildCd=Math.max(0,S.buildCd-dt);S.healCd=Math.max(0,S.healCd-dt);P.slowT=Math.max(0,(P.slowT||0)-dt);
  if(S.deflectT>0)S.deflectT-=dt;
  for(const k in S.abCd)if(S.abCd[k]>0){S.abCd[k]-=dt;if(S.abCd[k]<=0&&k==='katana')sfx.ready()}
  for(const id in S.recharge)if(S.recharge[id]>0){S.recharge[id]-=dt;if(S.recharge[id]<=0){S.uses[id]=Math.max(0,(S.uses[id]||0)-1);if(S.uses[id]>0)S.recharge[id]=W(id).recharge;if(cw().id===id)sfx.ready()}}
@@ -635,13 +681,13 @@ function tick(dt){tickBricks(dt);tickSmokes(dt);tickThrown(dt);tickBlind(dt);
 /* ================= HUD ================= */
 function hudAbil(){const w=cw();if(!w||!(w.melee||w.util))return;let a='',r='';
  if(w.id==='fists')r='Double jump while held';
- if(w.id==='knife')r=(SETTINGS.touch?'SKILL':'Right click')+': heavy lunge · backstab 150';
+ if(w.id==='knife')r=S.lungeCd>0?'Lunge in '+Math.ceil(S.lungeCd)+' s':(SETTINGS.touch?'SKILL':'Right click')+' / F: heavy lunge · backstab 150';
  if(w.id==='chainsaw'){a=Math.round(S.fuel)+'';r='Fuel · hold '+(SETTINGS.touch?'SKILL':'right click')+' to rev and rush'}
- if(w.id==='katana')r=S.deflectT>0?'Deflecting!':S.abCd.katana>0?'Deflect in '+Math.ceil(S.abCd.katana)+' s':'Deflect ready ('+(SETTINGS.touch?'SKILL':'right click')+')';
- if(w.id==='scythe')r=S.dashCd>0?'Dash in '+Math.ceil(S.dashCd)+' s':'Dash ready ('+(SETTINGS.touch?'SKILL':'right click')+')';
+ if(w.id==='katana')r=S.deflectT>0?'Deflecting! '+S.deflectT.toFixed(1)+' s':S.abCd.katana>0?'Deflect in '+Math.ceil(S.abCd.katana)+' s':'Deflect ready (2 s · '+(SETTINGS.touch?'SKILL':'right click')+' / 1.5 s F)';
+ if(w.id==='scythe')r=S.dashCd>0?'Dash in '+Math.ceil(S.dashCd)+' s':'Dash ready ('+(SETTINGS.touch?'SKILL':'right click')+' / F)';
  if(w.id==='trowel'){const n=BRICKS.filter(b=>b.owner==='me').length;a=n+'';r='Bricks up · '+(S.buildCd>0?'build in '+Math.ceil(S.buildCd)+' s':'build ready ('+(SETTINGS.touch?'SKILL':'right click')+')')}
  if(w.id==='grenade')r=S.cook>=0?'Cooking… '+Math.max(0,w.fuse-S.cook).toFixed(1)+' s':S.abCd.grenade>0?'Next grenade in '+Math.ceil(S.abCd.grenade)+' s':'Hold to cook, let go to throw';
- if(w.charges&&w.id!=='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=left<w.charges?'Recharging '+Math.ceil(S.recharge[w.id]||0)+' s':w.ability}
+ if(w.charges&&w.id!=='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=left<=0?'Empty · next wave or buy ammo':w.id==='smoke'||w.id==='flash'?'Hold left click to aim, release to throw':w.ability}
  if(w.id==='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=S.charges.length+' out · '+(SETTINGS.touch?'SKILL':'right click')+' to blow'}
  if(w.id==='medkit'){r=S.heal?(S.heal.mode==='quick'?'Quick heal +30…':'Full heal +100 · '+Math.ceil(w.longT-S.heal.t)+' s'):S.healCd>0?'Ready in '+Math.ceil(S.healCd)+' s':(SETTINGS.touch?'FIRE +30 · HEAL +100 (60 s cd)':'Left click +30 · right click +100 (60 s cd)')}
  $('hWep').textContent=w.name;$('hAmmo').textContent=a||'';$('hRes').textContent='';$('hRl').textContent=r;
@@ -650,21 +696,32 @@ function hudAbil(){const w=cw();if(!w||!(w.melee||w.util))return;let a='',r='';
 
 /* ================= hooks into the rest of the game ================= */
 /* reset at the start of a match and each duel round */
-function reset(){QK=null;S.cd=0;S.abCd={};S.fuel=150;S.revT=0;S.deflectT=0;S.dashCd=0;S.buildCd=0;S.uses={};S.recharge={};S.cook=-1;S.heal=null;S.healCd=0;AN.hold=0;AN.rev=0;
+function refillAll(){S.uses={};S.recharge={};hudAmmo()}
+function reset(){QK=null;hideAimPreview();S.cd=0;S.lungeCd=0;S.abCd={};S.fuel=150;S.revT=0;S.deflectT=0;S.dashCd=0;S.buildCd=0;S.uses={};S.recharge={};S.cook=-1;S.heal=null;S.healCd=0;AN.hold=0;AN.rev=0;
  for(const t of THROWN.slice())removeThrown(t);THROWN.length=0;S.charges=[];clearBricks();
  for(const s of SMOKES){scene.remove(s.g)}SMOKES.length=0;blindT=0;P.frozen=0;P.slowT=0;const f=$('iceFx');if(f)f.classList.remove('on');engine(false);
  const sf=$('smokeFx');if(sf)sf.style.opacity=0;const ff=$('flashFx');if(ff)ff.style.opacity=0}
 /* quick melee / quick utility (PC keys F and G): pull it out fast, use it once, then go back */
 let QK=null;
-function quick(slot){if(MODE.cur!=='play'||P.hp<=0||P.frozen>0||!loadout[slot])return;
- if(P.cur===slot){if(!QK)PU1=1;return}
+function quick(slot){if(MODE.cur!=='play'||P.hp<=0||P.frozen>0||!loadout[slot]||!fightOn())return;
+ const id=loadout[slot],altQuick=slot==='mel'&&(id==='katana'||id==='scythe'||id==='knife');
+ if(altQuick){
+  if(id==='scythe'&&S.dashCd>0){denied('Dash in '+Math.ceil(S.dashCd)+' s');return}
+  if(id==='katana'&&(S.deflectT>0||S.abCd.katana>0)){denied(S.deflectT>0?'Deflect active ('+Math.ceil(S.deflectT)+' s)':'Deflect in '+Math.ceil(S.abCd.katana)+' s');return}
+  if(id==='knife'&&S.lungeCd>0){denied('Lunge in '+Math.ceil(S.lungeCd)+' s');return}
+ }
+ if(P.cur===slot){if(!QK){if(altQuick)PU2=1;else PU1=1}return}
  if(QK)return;
- const back=P.cur;QK={slot,back:null,t:0,fired:0};swapTo(slot);if(P.cur!==slot){QK=null;return}QK.back=back;P.sw=Math.min(P.sw,.12)}
+ const back=P.cur;QK={slot,back:null,t:0,fired:0,alt:altQuick};swapTo(slot);if(P.cur!==slot){QK=null;return}
+ QK.back=back;P.sw=altQuick?0:Math.min(P.sw,.12);
+ if(altQuick){const w=W(id);AN.id=id;AN.draw=9;AN.drawD=.3;
+  if(id==='scythe')dash(w);else if(id==='katana')deflect(w,true);else if(id==='knife')knifeHeavy(w);
+  QK.fired=1;hudAbil()}}
 function quickTick(dt){if(!QK)return;QK.t+=dt;if(P.cur!==QK.slot){QK=null;return}
- const busy=S.heal||S.cook>=0||AN.t<AN.dur||AN.hold>0||S.revT>0;
- if(QK.fired&&QK.t>.3&&!busy||QK.t>8){const b=QK.back;QK=null;if(b&&b!==P.cur)swapTo(b)}}
-function onSwap(prev,slot){if(QK&&slot!==QK.slot)QK=null;if(S.heal)cancelHeal();if(S.cook>=0){/* switching while cooking drops a short throw */const w=W('grenade');throwGrenade(w,true)}
- AN.id=null;AN.rev=0;if(slot==='mel'||slot==='utl')tx({t:'u',k:'eq'})}
+ const busy=S.heal||S.cook>=0||AN.t<AN.dur||AN.hold>0||S.revT>0||(QK.slot==='mel'&&loadout.mel==='katana'&&S.deflectT>0);
+ if(QK.fired&&QK.t>.22&&!busy||QK.t>8){const b=QK.back;QK=null;if(b&&b!==P.cur){swapTo(b);P.sw=0}}}
+function onSwap(prev,slot){if(QK&&slot!==QK.slot)QK=null;if(prev==='mel'&&S.deflectT>0)S.deflectT=0;hideAimPreview();if(S.heal)cancelHeal();if(S.cook>=0){/* switching while cooking drops a short throw */const w=W('grenade');throwGrenade(w,true)}
+ AN.id=null;AN.rev=0;AN.hold=0;if(slot==='mel'||slot==='utl')tx({t:'u',k:'eq'})}
 const _up=updatePlayer;updatePlayer=function(dt){_up(dt);try{post(dt)}catch(e){console.error('arsenal',e)}};
 const _upp=updatePlayerProjectiles;updatePlayerProjectiles=function(dt){_upp(dt);try{tick(dt)}catch(e){console.error('arsenal world',e)}};
 const _ha=hudAmmo;hudAmmo=function(){const w=cw();if(w&&(w.melee||w.util)){hudAbil();return}_ha();const ab=$('abar');if(ab)ab.style.display='none'};
@@ -678,15 +735,21 @@ for(const k in AI){if(k==='rival')continue;const f=AI[k];AI[k]=function(e,dt,...
 const _de=damageEnemy;damageEnemy=function(e,d,head){if(e&&e.frozen>0&&!e.remote){d*=.5;e.frozen=0;iceOn(e,false);e.slow=W('freeze').slow;shatter(e.g.position.clone().setY(e.g.position.y+e.height*.5))}return _de(e,d,head)};
 /* my own damage in wave matches: ice halves the breaking hit; a hit cancels the medkit */
 const _hp=hurtPlayer;hurtPlayer=function(d,src){if(P.frozen>0&&d>0){d*=.5;thawMe(true)}return _hp(d,src)};
-/* bot shots: the katana guard sends them back; bricks soak them up */
+/* bot shots: the katana guard sends ground shots back (never left-click, never drones); bricks soak them up */
 const _us=updateShots;updateShots=function(dt){
- if(S.deflectT>0&&cw().id==='katana'){const e=eye(),cb=camB();
-  for(let i=SHOTS.length-1;i>=0;i--){const s=SHOTS[i];if(s.blast)continue;const q=s.g.position,d=q.distanceTo(e);if(d>2.2)continue;const to=q.clone().sub(e).normalize();if(cb.f.dot(to)<-.2)continue;
+ const slashing=AN.t<AN.dur&&AN.kind==='slash';
+ if(S.deflectT>0&&cw().id==='katana'&&!slashing){const e=eye(),cb=camB();
+  for(let i=SHOTS.length-1;i>=0;i--){const s=SHOTS[i];if(s.blast)continue;
+   if(s.src&&s.src.y>P.pos.y+4.2)continue; /* ignore high drone shots */
+   const q=s.g.position,d=q.distanceTo(e);if(d>2.2)continue;const to=q.clone().sub(e).normalize();if(cb.f.dot(to)<-.2)continue;
+   /* check shooter: never deflect drone shots or reflect to drones */
+   let nearE=null,nd=1e9;for(const en of ENEMIES){if(!en.alive||en.remote)continue;const dd=en.g.position.distanceTo(s.src);if(dd<nd){nd=dd;nearE=en}}
+   if(nearE&&nearE.type==='drone')continue;
    SHOTS.splice(i,1);scene.remove(s.g);reflectAt(q.clone(),s.dmg,s.src)}}
  for(const s of SHOTS){const q=s.g.position,n=q.clone().addScaledVector(s.v,dt);if(BRICKS.length&&pointInSolid(n))brickAt(n,s.dmg)}
  _us(dt)};
-/* a deflected bot shot flies back at whoever fired it (the nearest enemy to where it came from) */
-function reflectAt(from,dmg,src){let best=null,bd=1e9;for(const e of ENEMIES){if(!e.alive||e.remote)continue;const d=e.g.position.distanceTo(src);if(d<bd){bd=d;best=e}}
+/* a deflected bot shot flies back at whoever fired it (ground enemies only, never drones) */
+function reflectAt(from,dmg,src){let best=null,bd=1e9;for(const e of ENEMIES){if(!e.alive||e.remote||e.type==='drone')continue;const d=e.g.position.distanceTo(src);if(d<bd){bd=d;best=e}}
  sfx.clang();spark(from,0xfff0a0,5);AN.shake=.8;
  if(best){const to=best.g.position.clone();to.y+=best.height*.6;tracer(from,to,0xffe07a);const k=hitE(best,dmg,false,'katana');feedback(k,false,false)}else tracer(from,src,0xffe07a)}
 /* bullets and explosions also wear down bricks */
@@ -716,8 +779,8 @@ function duelHooks(){if(typeof DUEL==='undefined')return;const D=DUEL;
  const _ml=D.myLoadout.bind(D);D.myLoadout=function(){const L=_ml(),s=AUTH.save;L.mel=s.owned.includes(s.mel)&&W(s.mel).slot==='mel'?s.mel:'fists';L.utl=s.owned.includes(s.utl)&&W(s.utl).slot==='utl'?s.utl:'grenade';return L};
  /* hits on me: the katana guard sends bullets back; ice halves the breaking hit; medkit cancels */
  const _ih=D.inHit.bind(D);D.inHit=function(m){if(!m||this.state!=='fight'||m.r!==this.round||!(m.d>0))return _ih(m);
-  const w=W(m.w||'ar'),bullet=!w.melee&&!w.util&&!w.proj||w.id==='daggers';
-  if(S.deflectT>0&&cw().id==='katana'&&bullet&&m.x!==undefined){const to=V(m.x-P.pos.x,0,m.z-P.pos.z).normalize(),cb=camB();if(V(cb.f.x,0,cb.f.z).normalize().dot(to)>-.2){
+  const w=W(m.w||'ar'),bullet=!w.melee&&!w.util&&!w.proj||w.id==='daggers',slashing=AN.t<AN.dur&&AN.kind==='slash';
+  if(S.deflectT>0&&cw().id==='katana'&&!slashing&&bullet&&m.x!==undefined){const to=V(m.x-P.pos.x,0,m.z-P.pos.z).normalize(),cb=camB();if(V(cb.f.x,0,cb.f.z).normalize().dot(to)>-.2){
     sfx.clang();AN.shake=.8;const r=this.rival;if(r&&r.alive){const a=eye().addScaledVector(cb.f,.5),b=r.g.position.clone().setY(r.g.position.y+1.2);tracer(a,b,0xffe07a);hitE(r,Math.min(m.d,200),false,'katana');hitmark(false,false)}return}}
   if(P.frozen>0){m=Object.assign({},m,{d:m.d*.5});thawMe(true)}
   return _ih(m)};
@@ -749,5 +812,5 @@ $('wuGo').onclick=()=>{$('wuPop').hidden=true;$('bArm').click();const b=document
 {const _rm=renderMenu;renderMenu=function(){_rm();let seen=false;try{seen=!!localStorage.getItem(WU_KEY)}catch(e){}if(!seen&&MODE.cur==='menu'&&$('wuPop').hidden)setTimeout(()=>{if(MODE.cur==='menu')openUpdate()},700)}}
 {const _sh=show;show=function(id){_sh(id);if(id!=='menu'&&!$('wuPop').hidden)$('wuPop').hidden=true}}
 
-return{quick,POSE,FR,reset,onSwap,post,tick,S,ITEMSET,BRICKS,SMOKES,THROWN,freezeE,freezeMe,blind,hudAbil,sfx,engine,brickAt,inSmoke};
+return{quick,refillAll,POSE,FR,reset,onSwap,post,tick,S,ITEMSET,BRICKS,SMOKES,THROWN,freezeE,freezeMe,blind,hudAbil,sfx,engine,brickAt,inSmoke};
 })();
