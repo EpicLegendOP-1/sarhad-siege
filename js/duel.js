@@ -240,6 +240,13 @@ const DUEL={
    deco(BOXG,0x8f8a80,wx,.25,wz,7.7,.5,1.1);deco(BOXG,0xa39d92,wx,2.86,wz,7.6,.14,.6);
    for(const k of[-1,1])deco(BOXG,0x9a948a,wx+k*3.2,1.4,wz-s*.32,.3,2.7,.16);
    solidBox(wx-s*4.1,0,wz-s*.1,1.1,1.05,1.1,0x7b6a4e);
+   /* big jump-off stairs right beside each player's spawn corner */
+   const dir=s<0?'z+':'z-';
+   let stX=Math.max(-m.bx+2.4,Math.min(m.bx-2.4,wx-s*6.2)),stZ=Math.max(-m.bz+2.4,Math.min(m.bz-2.4,z-s*2.2));
+   for(const[ox,oz]of[[wx-s*6.2,z-s*2.2],[wx-s*9.2,z-s*2.2],[wx-s*3.5,z-s*5.5],[x-s*6,z-s*6.5]]){
+    const cx=Math.max(-m.bx+2.4,Math.min(m.bx-2.4,ox)),cz=Math.max(-m.bz+2.4,Math.min(m.bz-2.4,oz));
+    if(!inSolid(cx,cz-s*3.5,2.2,4.5)&&!inSolid(cx,cz-s*7,2.2,4.5)){stX=cx;stZ=cz;break}}
+   jumpStairs(stX,stZ,dir,3.6,3.0);
    sp[role]=pBlocked(x,z,0,2.4)?freeSpot(x,z,0,2.4):[x,z]}
   this.sp=sp;this.spMap=m.id},
  spawnFor(role){if(!this.sp||this.spMap!==MAP.id)this.makeSpawns();return this.sp[role]},
@@ -252,7 +259,9 @@ const DUEL={
   this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];this.predKill=0;this.hitT=0;mouseL=mouseR=false;P.adsK=0;$('scope').classList.remove('on');
   this.sendLoadout();hudHp();hudAmmo();this.hud();
   const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.inFireT=0;r.fireTick=0;r.burnTick=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
-  bigMsg('Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
+  const mp=this.my===DUEL_TO-1||this.their===DUEL_TO-1,sd=this.my===DUEL_TO-1&&this.their===DUEL_TO-1;
+  if(window.SKY_FX&&MAP)SKY_FX.forDuel(this.my,this.their,DUEL_TO,MAP.id);
+  bigMsg(sd?'Sudden Death':mp?'Match Point':'Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
   let n=DUEL_COUNT;const tick=()=>{if(!this.active||this.state!=='count')return;if(n>0){$('hWave').textContent='Starting in '+n;SFX.click();n--;this.later(tick,1000)}else{this.state='fight';this.lockAt=null;this.roundEnd=performance.now()+DUEL_ROUND_TIME*1000;this.toSent=false;feed('Fight!');SFX.siren();this.hud()}};tick();
  },
  roundOver(iWon,head,why){

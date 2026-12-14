@@ -23,32 +23,33 @@ function fade(a,sr,ms=8){const n=Math.min(a.length,Math.floor(sr*ms/1000));for(l
 /* ---------- gunshot recipe ----------
    c crack, b [gain, decay s, low-pass Hz], t thump [gain, f start, f end, decay], tail [gain, decay, low-pass], e echo [delay s, gain], m mech click [at s, gain, Hz list], d drive */
 const SHOT={
- ar:{len:.75,c:.9,b:[1,.045,3600],t:[.7,150,55,.06],tail:[.32,.22,1400],e:[.085,.22],m:[.03,.18,[2300,3900,6100]],d:2.2},
- carbine:{len:.75,c:.9,b:[1,.04,4200],t:[.6,170,60,.05],tail:[.3,.2,1600],e:[.08,.2],m:[.028,.16,[2500,4200,6600]],d:2.2},
- smg:{len:.55,c:.8,b:[1,.03,4600],t:[.45,190,70,.04],tail:[.24,.15,1800],e:[.07,.18],m:[.022,.14,[2800,4600,7000]],d:2},
- pistol:{len:.6,c:1,b:[1,.035,4400],t:[.55,180,65,.05],tail:[.26,.18,1700],e:[.08,.2],m:[.035,.2,[2600,4100,5800]],d:2.3},
- spray:{len:.55,c:.9,b:[1,.03,5000],t:[.45,200,70,.04],tail:[.22,.15,1900],e:[.07,.18],m:[.03,.16,[2900,4500,6400]],d:2},
- revolver:{len:1.1,c:1.2,b:[1,.07,2600],t:[1,120,42,.09],tail:[.42,.38,1100],e:[.11,.28],m:[.06,.12,[1800,3100]],d:2.8},
- shotgun:{len:1.2,c:1,b:[1.2,.09,2700],t:[.75,130,45,.1],tail:[.45,.42,900],e:[.12,.3],m:[.05,.1,[1500,2600]],d:3},
- sniper:{len:1.5,c:1.3,b:[1.2,.08,3400],t:[.8,130,45,.11],tail:[.5,.6,1000],e:[.16,.34],m:[.07,.08,[1700,2900]],d:3},
- gl:{len:1.1,c:.35,b:[1,.07,1200],t:[1.3,96,36,.15],tail:[.3,.34,560],e:[.1,.22],m:[.02,.32,[1300,2300,3700]],d:1.9},
- wildcat:{len:.5,c:.85,b:[1,.026,5200],t:[.42,210,75,.035],tail:[.22,.13,2000],e:[.065,.16],m:[.02,.15,[3000,4900,7300]],d:2.1},
- flare:{len:1.1,c:.5,b:[.8,.05,2000],t:[.8,140,50,.08],tail:[.2,.25,900],e:[.09,.18],m:[.015,.2,[1900,3300]],d:1.8,hiss:[.35,.45,5000]},
+ ar:{len:.8,c:1.15,b:[1.15,.046,4200],t:[.95,165,52,.065],tail:[.36,.24,1550],e:[.085,.25],m:[.028,.24,[2400,4100,6400]],d:2.6},
+ carbine:{len:.78,c:1.15,b:[1.1,.038,4700],t:[.82,185,58,.052],tail:[.32,.21,1750],e:[.08,.22],m:[.026,.22,[2600,4400,6900]],d:2.5},
+ smg:{len:.56,c:.95,b:[1.1,.028,5100],t:[.62,205,68,.04],tail:[.25,.16,1950],e:[.07,.19],m:[.02,.18,[2900,4800,7200]],d:2.3},
+ pistol:{len:.62,c:1.18,b:[1.08,.034,4800],t:[.72,190,62,.052],tail:[.28,.19,1850],e:[.08,.22],m:[.032,.24,[2700,4300,6100]],d:2.6},
+ spray:{len:.56,c:1.05,b:[1.08,.028,5400],t:[.6,215,72,.04],tail:[.23,.15,2050],e:[.07,.18],m:[.028,.2,[3000,4700,6700]],d:2.3},
+ revolver:{len:1.2,c:1.4,b:[1.22,.075,2900],t:[1.35,128,38,.105],tail:[.48,.42,1200],e:[.11,.32],m:[.055,.16,[1900,3300,5100]],d:3.3},
+ shotgun:{len:1.3,c:1.25,b:[1.35,.095,3000],t:[1.2,135,40,.115],tail:[.52,.46,1000],e:[.12,.34],m:[.048,.14,[1600,2800]],d:3.5},
+ sniper:{len:1.65,c:1.55,b:[1.35,.085,3900],t:[1.25,135,38,.125],tail:[.58,.68,1150],e:[.15,.38],m:[.065,.14,[1800,3100,4900]],d:3.5},
+ gl:{len:1.18,c:.45,b:[1.15,.075,1350],t:[1.55,104,34,.16],tail:[.34,.36,620],e:[.1,.25],m:[.018,.38,[1350,2400,3900]],d:2.2},
+ wildcat:{len:.52,c:1.05,b:[1.12,.025,5600],t:[.58,225,74,.036],tail:[.24,.14,2150],e:[.065,.17],m:[.018,.2,[3100,5100,7600]],d:2.4},
+ flare:{len:1.15,c:.65,b:[.95,.055,2200],t:[1.05,148,46,.085],tail:[.24,.28,980],e:[.09,.2],m:[.014,.25,[2000,3500]],d:2.1,hiss:[.45,.5,5400]},
 };
 function mkShot(o,seed,sr){const r=rng(seed),n=Math.ceil(o.len*sr),a=new Float32Array(n);
- /* crack: a few ms of bright noise */
- const cn=Math.floor(sr*.006),c=noise(cn,r);hp(c,900,sr);lp(c,7000,sr);for(let i=0;i<cn;i++)c[i]*=1-i/cn;add(a,c,o.c*1.6);
- /* body */
- const b=decay(noise(Math.floor(sr*o.b[1]*6),r),sr,o.b[1]*(.9+r()*.2),.0015),bf=o.b[2]*(.9+r()*.2);lp(b,bf,sr);lp(b,bf,sr);lp(b,bf*1.5,sr);add(a,b,o.b[0]*3.2);
- /* low thump */
- add(a,sweep(Math.floor(sr*o.t[3]*6),sr,o.t[1]*(.95+r()*.1),o.t[2],o.t[3]),o.t[0]*.9);
- /* tail and echo */
- const tl=decay(noise(n,r),sr,o.tail[1],.01);lp(tl,o.tail[2],sr);lp(tl,o.tail[2],sr);lp(tl,o.tail[2]*1.4,sr);add(a,tl,o.tail[0]*3);
- if(o.e){const at=Math.floor(sr*o.e[0]*(.9+r()*.2)),echo=a.slice(0,n-at);lp(echo,1800,sr);add(a,echo,o.e[1],at)}
+ /* supersonic crack + sharp transient */
+ const cn=Math.floor(sr*.007),c=noise(cn,r);hp(c,1050,sr);lp(c,8200,sr);for(let i=0;i<cn;i++)c[i]*=Math.pow(1-i/cn,1.3);add(a,c,o.c*1.85);
+ /* dense mid-range gunshot body */
+ const b=decay(noise(Math.floor(sr*o.b[1]*6),r),sr,o.b[1]*(.9+r()*.2),.0012),bf=o.b[2]*(.92+r()*.16);lp(b,bf,sr);lp(b,bf,sr);lp(b,bf*1.5,sr);add(a,b,o.b[0]*3.4);
+ /* punchy chest sub-bass thump */
+ add(a,sweep(Math.floor(sr*o.t[3]*6),sr,o.t[1]*(.95+r()*.1),o.t[2],o.t[3]),o.t[0]*1.15);
+ add(a,sweep(Math.floor(sr*o.t[3]*4),sr,o.t[1]*.65,Math.max(28,o.t[2]*.65),o.t[3]*.7),o.t[0]*.45);
+ /* outdoor reverb tail and slapback echo */
+ const tl=decay(noise(n,r),sr,o.tail[1],.01);lp(tl,o.tail[2],sr);lp(tl,o.tail[2],sr);lp(tl,o.tail[2]*1.4,sr);add(a,tl,o.tail[0]*3.1);
+ if(o.e){const at=Math.floor(sr*o.e[0]*(.9+r()*.2)),echo=a.slice(0,n-at);lp(echo,1900,sr);add(a,echo,o.e[1],at)}
  if(o.hiss){const h=decay(noise(n,r),sr,o.hiss[1],.02);hp(h,o.hiss[2]*.6,sr);add(a,h,o.hiss[0])}
- norm(a,1);drive(a,o.d*.55);
- if(o.m){const m=ring(Math.floor(sr*.08),sr,o.m[2],.012,r);add(a,m,o.m[1]*.8,Math.floor(sr*o.m[0]))}
- return fade(norm(a,.95),sr)}
+ norm(a,1);drive(a,o.d*.58);
+ if(o.m){const m=ring(Math.floor(sr*.08),sr,o.m[2],.013,r);add(a,m,o.m[1]*.95,Math.floor(sr*o.m[0]))}
+ return fade(norm(a,.96),sr)}
 /* bow: a plucked string, a thump and a whoosh */
 function mkBow(seed,sr){const r=rng(seed),n=Math.ceil(.7*sr),a=new Float32Array(n),P=Math.floor(sr/(95+r()*15)),ks=noise(P,r);
  for(let i=0;i<n;i++){const j=i%P,prev=ks[(j+P-1)%P];ks[j]=(ks[j]+prev)*.5*.996;a[i]=ks[j]*Math.exp(-i/sr/.18)}

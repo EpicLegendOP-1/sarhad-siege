@@ -4,11 +4,11 @@
 'use strict';
 const GFX_LEVELS=['low','medium','high','epic','ultra'];
 const GFX={
- low:   {pr:.75,shadow:0,   soft:0,ext:0, tex:0,   pbr:0,env:0,post:0,fogK:.85,clouds:0,grass:0,   rocks:0, hills:0},
- medium:{pr:1,  shadow:1024,soft:0,ext:42,tex:256, pbr:1,env:0,post:0,fogK:1,  clouds:0,grass:500, rocks:12,hills:1,lam:1}, /* lam: light worked out per corner, much cheaper for weaker PCs */
- high:  {pr:1.25,shadow:2048,soft:1,ext:40,tex:512, pbr:1,env:1,post:0,fogK:1.15,clouds:1,grass:1400,rocks:24,hills:1},
- epic:  {pr:1.5,shadow:2048,soft:1,ext:36,tex:1024,pbr:1,env:1,post:1,fogK:1.3, clouds:1,grass:2600,rocks:36,hills:1},
- ultra: {pr:2,  shadow:4096,soft:1,ext:44,tex:1024,pbr:1,env:1,post:2,fogK:1.5, clouds:1,grass:4200,rocks:48,hills:1},
+ low:   {pr:.8,  shadow:0,   soft:0,ext:0, tex:0,   pbr:0,env:0,post:0,fogK:.85,clouds:0,grass:0,   rocks:0, hills:0},
+ medium:{pr:1,   shadow:1024,soft:0,ext:40,tex:256, pbr:1,env:0,post:0,fogK:1,  clouds:0,grass:450, rocks:12,hills:1,lam:1}, /* lam: light worked out per corner, much cheaper for weaker PCs */
+ high:  {pr:1.25,shadow:2048,soft:1,ext:38,tex:512, pbr:1,env:1,post:0,fogK:1.15,clouds:1,grass:1200,rocks:24,hills:1},
+ epic:  {pr:1.45,shadow:2048,soft:1,ext:36,tex:1024,pbr:1,env:1,post:1,fogK:1.3, clouds:1,grass:2200,rocks:32,hills:1},
+ ultra: {pr:1.85,shadow:3072,soft:1,ext:42,tex:1024,pbr:1,env:1,post:2,fogK:1.5, clouds:1,grass:3400,rocks:44,hills:1},
 };
 /* first run (or the old 4-step setting): phones start on Low, computers on High */
 if(!GFX[SETTINGS.gfx]){const q=SETTINGS.q;SETTINGS.gfx=q===.6?'low':q===2?'ultra':q===1.5?'high':COARSE?'low':'high';delete SETTINGS.shadow;saveSettings()}
@@ -181,9 +181,17 @@ const FENCE_HIDE=new THREE.MeshBasicMaterial({visible:false});
 const GLASS=new THREE.MeshStandardMaterial({color:0x6f97b8,roughness:.08,metalness:.6,envMapIntensity:1.2});
 
 /* ---------- decoration that bullets and players ignore: fence mesh, grass, pebbles, rocks and far hills ---------- */
-const DECOR={g:null};
-const TUFT_TEX=canvasTex(128,(c,s)=>{c.clearRect(0,0,s,s);const r=gRand(9);for(let i=0;i<26;i++){const x=s*.2+r()*s*.6,h=s*(.45+r()*.5),bend=(r()-.5)*s*.35;
- c.strokeStyle='rgba('+(200+r()*55|0)+','+(200+r()*55|0)+','+(170+r()*60|0)+',1)';c.lineWidth=2+r()*3;c.beginPath();c.moveTo(x,s);c.quadraticCurveTo(x+bend*.3,s-h*.5,x+bend,s-h);c.stroke()}});
+const DECOR={g:null,hills:[]};
+const TUFT_TEX=canvasTex(128,(c,s)=>{c.clearRect(0,0,s,s);const r=gRand(9);
+ /* lush tapered grass blades with darker earthy roots and bright sunlit tips (no dark edge halos) */
+ for(let i=0;i<38;i++){const x=s*(.12+r()*.76),h=s*(.36+r()*.6),bend=(r()-.5)*s*.42,w=2.4+r()*3.8;
+  const g=c.createLinearGradient(x,s,x+bend,s-h);
+  const bright=175+r()*70|0;
+  g.addColorStop(0,'rgb('+(95+r()*30|0)+','+(110+r()*30|0)+','+(65+r()*25|0)+')');
+  g.addColorStop(.55,'rgb('+(bright-10)+','+(bright+10)+','+(bright-45)+')');
+  g.addColorStop(1,'rgb('+Math.min(255,bright+42)+','+Math.min(255,bright+46)+','+Math.min(255,bright-10)+')');
+  c.fillStyle=g;c.beginPath();c.moveTo(x-w*.55,s);c.quadraticCurveTo(x+bend*.35-w*.25,s-h*.52,x+bend,s-h);
+  c.quadraticCurveTo(x+bend*.35+w*.25,s-h*.52,x+w*.55,s);c.closePath();c.fill()}});
 TUFT_TEX.wrapS=TUFT_TEX.wrapT=THREE.ClampToEdgeWrapping;
 /* three crossed cards (double-sided) = half the vertices of 6 planes for the exact same look */
 const TUFT_GEO=(()=>{const a=new THREE.PlaneGeometry(1,1).translate(0,.5,0),gs=[];for(const r of[0,Math.PI/3,Math.PI*2/3])gs.push(a.clone().rotateY(r));
@@ -198,6 +206,7 @@ function grassMat(c){const k='grass'+c;if(GMC[k])return GMC[k];const m=new THREE
  m.customProgramCacheKey=()=>'ssgrass2';return GMC[k]=m}
 function buildDecor(){
  if(DECOR.g){scene.remove(DECOR.g);DECOR.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.own){o.geometry.dispose();if(o.material.map&&o.material.map!==LINK_TEX)o.material.map.dispose();o.material.dispose()}if(o.userData.ownMat)o.material.dispose()});DECOR.g=null}
+ DECOR.hills=[];
  const q=gq();if(!q.pbr||!world)return;const g=new THREE.Group(),m=MAP,r=gRand(m.id.length*977+q.grass),S=MAP_SURF[m.id]||{};
  /* chain-link panels + top rail where the solid fence is */
  const lm=q.lam?new THREE.MeshLambertMaterial({map:LINK_TEX,color:0xb8c0c8,alphaTest:.45,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({map:LINK_TEX,color:0xb8c0c8,metalness:.7,roughness:.45,alphaTest:.45,side:THREE.DoubleSide,transparent:false});
@@ -222,9 +231,10 @@ function buildDecor(){
   for(let i=0;i<q.rocks;i++){const a=r()*Math.PI*2,R=Math.max(m.bx,m.bz)+4+r()*30,x=clamp(Math.cos(a)*R,-(m.bx+40),m.bx+40),z=clamp(Math.sin(a)*R,-(m.bz+40),m.bz+40);
    if(Math.abs(x)<m.bx+2&&Math.abs(z)<m.bz+2)continue;const s=.8+r()*3.2;o.scale.set(s*(1+r()*.6),s*(.5+r()*.5),s*(1+r()*.6));o.position.set(x,s*.15,z);o.rotation.set(r(),r()*6,r()*.4);o.updateMatrix();im.setMatrixAt(k++,o.matrix)}
   im.count=k;im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;im.castShadow=!q.lam&&!COARSE;im.receiveShadow=true;g.add(im)}
- /* instanced far hills: 2 draw calls instead of 44 */
+ /* instanced far hills: 2 draw calls instead of 44 (tinted live by SKY_FX to match waves & Match Point / Sudden Death) */
  if(q.hills){const fogC=new THREE.Color(m.fog[0]),base=new THREE.Color(m.id==='torkham'?0x5a5348:m.id==='khokhrapar'?0xc6a06a:0x8a7a64),o=new THREE.Object3D();
-  for(let ring=0;ring<2;ring++){const hm=new THREE.MeshBasicMaterial({color:base.clone().lerp(fogC,ring?.72:.5),fog:false}),im=new THREE.InstancedMesh(ICO,hm,22);
+  for(let ring=0;ring<2;ring++){const w=ring?.72:.5,hm=new THREE.MeshBasicMaterial({color:base.clone().lerp(fogC,w),fog:false}),im=new THREE.InstancedMesh(ICO,hm,22);
+   DECOR.hills.push({m:hm,base:base.clone(),w});
    for(let i=0;i<22;i++){const a=(i+r()*.6)/22*Math.PI*2,R=170+ring*45+r()*20,hh=(m.id==='torkham'?40:m.id==='khokhrapar'||m.id==='taftan'?12:18)*(.6+r()*.9)*(ring?1.4:1);
     o.scale.set(30+r()*30,hh,22+r()*16);o.position.set(Math.cos(a)*R,-hh*.25,Math.sin(a)*R);o.rotation.set(0,-a,0);o.updateMatrix();im.setMatrixAt(i,o.matrix)}
    im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;im.renderOrder=.9;im.userData.ownMat=1;g.add(im)}}
@@ -245,16 +255,72 @@ function buildEnv(){
 /* ---------- sky clouds (High and up) ---------- */
 /* the cloud noise is worked out once into a tiling picture, so each sky pixel does 2 lookups instead of 10 noise sums */
 const CLOUD_TEX=albedoTex(256,fbm(256,8,5,91));CLOUD_TEX.anisotropy=1;
-SKY_MAT.uniforms.uTime={value:0};SKY_MAT.uniforms.uClouds={value:0};SKY_MAT.uniforms.uCover={value:.5};SKY_MAT.uniforms.tCloud={value:CLOUD_TEX};
-SKY_MAT.fragmentShader='uniform vec3 top,mid,bot,sunCol,sunDir;uniform float uTime,uClouds,uCover;uniform sampler2D tCloud;varying vec3 vP;'+
+SKY_MAT.uniforms.uTime={value:0};SKY_MAT.uniforms.uClouds={value:0};SKY_MAT.uniforms.uCover={value:.5};SKY_MAT.uniforms.tCloud={value:CLOUD_TEX};SKY_MAT.uniforms.uDark={value:0};
+SKY_MAT.fragmentShader='uniform vec3 top,mid,bot,sunCol,sunDir;uniform float uTime,uClouds,uCover,uDark;uniform sampler2D tCloud;varying vec3 vP;'+
  'float fb(vec2 p){return texture2D(tCloud,p*0.125,-0.6).r*0.97;}'+
- 'void main(){float h=vP.y;vec3 c=h>0.0?mix(mid,top,pow(clamp(h*1.6,0.0,1.0),0.7)):mix(mid,bot,clamp(-h*4.0,0.0,1.0));'+
+ 'void main(){float h=vP.y;vec3 c=h>0.0?mix(mid,top,pow(clamp(h*1.55,0.0,1.0),0.68)):mix(mid,bot,clamp(-h*4.0,0.0,1.0));'+
+ 'float horGlow=exp(-abs(h)*7.5)*0.24;c+=mid*horGlow*(1.0+uDark*1.4);'+
  'float s=max(dot(vP,sunDir),0.0);'+
- 'if(uClouds>0.5&&h>0.0){vec2 uv=vP.xz/(h+0.12)*1.6+vec2(uTime*0.012,uTime*0.004);float d=fb(uv);float cl=smoothstep(1.0-uCover,1.0-uCover+0.28,d)*smoothstep(0.0,0.18,h);'+
- 'vec3 cc=mix(vec3(0.94,0.95,0.97)*mix(mid,vec3(1.0),0.6),sunCol,0.25)*(0.82+0.3*fb(uv*2.0+3.0))+sunCol*pow(s,8.0)*0.35;c=mix(c,cc,cl*0.85);}'+
- 'c+=sunCol*(pow(s,350.0)*1.4+pow(s,18.0)*0.28);gl_FragColor=linearToOutputTexel(vec4(c,1.0));}'; /* encoded so the reflection map (RGBE) reads it right */
+ 'if(uClouds>0.5&&h>0.0){vec2 uv=vP.xz/(h+0.12)*1.6+vec2(uTime*0.014,uTime*0.005);float d=fb(uv);float cl=smoothstep(1.0-uCover,1.0-uCover+0.28,d)*smoothstep(0.0,0.16,h);'+
+ 'vec3 baseC=mix(vec3(0.95,0.96,0.98)*mix(mid,vec3(1.0),0.55),mid*0.65,uDark);'+
+ 'vec3 cc=mix(baseC,sunCol,0.28+uDark*0.25)*(0.82+0.3*fb(uv*2.0+3.0))+sunCol*pow(s,7.0)*(0.38+uDark*0.25);c=mix(c,cc,cl*0.86);}'+
+ 'c+=sunCol*(pow(s,300.0)*1.5+pow(s,16.0)*0.32);gl_FragColor=linearToOutputTexel(vec4(c,1.0));}'; /* encoded so the reflection map (RGBE) reads it right */
 SKY_MAT.needsUpdate=true;
-const CLOUD_COVER={wagah:.42,khokhrapar:.22,torkham:.55,taftan:.3};
+const CLOUD_COVER={wagah:.42,khokhrapar:.26,torkham:.55,taftan:.34};
+
+/* ---------- custom dynamic sky themes (per map, per wave, and Duels Match Point / Sudden Death) ---------- */
+const SKY_FX=(function(){
+ const MAP_THEMES={
+  wagah:     {top:0x3264a6,mid:0xf4b27a,bot:0x6e4e38,sun:0xffe2a8,fog:0xeeb07e,sunI:1.08,hTop:0xffe6c8,hBot:0x4a382c,hI:.78,dark:0},
+  khokhrapar:{top:0x1f6e96,mid:0xf6d496,bot:0x82623c,sun:0xfff2c8,fog:0xf0d29a,sunI:1.15,hTop:0xfff4de,hBot:0x7a5a36,hI:.74,dark:0},
+  torkham:   {top:0x2e4e72,mid:0xb4c8d8,bot:0x4e4438,sun:0xf2f6ff,fog:0xaabcc9,sunI:1.02,hTop:0xe2ecfa,hBot:0x4c3e2e,hI:.82,dark:0},
+  taftan:    {top:0x4a5574,mid:0xe2c08e,bot:0x66523a,sun:0xffe0a6,fog:0xd9be92,sunI:.95, hTop:0xf4e4c4,hBot:0x5a4a38,hI:.84,dark:0},
+ };
+ const WAVE_THEMES=[
+  null, /* wave 1 uses the map's custom clear daylight theme */
+  {top:0x3a4882,mid:0xf5a256,bot:0x66402a,sun:0xffc264,fog:0xe89c5a,sunI:1.08,hTop:0xffd8a4,hBot:0x4e3222,hI:.76,dark:.15}, /* wave 2: golden hour */
+  {top:0x2b1d4e,mid:0xe85c36,bot:0x471e18,sun:0xff7434,fog:0xc85438,sunI:1.02,hTop:0xffad88,hBot:0x3e1c18,hI:.72,dark:.45}, /* wave 3: crimson sunset */
+  {top:0x180a1a,mid:0xb82422,bot:0x240c0c,sun:0xff3c26,fog:0x7a2220,sunI:.96, hTop:0xff7868,hBot:0x2c1012,hI:.68,dark:.78}, /* wave 4: final wave crimson storm */
+ ];
+ const DUEL_MP={top:0x4e0810,mid:0xe02222,bot:0x34090c,sun:0xff4a30,fog:0x9e1e20,sunI:1.06,hTop:0xff7e70,hBot:0x3a1012,hI:.76,dark:.55}; /* match point: red sky */
+ const DUEL_SD={top:0x040104,mid:0xa60a14,bot:0x080102,sun:0xff1a22,fog:0x280609,sunI:.96, hTop:0xff4448,hBot:0x180305,hI:.64,dark:1.0};  /* sudden death: black-red pitch */
+ const C=()=>new THREE.Color();
+ const tgt={top:C(),mid:C(),bot:C(),sun:C(),fog:C(),hTop:C(),hBot:C(),sunI:1,hI:.75,dark:0,active:false};
+ function setTheme(th,instant){
+  if(!th)return;
+  tgt.top.setHex(th.top);tgt.mid.setHex(th.mid);tgt.bot.setHex(th.bot);tgt.sun.setHex(th.sun);tgt.fog.setHex(th.fog);
+  tgt.hTop.setHex(th.hTop);tgt.hBot.setHex(th.hBot);tgt.sunI=th.sunI;tgt.hI=th.hI;tgt.dark=th.dark||0;tgt.active=true;
+  if(instant){
+   SKY_MAT.uniforms.top.value.copy(tgt.top);SKY_MAT.uniforms.mid.value.copy(tgt.mid);SKY_MAT.uniforms.bot.value.copy(tgt.bot);
+   SKY_MAT.uniforms.sunCol.value.copy(tgt.sun);SKY_MAT.uniforms.uDark.value=tgt.dark;
+   if(scene.fog)scene.fog.color.copy(tgt.fog);
+   for(const h of DECOR.hills)h.m.color.copy(h.base).multiplyScalar(1-tgt.dark*.72).lerp(tgt.fog,h.w);
+   sun.color.copy(tgt.sun);sun.intensity=tgt.sunI;
+   hemi.color.copy(tgt.hTop);hemi.groundColor.copy(tgt.hBot);hemi.intensity=tgt.hI*(gq().env?.82:1);
+  }
+ }
+ function forMap(id,instant){setTheme(MAP_THEMES[id]||MAP_THEMES.wagah,instant)}
+ function forWave(w,id){setTheme(WAVE_THEMES[(w-1)%WAVE_THEMES.length]||MAP_THEMES[id]||MAP_THEMES.wagah,false)}
+ function forDuel(my,their,toWin,id){
+  const sd=my>=toWin-1&&their>=toWin-1,mp=!sd&&(my>=toWin-1||their>=toWin-1);
+  setTheme(sd?DUEL_SD:mp?DUEL_MP:(MAP_THEMES[id]||MAP_THEMES.wagah),false);
+  return sd?'sd':mp?'mp':'normal';
+ }
+ function tick(dt){
+  if(!tgt.active)return;
+  const k=Math.min(1,dt*1.8);
+  SKY_MAT.uniforms.top.value.lerp(tgt.top,k);SKY_MAT.uniforms.mid.value.lerp(tgt.mid,k);SKY_MAT.uniforms.bot.value.lerp(tgt.bot,k);
+  SKY_MAT.uniforms.sunCol.value.lerp(tgt.sun,k);SKY_MAT.uniforms.uDark.value=lerp(SKY_MAT.uniforms.uDark.value,tgt.dark,k);
+  if(scene.fog)scene.fog.color.lerp(tgt.fog,k);
+  const dk=SKY_MAT.uniforms.uDark.value;
+  for(const h of DECOR.hills)h.m.color.copy(h.base).multiplyScalar(1-dk*.72).lerp(scene.fog?scene.fog.color:tgt.fog,h.w);
+  sun.color.lerp(tgt.sun,k);sun.intensity=lerp(sun.intensity,tgt.sunI,k);
+  hemi.color.lerp(tgt.hTop,k);hemi.groundColor.lerp(tgt.hBot,k);
+  hemi.intensity=lerp(hemi.intensity,tgt.hI*(gq().env?.82:1),k);
+ }
+ return{forMap,forWave,forDuel,setTheme,tick};
+})();
+window.SKY_FX=SKY_FX;
 
 /* ---------- post effects: soft bloom + light colour grade (Epic and Ultra) ---------- */
 let composer=null,bloomPass=null,gradePass=null,inComposer=false;
@@ -310,13 +376,14 @@ function applyGfx(){
 const _bm2=buildMap;
 buildMap=function(m){
  _bm2(m);SKY_MAT.uniforms.uCover.value=CLOUD_COVER[m.id]??.4;
-  upgradeWorld();buildDecor();buildEnv();
+ SKY_FX.forMap(m.id,true);
+ upgradeWorld();buildDecor();buildEnv();
 };
 function setGfx(level){if(!GFX[level])return;SETTINGS.gfx=level;RES.scale=1;_lastGfx='';saveSettings();if(MAP){upgradeWorld();buildDecor()}applyQuality()}
 
 /* the sun's shadow box follows the player, so shadows stay sharp on every map size */
 const _sv=new V3();
 const _updG=updateFX;updateFX=function(dt){_updG(dt);
- WIND.value+=dt;SKY_MAT.uniforms.uTime.value+=dt;
+ WIND.value+=dt;SKY_MAT.uniforms.uTime.value+=dt;SKY_FX.tick(dt);
  if(!sun.castShadow)return;const q=gq(),c=rig.position,tex=2*q.ext/q.shadow;
  _sv.set(Math.round(c.x/tex)*tex,0,Math.round(c.z/tex)*tex);sun.target.position.copy(_sv);sun.position.set(_sv.x+30,45,_sv.z+20);sun.target.updateMatrixWorld()};

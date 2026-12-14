@@ -13,6 +13,7 @@ const MATCH={mode:'waves',map:null,wave:0,score:0,cash:0,kills:0,state:'idle',qu
   if(w>1){const d=q.splice(q.indexOf('drone'),1)[0];q.push(d)} // a drone shows up early in every wave
   this.queue=q;this.total=q.length;this.spawned=0;this.spawnT=.5;this.state='fight';this.mid=false;this.finale=false;
   SFX.wave();bigMsg('Wave '+w,['Easy','Medium','Hard','Final wave · everything they have'][w-1]);
+  if(window.SKY_FX&&MAP)SKY_FX.forWave(w,MAP.id);
   if(w===3)setTimeout(()=>{if(this.state==='fight'&&this.wave===3)this.spawnBoss('titan')},1500);
   if(w===4)setTimeout(()=>{if(this.state==='fight'&&this.wave===4)this.spawnBoss('jugg')},1500);
   hudTop();

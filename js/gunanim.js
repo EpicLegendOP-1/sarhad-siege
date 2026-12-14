@@ -44,16 +44,16 @@ for(const id in G.models){const M=G.models[id],L=M.L,R=M.R;
 function MT_EGLOW(){return G.MT&&G.MT.eglow}
 
 /* ---------- state ---------- */
-const DRAW_D=.34;
+const DRAW_D=.28;
 const S={};for(const k of['z','p','y','r','sx','sy','ly'])S[k]={x:0,v:0};
-const K={z:[220,20],p:[170,15],y:[150,16],r:[150,14],sx:[90,13],sy:[90,13],ly:[120,12]};
+const K={z:[280,22],p:[220,17],y:[190,18],r:[185,16],sx:[105,14],sy:[105,14],ly:[145,13]};
 function stepS(dt){for(const k in S){const s=S[k],[kk,c]=K[k];let n=dt>.02?2:1;const h=dt/n;while(n--){s.v+=(-kk*s.x-c*s.v)*h;s.x+=s.v*h}}}
 const A={id:null,shotT:9,shotN:0,drawT:9,drawD:.5,rl:0,rlK:0,lastK:0,rlN:0,rlEmpty:false,insp:-1,spr:0,sl:0,lastYaw:0,lastPitch:0,wasG:true,airVy:0,cyc:false,knife:0,kT:[9,9],fan:false,fanT:9,drumN:0,cylN:0,breath:0,flT:9,pumpCas:false,boltCas:false};
 const tmpL=pose(),tmpR=pose(),tP=V(0,0,0),tQ=new THREE.Quaternion(),tE=new THREE.Euler(),wv=V(0,0,0),ev=V(0,0,0),UP=V(0,1,0);
 
 /* ---------- recoil feel per gun sound: back, flip up, yaw wobble, roll wobble ---------- */
-const REC={energy:[.02,.05,.02,.03],wildcat:[.018,.04,.03,.04],mid:[.03,.06,.02,.03],light:[.032,.16,.03,.05],shotgun:[.075,.22,.04,.06],sniper:[.085,.2,.03,.05],launcher:[.055,.16,.03,.04],heavy:[.055,.34,.04,.08],flare:[.035,.22,.03,.05],bow:[.012,.03,.01,.01],throw:[0,0,0,0]};
-const RECW={smg:[.016,.035,.03,.04],carbine:[.026,.055,.015,.02]};
+const REC={energy:[.024,.06,.024,.035],wildcat:[.021,.048,.034,.045],mid:[.036,.075,.025,.036],light:[.038,.19,.035,.06],shotgun:[.09,.27,.048,.075],sniper:[.1,.25,.035,.06],launcher:[.068,.2,.036,.05],heavy:[.068,.4,.048,.095],flare:[.046,.28,.036,.06],bow:[.018,.045,.014,.016],throw:[0,0,0,0]};
+const RECW={smg:[.02,.044,.034,.048],carbine:[.032,.068,.02,.026]};
 
 /* ---------- shell casings (one instanced mesh per kind: few draws) ---------- */
 const CAS={};
