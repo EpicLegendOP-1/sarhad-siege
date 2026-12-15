@@ -687,7 +687,7 @@ function hudAbil(){const w=cw();if(!w||!(w.melee||w.util))return;let a='',r='';
  if(w.id==='scythe')r=S.dashCd>0?'Dash in '+Math.ceil(S.dashCd)+' s':'Dash ready ('+(SETTINGS.touch?'SKILL':'right click')+' / F)';
  if(w.id==='trowel'){const n=BRICKS.filter(b=>b.owner==='me').length;a=n+'';r='Bricks up · '+(S.buildCd>0?'build in '+Math.ceil(S.buildCd)+' s':'build ready ('+(SETTINGS.touch?'SKILL':'right click')+')')}
  if(w.id==='grenade')r=S.cook>=0?'Cooking… '+Math.max(0,w.fuse-S.cook).toFixed(1)+' s':S.abCd.grenade>0?'Next grenade in '+Math.ceil(S.abCd.grenade)+' s':'Hold to cook, let go to throw';
- if(w.charges&&w.id!=='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=left<=0?'Empty · next wave or buy ammo':w.id==='smoke'||w.id==='flash'?'Hold left click to aim, release to throw':w.ability}
+ if(w.charges&&w.id!=='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=left<=0?'Empty · next wave or buy ammo':w.id==='smoke'||w.id==='flash'?(SETTINGS.touch?'Hold FIRE to aim, release to throw':'Hold left click to aim, release to throw'):w.ability}
  if(w.id==='satchel'){const left=w.charges-(S.uses[w.id]||0);a=left+'';r=S.charges.length+' out · '+(SETTINGS.touch?'SKILL':'right click')+' to blow'}
  if(w.id==='medkit'){r=S.heal?(S.heal.mode==='quick'?'Quick heal +30…':'Full heal +100 · '+Math.ceil(w.longT-S.heal.t)+' s'):S.healCd>0?'Ready in '+Math.ceil(S.healCd)+' s':(SETTINGS.touch?'FIRE +30 · HEAL +100 (60 s cd)':'Left click +30 · right click +100 (60 s cd)')}
  $('hWep').textContent=w.name;$('hAmmo').textContent=a||'';$('hRes').textContent='';$('hRl').textContent=r;

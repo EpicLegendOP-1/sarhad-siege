@@ -127,8 +127,9 @@ function ensureStage(){
 }
 function placeStage(){
  if(!stageG)return;
- const narrow=innerWidth<760,asp=camera.aspect||1;
- stageG.position.set(narrow?0:Math.min(.62,.28*asp),narrow?.22:.06,-1.75);
+ const narrow=innerWidth<760,asp=camera.aspect||1,short=!narrow&&innerHeight<=520;
+ /* short landscape phones: lift the weapon so the info card below never covers it */
+ stageG.position.set(narrow?0:Math.min(.62,.28*asp),narrow?.22:short?.2:.06,short?-1.95:-1.75);
 }
 function show3DGun(id){
  ensureStage();
@@ -236,7 +237,7 @@ function renderWeapons(){
  const w=W(selId),own=s.owned.includes(w.id),eq=s[w.slot]===w.id,can=s.cash>=w.price;
  $('wType').textContent=w.type+(own?(eq?' · Equipped':' · Owned'):' · Locked');$('wCard').classList.toggle('leg',w.rarity==='legendary');
  $('wName').textContent=w.name;
- $('wInfo').textContent=w.info;
+ $('wInfo').textContent=typeof touchText==='function'?touchText(w.info):w.info;
  if(w.melee||w.util){$('wCard').classList.toggle('rare',w.rarity==='rare');const st=(a,b)=>'<div class="wstat"><small>'+a+'</small><b>'+b+'</b></div>';
   $('wStats').innerHTML=w.melee?st('Damage',w.dmg+(w.crit?' / '+w.crit:''))+st('Swing',w.cd+'s')+st('Reach',w.reach+' m')+st('Skill',w.ability)
    :st(w.dmg?'Damage':'Effect',w.dmg?w.dmg+(w.crit?' / '+w.crit:''):w.id==='medkit'?'+25 / +70':w.id==='smoke'?'30 s cloud':w.id==='flash'?'Blind 4 s':'Freeze 3.75 s')+st(w.charges?'Charges':'Cooldown',w.charges?w.charges+' · '+w.recharge+'s':w.cd+'s')+st('Radius',w.radius?w.radius+' m':'Self')+st('Skill',w.ability);

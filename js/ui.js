@@ -36,7 +36,7 @@ function resume(){MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();initA
 function toMenu(){MATCH.quit();AUTH.loadMotd();AUTH.syncGifts();clearActors();MODE.cur='menu';show('menu');renderMenu();for(const k in VM)VM[k].visible=false;camera.fov=70;camera.updateProjectionMatrix();camera.rotation.set(0,0,0);camera.position.set(0,0,0);menuCycleT=0}
 function toLogin(){MODE.cur='login';show('login');$('lMsg').textContent='';$('cs').hidden=true;
  $('gClaude').disabled=true;$('onlineBox').hidden=true;$('localTag').textContent=AUTH.online?'Online account':'Account';if(AUTH.banned){$('lMsg').textContent='This account is banned from Sarhad Siege.';['gClaude','lIn','lNew','csGo'].forEach(i=>$(i).disabled=true)}
- $('dbNote').textContent=AUTH.online?'Connected to the game server. Your account, progress and scores are saved online, so you can sign in from any device. New here? Type a username and password, then press Create account.':'The game server could not be reached, so your account, progress and scores are saved in this browser only.'}
+ $('dbNote').textContent=AUTH.online?'Connected to the game server. Your account, progress and scores are saved online, so you can sign in from any device. New here? Type a username and password, then press Create account.':'The game server could not be reached, so your account, progress and scores are saved on this device only.'}
 
 /* ---------- login ---------- */
 async function busy(btn,fn){const all=[$('gClaude'),$('lIn'),$('lNew'),$('csGo')],was=all.map(b=>b.disabled);all.forEach(b=>b.disabled=true);$('lMsg').textContent='Working…';
@@ -49,7 +49,7 @@ $('gClaude').onclick=async()=>{initAudio();$('lMsg').textContent='Checking your 
 $('csGo').onclick=()=>busy($('csGo'),()=>AUTH.loginClaude($('csName').value));
 
 /* ---------- menus ---------- */
-function renderMenu(){const s=AUTH.save;$('bAdmin').hidden=!AUTH.isOwner;{const t=[AUTH.motd,AUTH.giftNote].filter(Boolean).join(' · ');$('motd').hidden=!t;$('motd').textContent=t}$('mWho').innerHTML='Signed in as <b>'+esc(AUTH.name)+'</b> · '+(AUTH.rec&&AUTH.rec.admin?(AUTH.kind==='online'?'owner account · online':'admin test account · this browser'):AUTH.kind==='online'?'online account':'local account · this browser');
+function renderMenu(){const s=AUTH.save;$('bAdmin').hidden=!AUTH.isOwner;{const t=[AUTH.motd,AUTH.giftNote].filter(Boolean).join(' · ');$('motd').hidden=!t;$('motd').textContent=t}$('mWho').innerHTML='Signed in as <b>'+esc(AUTH.name)+'</b> · '+(AUTH.rec&&AUTH.rec.admin?(AUTH.kind==='online'?'owner account · online':'admin test account · this device'):AUTH.kind==='online'?'online account':'local account · this device');
  $('mCash').textContent='Cash $'+s.cash+' · Best '+s.best;$('mProg').textContent='Borders secured: '+s.cleared.length+' of '+MAPS.length+' · Kills: '+s.kills;
  const k=a=>keyName(BINDS[a]);$('mCtl').textContent=SETTINGS.touch?'Touch: left side moves, right side looks.':k('fwd')+k('left')+k('back')+k('right')+' move · '+k('sprintToggle')+' toggle sprint · '+k('sprint')+' sprint · '+k('crouch')+' slide · '+k('jump')+' jump · '+k('reload')+' reload · '+k('strike')+' drone strike · '+k('ammo')+' buy ammo · '+k('pri')+'/'+k('sec')+'/'+k('mel')+'/'+k('utl')+' guns, melee, utility · '+k('qmel')+'/'+k('qutl')+' quick melee/utility · Right click aim or skill'}
 function renderArmory(){
