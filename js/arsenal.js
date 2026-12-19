@@ -794,7 +794,7 @@ function duelHooks(){if(typeof DUEL==='undefined')return;const D=DUEL;
   if(s.dg&&Math.random()<dt*10)spark(e.g.position.clone().setY(1.3),0xfff0a0,1);
   if(!e._tag)e.g.traverse(o=>{if(o.isSprite&&o.renderOrder===5)e._tag=o});if(e._tag)e._tag.visible=!inSmoke(e.g.position.clone().setY(1.4))||e.g.position.distanceTo(P.pos)<2.5};
  /* rounds start clean */
- const _sr=D.startRound.bind(D);D.startRound=function(){reset();return _sr()};
+ const _sr=D.startRound.bind(D);D.startRound=function(...a){reset();return _sr(...a)};
  const _td=D.teardown.bind(D);D.teardown=function(){reset();return _td()};
 }
 duelHooks();

@@ -150,7 +150,7 @@
 <div id="dpick" class="scr"><div class="dpwrap">
   <div class="dpban">
     <b id="dpTitle">Map: Wagah</b>
-    <div class="dptmr"><b id="dpTime">10s</b><div class="vbar"><i id="dpBar"></i></div></div>
+    <div class="dptmr"><b id="dpTime">15s</b><div class="vbar"><i id="dpBar"></i></div></div>
   </div>
   <div class="dprow">
     <div class="dpscore"><div id="dpMe"></div><b id="dpMyN">0</b><span>-</span><b id="dpOpN">0</b><div id="dpOp"></div></div>
@@ -158,13 +158,15 @@
   </div>
   <div class="dpround" id="dpRes"></div>
   <div class="dpslots" id="dpSlots">
-    <button type="button" class="dpslot on" data-slot="pri" id="dpSlotPri"><img id="dpImgPri" alt="" hidden><span>Primary</span></button>
-    <button type="button" class="dpslot" data-slot="sec" id="dpSlotSec"><img id="dpImgSec" alt="" hidden><span>Secondary</span></button>
+    <button type="button" class="dpslot on" data-slot="pri" id="dpSlot_pri"><img id="dpImg_pri" alt="" hidden><span>Primary</span></button>
+    <button type="button" class="dpslot" data-slot="sec" id="dpSlot_sec"><img id="dpImg_sec" alt="" hidden><span>Secondary</span></button>
+    <button type="button" class="dpslot" data-slot="mel" id="dpSlot_mel"><img id="dpImg_mel" alt="" hidden><span>Melee</span></button>
+    <button type="button" class="dpslot" data-slot="utl" id="dpSlot_utl"><img id="dpImg_utl" alt="" hidden><span>Utility</span></button>
   </div>
   <div class="dpgrid" id="dpGrid"></div>
   <div class="dpfoot">
     <div class="dpcur"><b id="dpGuns"></b><small id="dpHint"></small></div>
-    <button class="btn sm pri" id="dpReady" type="button">Lock in</button>
+    <button class="btn sm pri" id="dpReady" type="button" hidden>Done (M)</button>
   </div>
 </div></div>
 <div id="set" class="scr"><div class="col">
@@ -226,6 +228,7 @@
   <div class="two"><button class="btn pri" id="wuGo" type="button">See them in Weapons</button><button class="btn" id="wuClose" type="button">Close</button></div>
 </div></div>
 <div id="fade"></div>
+<button type="button" id="dWpn"><b>M</b>Change weapons</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/world.js"></script>
