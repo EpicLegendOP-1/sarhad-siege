@@ -43,7 +43,7 @@ function touchText(s){if(!s||!isTouchUI())return s;
    if(on('intro')||on('load'))return true;
    if(on('hud')){if(MODE.cur==='play')pauseGame();return true}
    if(on('pause')){click('pRes');return true}
-   if(on('dpick'))return true;
+   if(on('dpick')){if(DUEL.menuOpen)DUEL.closeMenu();return true}
    if(on('dvote')){click('vLeave');return true}
    if(on('duel')){if(!$('dCancel').hidden)click('dCancel');else click('dBack');return true}
    for(const[s,b]of[['arm','aBack'],['skins','skBack'],['lb','lbBack'],['set','sBack'],['ctl','ctlBack'],['admin','adBack'],['over','oMenu']])if(on(s)){click(b);return true}
