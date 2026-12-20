@@ -1,0 +1,110 @@
+# Sarhad Siege · builds the apps and puts them on a GitHub Release.
+# Start it by pushing a version tag, for example v1.0.1 (or ask Claude to "release version 1.0.1").
+#   - Windows: SarhadSiege-Setup.exe (+ latest.yml, used by the auto-updater)
+#   - Linux:   SarhadSiege.deb       (+ latest-linux.yml, used by the auto-updater)
+#   - Android: SarhadSiege.apk       (only when the two signing secrets below are set)
+# The whole game is packed inside each app; they do not load the website.
+#
+# Android signing (once): repo Settings > Secrets and variables > Actions > New repository secret
+#   ANDROID_KEYSTORE_B64  = the upload key file (sarhadsiege-upload.jks) as base64 text
+#   ANDROID_KEY_PASSWORD  = its password
+# Every APK must be signed with the same key, or phones refuse to install the update over the old app.
+name: Release apps
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            dist: dist:win
+          - os: ubuntu-latest
+            platform: linux
+            dist: dist:linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Install
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          (cd app && npm ci --no-audit --no-fund)
+          (cd desktop && npm ci --no-audit --no-fund)
+      - name: Pack the game and build
+        shell: bash
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          cd desktop
+          npm version "$V" --no-git-tag-version --allow-same-version
+          node ../app/scripts/prepare-web.mjs www ${{ matrix.platform }} "$V"
+          npm run ${{ matrix.dist }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: |
+            desktop/out/*.exe
+            desktop/out/*.blockmap
+            desktop/out/*.deb
+            desktop/out/latest*.yml
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEY == 'true'
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        if: env.HAS_KEY == 'true'
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build signed APK
+        if: env.HAS_KEY == 'true'
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          npm ci --no-audit --no-fund
+          cd app && npm ci --no-audit --no-fund
+          node scripts/prepare-web.mjs www android "$V"
+          npx cap sync android
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$KEY_PW" "$KEY_PW" > android/keystore.properties
+          cd android && ./gradlew assembleRelease -PappVersion="$V" --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/apk" && cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/apk/SarhadSiege.apk"
+          rm -f keystore.properties "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KEY == 'true'
+        with: { name: android, path: apk/SarhadSiege.apk, if-no-files-found: error }
+      - name: No signing key yet
+        if: env.HAS_KEY != 'true'
+        run: echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEY_PASSWORD are not set, so this release has no APK."
+
+  release:
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la files
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Sarhad Siege ${GITHUB_REF_NAME#v}" \
+            --notes "Sarhad Siege ${GITHUB_REF_NAME#v}. Windows: SarhadSiege-Setup.exe · Linux: SarhadSiege.deb · Android: SarhadSiege.apk. Installed apps update themselves." --latest
