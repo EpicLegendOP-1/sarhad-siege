@@ -247,13 +247,15 @@ const AN={t:9,kind:'',dur:.3,side:0,draw:9,drawD:.5,id:null,hold:0,ld:0,shake:0,
 function startAnim(kind,dur,side){AN.t=0;AN.kind=kind;AN.dur=dur;if(side!==undefined)AN.side=side}
 const tmpV=V(0,0,0),wv=V(0,0,0),ev=V(0,0,0),UP=V(0,1,0),m4=new THREE.Matrix4();
 /* blade trail: a fading ribbon that follows the knife edge during swings (additive, 12 samples, one draw) */
-const TR={n:12,a:0,pts:[],mesh:null,tip:null,base:null};
+const TR={n:12,a:0,pts:[],mesh:null,id:null};
+const TRC={knife:[[0,.35,.004],[0,.14,.004]],katana:[[.04,.84,0],[0,.3,0]]};
 function trail(dt,M,active,gold){if(!TR.mesh){const n=TR.n,g=new THREE.BufferGeometry(),pos=new Float32Array(n*2*3),col=new Float32Array(n*2*3),idx=[];
   for(let i=0;i<n-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
-  TR.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));TR.mesh.frustumCulled=false;TR.mesh.renderOrder=9;G.space.add(TR.mesh);
-  TR.tip=new THREE.Object3D();TR.tip.position.set(0,.35,.004);TR.base=new THREE.Object3D();TR.base.position.set(0,.14,.004);M.S.add(TR.tip,TR.base)}
+  TR.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));TR.mesh.frustumCulled=false;TR.mesh.renderOrder=9;G.space.add(TR.mesh)}
+ if(!M.trT){const c=TRC[M.id];M.trT=new THREE.Object3D();M.trT.position.fromArray(c[0]);M.trB=new THREE.Object3D();M.trB.position.fromArray(c[1]);M.S.add(M.trT,M.trB)}
+ if(TR.id!==M.id){TR.id=M.id;TR.pts.length=0}
  TR.a=active?1:Math.max(0,TR.a-dt*7);TR.mesh.visible=TR.a>.01&&M.root.visible;if(!TR.mesh.visible){TR.pts.length=0;return}
- const t=V(0,0,0),b=V(0,0,0);TR.tip.getWorldPosition(t);TR.base.getWorldPosition(b);G.space.worldToLocal(t);G.space.worldToLocal(b);
+ const t=V(0,0,0),b=V(0,0,0);M.trT.getWorldPosition(t);M.trB.getWorldPosition(b);G.space.worldToLocal(t);G.space.worldToLocal(b);
  const now=performance.now();TR.pts.unshift([t,b,now]);if(TR.pts.length>TR.n)TR.pts.length=TR.n;
  while(TR.pts.length>2&&now-TR.pts[TR.pts.length-1][2]>110)TR.pts.pop(); /* short in time, so low frame rates don't draw a huge fan */
  const P_=TR.mesh.geometry.attributes.position,C=TR.mesh.geometry.attributes.color,cA=gold?[1,.78,.3]:[.75,.85,1];
@@ -277,7 +279,7 @@ function animate(dt,w){const M=ITEMSET[w.id];if(!M)return;const r=M.root,p=POSE[
   else if(id==='chainsaw'){y-=.3*e;rx+=.35*e;x+=(Math.random()-.5)*.01*e}
   else{y-=.28*e;rx-=.6*e;rz+=.4*e}}
  /* attacks */
- if(kind==='slash'){const a=ss(k/.3),b=ss((k-.3)/.7);x+=mix(.14*a,-.28,b)*(1-ss((k-.75)/.25));y+=.12*a-.15*b*(1-ss((k-.8)/.2));rz+=-1.25*a+2.2*b*(1-ss((k-.8)/.2));ry+=.55*a-1.15*b*(1-ss((k-.8)/.2));rx+=.45*a-.35*b*(1-ss((k-.8)/.2))}
+ if(kind==='slash'){const sd=id==='katana'&&AN.side?-1:1,a=ss(k/.3),b=ss((k-.3)/.7);x+=sd*mix(.14*a,-.28,b)*(1-ss((k-.75)/.25));y+=.12*a-.15*b*(1-ss((k-.8)/.2));rz+=sd*(-1.25*a+2.2*b*(1-ss((k-.8)/.2)));ry+=sd*(.55*a-1.15*b*(1-ss((k-.8)/.2)));rx+=.45*a-.35*b*(1-ss((k-.8)/.2))}
  if(kind==='thrust'){const back=bump(k,0,.42),fw=bump(k,.32,.92);z+=.1*back-.38*fw;y+=.04*back;rx+=.28*back+.62*fw;x-=.12*fw}
  if(kind==='sweep'){const a=ss(k/.28),b=ss((k-.24)/.62),c=ss((k-.8)/.2);x+=.24*a-.58*b*(1-c);ry+=.7*a-1.85*b*(1-c);rz+=-.35*a+.65*b*(1-c);y+=.05*a}
  if(kind==='bash'){const a=ss(k/.28),b=bump(k,.24,.88);y+=.15*a*(1-b)-.06*b;rx+=-1.05*a*(1-b)+.72*b;z-=.15*b}
@@ -321,6 +323,8 @@ function animate(dt,w){const M=ITEMSET[w.id];if(!M)return;const r=M.root,p=POSE[
  for(const arm of M.arms){const e=arm.el;arm.hand.userData.wrist.getWorldPosition(wv);G.space.worldToLocal(ev.copy(wv));ev.x+=e[0];ev.y+=e[1];ev.z+=e[2];ev.applyMatrix4(m4);
   r.worldToLocal(wv);
   const d=ev.sub(wv),len=d.length();arm.fa.position.copy(wv);arm.fa.quaternion.setFromUnitVectors(UP,d.normalize());arm.fa.userData.sleeve.scale.y=len}
+ if(TR.mesh&&!TRC[id])TR.mesh.visible=false;
+ if(id==='katana')trail(dt,M,on&&kind==='slash'&&k>.25&&k<.8,S.deflectT>0);
  if(id==='knife')trail(dt,M,on&&(kind==='kslash'||kind==='kstab'||kind==='bstab'||kind==='kinsp'&&k<.42)||AN.bsIn<.32&&S.bsT>0,kind==='bstab'||S.bsT>0);
 }
 
@@ -334,8 +338,11 @@ function tn(f,d,type,v,f2,delay=0){if(!AC)return;const t=AC.currentTime+delay,o=
 function kring(f,d,v,delay=0){const r=[[1,1],[2.76,.5],[5.4,.25],[8.93,.12]];for(const[m,a]of r)tn(f*m,d/Math.sqrt(m),'sine',v*a,f*m*.995,delay)}
 const sfx={
  whoosh(h){nz(.2,.18,h?1600:900,h?500:300,'bandpass',.9)},
- punch(){nz(.09,.35,500,120,'lowpass',1);tn(95,.12,'sine',.35,50)},
- slash(){nz(.16,.22,4200,1500,'bandpass',2);tn(2600,.2,'sine',.035,2400)},
+ punch(){nz(.05,.4,2600,700,'bandpass',1.2);nz(.1,.4,520,110,'lowpass',1);tn(110,.13,'sine',.4,45)},
+ jab(side){nz(.09,.1,side?700:600,side?1900:1600,'bandpass',1.3)},
+ bswish(side){const a=side?1:.9;nz(.14,.17,600*a,2400*a,'bandpass',1.5);nz(.2,.14,2600*a,600*a,'bandpass',1.2,.09);kring(2900*a,.25,.014,.1)},
+ heavySwish(){nz(.22,.2,300,1200,'bandpass',1.2);nz(.24,.16,1300,260,'bandpass',1,.12);tn(140,.25,'sine',.06,70,.05)},
+ slash(){nz(.05,.2,3000,900,'bandpass',1.5);nz(.16,.22,4200,1500,'bandpass',2);tn(2600,.2,'sine',.035,2400)},
  stab(){nz(.12,.3,700,150,'lowpass',1);tn(140,.12,'triangle',.2,60)},
  crit(){tn(1400,.25,'triangle',.12,700);tn(2100,.3,'sine',.08,1900,.03);nz(.2,.3,900,200,'lowpass',1)},
  clang(){tn(1850,.5,'triangle',.11,1800);tn(2770,.4,'sine',.07,2700);nz(.05,.25,6000,3000,'highpass',.7)},
@@ -575,8 +582,8 @@ let M1=false,M2=false,M1p=false,M2p=false;
 function swing(w){S.cd=w.cd;const id=w.id;
  if(id==='katana')S.deflectT=0; /* left-click slash never reflects shots */
  if(id==='fists'){AN.side^=1;startAnim('punch',.3)}else if(id==='scythe')startAnim('sweep',.5);else if(id==='trowel')startAnim('bash',.42);else if(id==='chainsaw')startAnim('saw',.45);else if(id==='knife'){const now=performance.now();AN.combo=now-(AN.lastSw||0)<900?(AN.combo||0)+1:0;AN.lastSw=now;const n=AN.combo%3;
-  if(n===2)startAnim('kstab',.32);else{AN.side=n===0?1:0;startAnim('kslash',.36)}camera.rotation.z+=n===2?0:(n===0?.035:-.035);P.fovKick=Math.max(P.fovKick||0,n===2?3:1.5)}else startAnim('slash',id==='katana'?.45:.38);
- if(id==='knife')AN.kind==='kstab'?sfx.kpoke():sfx.kswish(AN.side);else sfx.whoosh(id==='katana');tx({t:'u',k:'sw',w:id});
+  if(n===2)startAnim('kstab',.32);else{AN.side=n===0?1:0;startAnim('kslash',.36)}camera.rotation.z+=n===2?0:(n===0?.035:-.035);P.fovKick=Math.max(P.fovKick||0,n===2?3:1.5)}else{if(id==='katana'){AN.side^=1;camera.rotation.z+=AN.side?-.03:.03}startAnim('slash',id==='katana'?.45:.38)}
+ if(id==='knife')AN.kind==='kstab'?sfx.kpoke():sfx.kswish(AN.side);else if(id==='katana')sfx.bswish(AN.side);else if(id==='scythe')sfx.heavySwish();else if(id==='fists')sfx.jab(AN.side);else sfx.whoosh(false);tx({t:'u',k:'sw',w:id});
  const delay=id==='fists'?.07:id==='scythe'?.17:id==='knife'?.09:.12;
  setTimeout(()=>{if(MODE.cur!=='play'||cw().id!==id)return;const tg=meleeTargets(w.reach,id==='knife'?1.65:id==='scythe'?1.2:.75,!!w.arc,id==='knife'?3:1,id==='katana');let k=false;
   /* backstab stance: a slash on someone from behind is the 150 backstab */
@@ -691,7 +698,7 @@ function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);let p
  P.spdMul=1;if(P.slowT>0)P.spdMul*=.6;
  /* my frozen state */
  if(P.frozen>0){P.frozen-=dt;P.vel.x*=Math.max(0,1-dt*10);P.vel.z*=Math.max(0,1-dt*10);if(P.frozen<=0)thawMe(false)}
- if(!item){if(lastId&&ITEMSET[lastId])ITEMSET[lastId].root.visible=false;lastId=null;hideAimPreview();engine(false);document.body.classList.remove('holdItem');return}
+ if(!item){if(TR.mesh)TR.mesh.visible=false;if(lastId&&ITEMSET[lastId])ITEMSET[lastId].root.visible=false;lastId=null;hideAimPreview();engine(false);document.body.classList.remove('holdItem');return}
  lastId=w.id;if(!document.body.classList.contains('holdItem'))document.body.classList.add('holdItem');
  const frozen=P.frozen>0,ready=P.sw<=0&&!frozen&&fightOn()&&MODE.cur==='play';
  if(QK&&QK.slot===P.cur&&ready&&!QK.fired){if(QK.alt)p2=1;else p1=1;QK.fired=1}

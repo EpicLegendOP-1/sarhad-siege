@@ -103,7 +103,7 @@ function flash(M,w){const fl=M.root.userData.flash,f=FL[w.snd]||FL.mid;
 const _so=shootOnce;
 shootOnce=function(w){const r=_so(w);if(r)try{onShot(w)}catch(e){console.error(e)}return r};
 function onShot(w){const M=G.models[w.id];if(!M)return;A.shotT=0;A.shotN++;A.insp=-1;
- const R=RECW[w.id]||REC[w.snd]||REC.mid,ad=1-P.adsK*.5,mag=P.ammo[w.id]?P.ammo[w.id].mag:0;
+ const R=RECW[w.id]||REC[w.snd]||REC.mid,ad=(1-P.adsK*.5)*(1.3-P.adsK*.3), /* hip kick 30% chunkier, ADS unchanged */mag=P.ammo[w.id]?P.ammo[w.id].mag:0;
  S.z.x+=R[0]*.5*ad;S.z.v+=R[0]*16*ad;S.p.v+=R[1]*15*ad;S.y.v+=(Math.random()*2-1)*R[2]*14;S.r.v+=(Math.random()*2-1)*R[3]*14;
  A.cyc=mag>0;A.pumpCas=false;A.boltCas=false;
  if(w.id==='daggers'){A.kT[A.knife]=0;A.knife^=1}

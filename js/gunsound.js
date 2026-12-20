@@ -41,7 +41,7 @@ function mkShot(o,seed,sr){const r=rng(seed),n=Math.ceil(o.len*sr),a=new Float32
  /* dense mid-range gunshot body */
  const b=decay(noise(Math.floor(sr*o.b[1]*6),r),sr,o.b[1]*(.9+r()*.2),.0012),bf=o.b[2]*(.92+r()*.16);lp(b,bf,sr);lp(b,bf,sr);lp(b,bf*1.5,sr);add(a,b,o.b[0]*3.4);
  /* punchy chest sub-bass thump */
- add(a,sweep(Math.floor(sr*o.t[3]*6),sr,o.t[1]*(.95+r()*.1),o.t[2],o.t[3]),o.t[0]*1.15);
+ add(a,sweep(Math.floor(sr*o.t[3]*6),sr,o.t[1]*(.95+r()*.1),o.t[2],o.t[3]),o.t[0]*1.35); /* punchier chest thump */
  add(a,sweep(Math.floor(sr*o.t[3]*4),sr,o.t[1]*.65,Math.max(28,o.t[2]*.65),o.t[3]*.7),o.t[0]*.45);
  /* outdoor reverb tail and slapback echo */
  const tl=decay(noise(n,r),sr,o.tail[1],.01);lp(tl,o.tail[2],sr);lp(tl,o.tail[2],sr);lp(tl,o.tail[2]*1.4,sr);add(a,tl,o.tail[0]*3.1);
