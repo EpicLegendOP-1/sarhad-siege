@@ -1,5 +1,6 @@
 # Sarhad Siege · builds the apps and puts them on a GitHub Release.
-# Start it by pushing a version tag, for example v1.0.1 (or ask Claude to "release version 1.0.1").
+# To release: change the number in the VERSION file (for example 1.0.1) and merge that into main.
+# Pushes to claude/* branches only test the build (no release). You can also run it by hand from the Actions tab.
 #   - Windows: SarhadSiege-Setup.exe (+ latest.yml, used by the auto-updater)
 #   - Linux:   SarhadSiege.deb       (+ latest-linux.yml, used by the auto-updater)
 #   - Android: SarhadSiege.apk       (only when the two signing secrets below are set)
@@ -13,13 +14,27 @@ name: Release apps
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: [VERSION]
+  pull_request:
+    paths: [VERSION, 'app/**', 'desktop/**', '.github/workflows/release.yml', build.mjs]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.v.outputs.v }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: echo "v=$(tr -d ' \r\n' < VERSION)" >> "$GITHUB_OUTPUT"
+
   desktop:
+    needs: version
     strategy:
       fail-fast: false
       matrix:
@@ -44,7 +59,7 @@ jobs:
       - name: Pack the game and build
         shell: bash
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${{ needs.version.outputs.v }}"
           cd desktop
           npm version "$V" --no-git-tag-version --allow-same-version
           node ../app/scripts/prepare-web.mjs www ${{ matrix.platform }} "$V"
@@ -60,6 +75,7 @@ jobs:
           if-no-files-found: error
 
   android:
+    needs: version
     runs-on: ubuntu-latest
     env:
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
@@ -78,7 +94,7 @@ jobs:
           KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${{ needs.version.outputs.v }}"
           npm ci --no-audit --no-fund
           cd app && npm ci --no-audit --no-fund
           node scripts/prepare-web.mjs www android "$V"
@@ -96,7 +112,8 @@ jobs:
         run: echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEY_PASSWORD are not set, so this release has no APK."
 
   release:
-    needs: [desktop, android]
+    needs: [version, desktop, android]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -104,7 +121,11 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.v }}
         run: |
           ls -la files
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Sarhad Siege ${GITHUB_REF_NAME#v}" \
-            --notes "Sarhad Siege ${GITHUB_REF_NAME#v}. Windows: SarhadSiege-Setup.exe · Linux: SarhadSiege.deb · Android: SarhadSiege.apk. Installed apps update themselves." --latest
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release v$V already exists. Raise the number in VERSION first."; exit 1
+          fi
+          gh release create "v$V" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sarhad Siege $V" \
+            --notes "Sarhad Siege $V. Windows: SarhadSiege-Setup.exe · Linux: SarhadSiege.deb · Android: SarhadSiege.apk. Installed apps update themselves." --latest

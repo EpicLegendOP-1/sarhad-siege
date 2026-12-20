@@ -11,7 +11,7 @@ which the host lock in `build.mjs` allows.
 
 ## Releases
 
-Pushing a tag like `v1.0.1` runs `.github/workflows/release.yml`, which builds the APK, EXE and DEB and publishes them
+Changing the number in the `VERSION` file and merging it into main runs `.github/workflows/release.yml`, which builds the APK, EXE and DEB and publishes them
 on a GitHub Release. The APK needs the repo secrets `ANDROID_KEYSTORE_B64` and `ANDROID_KEY_PASSWORD`.
 `versionCode` comes from the version: 1.2.3 → 10203.
 

@@ -18,12 +18,12 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(APP, '..');
 const OUT = path.resolve(process.argv[2] || path.join(APP, 'www'));
 const PLATFORM = process.argv[3] || 'android';
-const VERSION = (process.argv[4] || process.env.APP_VERSION || '0.0.0').replace(/^v/, '');
+const VERSION = (process.argv[4] || process.env.APP_VERSION || fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim()).replace(/^v/, '');
 if (!['android', 'windows', 'linux'].includes(PLATFORM)) throw new Error('platform must be android, windows or linux');
 const SRC = path.join(path.dirname(OUT), '.web-src-' + PLATFORM);
 
 /* never put these in the app */
-const SKIP = new Set(['.git', '.github', '.vercel', 'app', 'desktop', 'node_modules', 'dist', 'supabase', 'download', '.well-known', 'api',
+const SKIP = new Set(['.git', '.github', '.vercel', 'app', 'desktop', 'node_modules', 'dist', 'supabase', 'download', '.well-known', 'api', 'VERSION',
   'sw.js', 'vercel.json', 'README.md', 'LICENSE', '.gitignore', 'package-lock.json', 'CLAUDE.md', 'GEMINI_HANDOFF.md', 'site.webmanifest']);
 
 fs.rmSync(SRC, { recursive: true, force: true });

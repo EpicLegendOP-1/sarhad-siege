@@ -19,7 +19,7 @@ const HOSTS = ['sarhadsiege2.vercel.app', 'sarhadseige2.vercel.app', 'localhost'
 const HOST_PREFIXES = ['sarhadsiege2-', 'sarhadseige2-']; // Vercel preview links, like sarhadseige2-git-branch-name.vercel.app
 const SITE = 'https://sarhadsiege2.vercel.app';
 /* never copied to the live site */
-const SKIP = new Set(['.git', '.github', 'node_modules', 'dist', 'supabase', 'api', 'app', 'desktop', 'build.mjs', 'package.json', 'package-lock.json',
+const SKIP = new Set(['.git', '.github', 'node_modules', 'dist', 'supabase', 'api', 'app', 'desktop', 'VERSION', 'build.mjs', 'package.json', 'package-lock.json',
   '.gitignore', 'README.md', 'LICENSE', 'vercel.json', '.vercel']);
 const NOTICE = '/* Sarhad Siege © ' + new Date().getFullYear() + ' Epic Studios. All rights reserved. Copying, re-hosting or changing this game is not allowed. Play it at ' + SITE + ' */\n';
 
