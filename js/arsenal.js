@@ -587,12 +587,12 @@ function swing(w){S.cd=w.cd;const id=w.id;
  const delay=id==='fists'?.07:id==='scythe'?.17:id==='knife'?.09:.12;
  setTimeout(()=>{if(MODE.cur!=='play'||cw().id!==id)return;const tg=meleeTargets(w.reach,id==='knife'?1.65:id==='scythe'?1.2:.75,!!w.arc,id==='knife'?3:1,id==='katana');let k=false;
   /* backstab stance: a slash on someone from behind is the 150 backstab */
-  if(id==='knife'&&S.bsT>0){const b=tg.find(t=>isBehind(t.e)&&!(S.bsHit&&S.bsHit.has(t.e)));if(b){backstab(w,b.e);return}}
+  
   for(const{e}of tg){const kd=hitE(e,w.dmg,false,id);k=k||kd;hitFx(e);if(id==='knife')sfx.kcut();else if(id==='fists')sfx.punch();else if(id==='trowel'||id==='chainsaw')sfx.thud();else sfx.slash()}
   if(tg.length){feedback(k,false,false);AN.shake=.6}else{const cb=camB();RC.set(cb.o,cb.f);RC.far=w.reach+.4;const h=RC.intersectObjects(hitTargets,false)[0];RC.far=250;if(h&&!h.object.userData.enemy){spark(h.point,0xffe0a0,2);if(h.object.userData.onHit)h.object.userData.onHit(w.dmg,h.point);sfx.thud()}}},delay*1000)}
-/* knife right click: knife guard. The knife is held out in one fixed spot for 2 s. Anyone who runs into the blade
-   (in front of it), bumps into my back (sliding backward into them) or is caught with my knife at their back gets
-   stabbed for 150, once each per guard. No lunge, no cooldown. */
+/* knife right click: backstab guard. The knife is held out in one fixed spot for 2 s (left click ends it early).
+   When the blade reaches an enemy's BACK (slide past them, or turn round onto their back) it kills instantly for 150,
+   once each per guard. Touching them from the front does nothing. Left click is a plain 40 from any side. No cooldown. */
 function knifeStance(w){if(S.bsT>0)return false;if(S.bsCd>0)return false;
  S.bsT=w.stanceT||2;S.bsHit=new Set();S.cd=Math.max(S.cd,.12);AN.bsIn=0;sfx.unsheath();tx({t:'u',k:'bs'});hudAbil();return true}
 function endStance(){if(S.bsT<=0)return;S.bsT=0;S.bsCd=W('knife').stanceCd||0;sfx.sheath();hudAbil()}
@@ -601,13 +601,13 @@ function guardTargets(w){const o=eye(),cb=camB(),f=V(cb.f.x,0,cb.f.z).normalize(
  for(const e of ENEMIES){if(!e.alive||e.type==='drone'||hit.has(e))continue;if(e.remote&&!e.g.visible)continue;
   const c=e.g.position;if(o.y<c.y-1||o.y>c.y+e.height+1.2)continue;
   const dx=c.x-o.x,dz=c.z-o.z,hd=Math.hypot(dx,dz),d=hd-e.radius,dot=hd<.05?1:(dx*f.x+dz*f.z)/hd;
-  const inBlade=d<=(w.bsReach||2.2)&&dot>Math.cos(.62),atMyBack=d<=1.4&&dot<-.2,atTheirs=d<=2.4&&isBehind(e);
-  if(!inBlade&&!atMyBack&&!atTheirs)continue;
+  /* only their back counts: the held-out knife must reach them AND I must be behind them (front touches do nothing) */
+  const inBlade=d<=(w.bsReach||2.2)&&dot>Math.cos(.75);if(!inBlade||!isBehind(e))continue;
   if(!rawLOS(o,V(c.x,cl(o.y,c.y+.3,c.y+e.height-.2),c.z)))continue;out.push(e)}
  return out}
 function backstab(w,e){(S.bsHit||(S.bsHit=new Set())).add(e);S.cd=Math.max(S.cd,.2);startAnim('bstab',.42);camera.rotation.z-=.05;
  const k=hitE(e,w.crit,true,'knife');const p=e.g.position.clone();p.y+=Math.min(e.height*.6,1.3);spark(p,0xffd24a,10);spark(p,0xff3a2a,6);
- feed('Knifed! 150');feedback(k,false,true);sfx.backstab();AN.shake=1.6;P.fovKick=Math.max(P.fovKick||0,8);bsFlash();tx({t:'u',k:'sw',w:'knife'});hudAbil()}
+ feed('Backstab! 150');feedback(k,false,true);sfx.backstab();AN.shake=1.6;P.fovKick=Math.max(P.fovKick||0,8);bsFlash();tx({t:'u',k:'sw',w:'knife'});hudAbil()}
 let bsEl=null;
 function bsFx(on){if(!bsEl){bsEl=document.createElement('div');bsEl.id='bsFx';const h=$('iceFx');(h&&h.parentNode||document.body).appendChild(bsEl)}bsEl.classList.toggle('on',!!on)}
 function bsFlash(){if(!bsEl)return;bsEl.classList.remove('hit');void bsEl.offsetWidth;bsEl.classList.add('hit')}
@@ -706,6 +706,7 @@ function post(dt){const w=cw();if(!w)return;const item=!!(w.melee||w.util);let p
  /* melee */
  if(w.melee){
   if(w.id==='katana'&&M1)S.deflectT=0;
+  if(w.id==='knife'&&m1d&&S.bsT>0){endStance();bsFx(false);S.cd=0}
   if(M1&&S.cd<=0&&!(w.id==='chainsaw'&&S.revT>0))swing(w);
   if(w.id==='knife'){if(m2d)knifeStance(w);tickStance(dt,w)}
   if(w.id==='katana'&&m2d)deflect(w);
@@ -752,7 +753,7 @@ function tick(dt){tickBricks(dt);tickSmokes(dt);tickThrown(dt);tickBlind(dt);
 /* ================= HUD ================= */
 function hudAbil(){const w=cw();if(!w||!(w.melee||w.util))return;let a='',r='';
  if(w.id==='fists')r='Double jump while held';
- if(w.id==='knife')r=S.bsT>0?'Knife out! Anyone who runs into it takes 150 · '+S.bsT.toFixed(1)+' s':(SETTINGS.touch?'STAB':'Right click')+' / F: hold the knife out 2 s (150 to anyone it touches)';
+ if(w.id==='knife')r=S.bsT>0?'Backstab ready! Put the knife in their back = 150 · '+S.bsT.toFixed(1)+' s':(SETTINGS.touch?'STAB':'Right click')+' / F: backstab guard 2 s (150 from behind)';
  if(w.id==='chainsaw'){a=Math.round(S.fuel)+'';r='Fuel · hold '+(SETTINGS.touch?'SKILL':'right click')+' to rev and rush'}
  if(w.id==='katana')r=S.deflectT>0?'Deflecting! '+S.deflectT.toFixed(1)+' s':S.abCd.katana>0?'Deflect in '+Math.ceil(S.abCd.katana)+' s':'Deflect ready (2 s · '+(SETTINGS.touch?'SKILL':'right click')+' / 1.5 s F)';
  if(w.id==='scythe')r=S.dashCd>0?'Dash in '+Math.ceil(S.dashCd)+' s':'Dash ready ('+(SETTINGS.touch?'SKILL':'right click')+' / F)';
