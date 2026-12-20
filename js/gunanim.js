@@ -119,6 +119,7 @@ function onShot(w){const M=G.models[w.id];if(!M)return;A.shotT=0;A.shotN++;A.ins
  else smoke(muz,w.snd==='shotgun'||w.snd==='sniper'||w.snd==='launcher'?2:1,w.snd==='light'?.18:w.snd==='bow'||w.snd==='throw'?0:.26);
 }
 addEventListener('keydown',e=>{if(MODE.cur!=='play'||e.repeat||e.code!==BINDS.inspect)return;const w=cw();
+ if(!w||w.melee||w.util)return; /* melee inspects live in arsenal.js */
  if(P.rl>0||A.drawT<A.drawD||P.adsK>.2||P.burstLeft>0||P.fanLeft>0||A.shotT<.3)return;A.insp=A.insp>=0?-1:0;if(A.insp===0)snd('inspect')});
 
 /* ---------- reload timelines (k = 0..1 through the game's own reload time) ---------- */
