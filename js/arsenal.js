@@ -847,7 +847,7 @@ function rxU(m){const D=DUEL,r=(m.from&&D.rivals&&D.rivals[m.from])||D.rival;if(
   case'da':if(r)for(let i=0;i<5;i++)setTimeout(()=>{if(DUEL.rival)spark(DUEL.rival.g.position.clone().setY(1),0xc77dff,1)},i*40);break;
  }}
 function duelHooks(){if(typeof DUEL==='undefined')return;const D=DUEL;
- const _rx=D.rx.bind(D);D.rx=function(m){if(m&&m.t==='u'){this.lastRx=performance.now();try{rxU(m)}catch(e){console.warn(e)}return}return _rx(m)};
+ const _rx=D.rx.bind(D);D.rx=function(m){if(m&&m.t==='u'){if(D.isMulti&&D.isMulti()&&m.from===AUTH.uid)return;this.lastRx=performance.now();try{rxU(m)}catch(e){console.warn(e)}return}return _rx(m)};
  /* my loadout includes melee and utility from the Weapons screen */
  const _ml=D.myLoadout.bind(D);D.myLoadout=function(){const L=_ml(),s=AUTH.save;L.mel=s.owned.includes(s.mel)&&W(s.mel).slot==='mel'?s.mel:'fists';L.utl=s.owned.includes(s.utl)&&W(s.utl).slot==='utl'?s.utl:'grenade';return L};
  /* hits on me: the katana guard sends bullets back; ice halves the breaking hit; medkit cancels */
