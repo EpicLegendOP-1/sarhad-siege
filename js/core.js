@@ -26,7 +26,10 @@ function noise(d,v=.15,hp=400){if(!AC)return;const t=AC.currentTime,n=Math.floor
 const SFX={
  gun(k){const p={light:[.06,.18,1300,300],mid:[.09,.22,900,180],heavy:[.14,.3,500,110],shotgun:[.25,.35,250,90],sniper:[.35,.35,300,140],launcher:[.2,.2,200,80],bow:[.08,.12,3000,700],flare:[.15,.2,600,220],throw:[.06,.1,3500,900]}[k]||[.09,.22,900,180];noise(p[0],p[1],p[2]);tone(p[3],p[0]*1.2,'square',.05)},
  empty(){tone(900,.03,'square',.03)},reload(){tone(400,.06,'triangle',.05);setTimeout(()=>tone(600,.06,'triangle',.05),250)},
- hit(){tone(1300,.05,'sine',.06)},head(){tone(1800,.08,'sine',.08)},kill(){tone(500,.15,'triangle',.08,1200)},
+ /* hit feedback: crisp tick on a body hit, a bright ringing tink on a headshot, a rising two-note chime + thud on a kill */
+ hit(){const j=1+(Math.random()-.5)*.06;tone(2150*j,.035,'sine',.07,2050*j);tone(3300*j,.025,'triangle',.025,3200*j);noise(.012,.05,5000)},
+ head(){tone(2700,.12,'sine',.07,2650);tone(4050,.09,'sine',.035,4000);tone(1350,.05,'triangle',.05,1300);noise(.015,.07,6000)},
+ kill(){tone(90,.16,'sine',.16,45);tone(880,.09,'triangle',.07,880);setTimeout(()=>{tone(1320,.18,'triangle',.07,1320);tone(1980,.2,'sine',.03,1980)},70)},
  hurt(){tone(110,.18,'sawtooth',.1)},charge(){tone(300,.4,'sine',.05,900)},eshot(){tone(700,.18,'sawtooth',.03,200)},spray(){noise(.05,.08,2500)},
  slide(){noise(.35,.06,2000)},jump(){tone(220,.1,'sine',.04,420)},pick(){tone(700,.12,'sine',.07,1400)},
  boom(){noise(.7,.4,60);tone(70,.7,'sine',.25,28)},wave(){tone(330,.3,'triangle',.08,330);setTimeout(()=>tone(495,.4,'triangle',.08,495),180)},
