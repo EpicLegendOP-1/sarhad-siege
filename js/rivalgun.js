@@ -17,10 +17,10 @@ function holdGun(e,id){if(e._wid===id)return;e._wid=id;if(e._tg){e._tg.parent.re
  const src=worldGun(id);if(!src)return;const g=new THREE.Group();for(const c of src.children)g.add(new THREE.Mesh(c.geometry,c.material));g.traverse(o=>{o.castShadow=true});const M=G.models[id],gr=M.trig||[0,-.07,-.04];
  g.quaternion.copy(BQ);const grip=new THREE.Vector3(gr[0],gr[1]-.02,-gr[2]).applyQuaternion(BQ);g.position.set(0,-.62,.02).sub(grip);e.arms[1].add(g);e._tg=g}
 const _mk=DUEL.makeRival.bind(DUEL);
-DUEL.makeRival=function(){const e=_mk();try{if(e.gun){e.gun.visible=false;e.gun.material=e.gun.material.clone();e.gun.material.visible=false}
- holdGun(e,(DUEL.opp&&DUEL.opp.pri)||'ar')}catch(err){console.warn('rival gun',err)}return e};
+DUEL.makeRival=function(p){const e=_mk(p),o=p||DUEL.opp;try{if(e.gun){e.gun.visible=false;e.gun.material=e.gun.material.clone();e.gun.material.visible=false}
+ holdGun(e,(o&&o.pri)||'ar')}catch(err){console.warn('rival gun',err)}return e};
 const _up=DUEL.updRival.bind(DUEL);
-DUEL.updRival=function(e,dt){_up(e,dt);try{const s=this.rs;if(s&&s.w)holdGun(e,s.w);
+DUEL.updRival=function(e,dt){_up(e,dt);try{const s=(e&&e._rs)||this.rs;if(s&&s.w)holdGun(e,s.w);
  /* support hand reaches the front of the gun; both arms follow the aim up and down */
  const pist=s&&s.w&&W(s.w)&&W(s.w).slot==='sec';e.arms[1].rotation.z=pist?-.12:-.22;e.arms[0].rotation.x=e.arms[1].rotation.x+(pist?.02:.12);e.arms[0].rotation.z=pist?.62:.55;e.arms[0].rotation.y=0}catch(err){}};
 })();

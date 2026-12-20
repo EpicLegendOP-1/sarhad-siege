@@ -7,6 +7,12 @@
    it takes and says when it dies; the server only counts a result both sides agree on. */
 'use strict';
 const PICK_SLOTS=['pri','sec','mel','utl'],PICK_NAMES={pri:'Primary weapon',sec:'Secondary weapon',mel:'Melee',utl:'Utility'};
+const DUEL_MODES={
+ '1v1':  {id:'1v1',  label:'1v1',  max:2,teams:2,perTeam:1,ffa:false,note:'One real player, first to 5 rounds. You vote for the map when the match is found.'},
+ '2v2':  {id:'2v2',  label:'2v2',  max:4,teams:2,perTeam:2,ffa:false,note:'2 vs 2 teams · eliminate the enemy team to win each round · first to 5. Friendly fire is off.'},
+ '3v3':  {id:'3v3',  label:'3v3',  max:6,teams:2,perTeam:3,ffa:false,note:'3 vs 3 teams · eliminate the enemy team to win each round · first to 5. Friendly fire is off.'},
+ '1v1v1':{id:'1v1v1',label:'1v1v1',max:3,teams:3,perTeam:1,ffa:true, note:'3-player Free-For-All · last survivor takes the round · first to 5.'}
+};
 const DUEL_TO=5,DUEL_ROUND_PAUSE=1.2,DUEL_LOADOUT_TIME=15,DUEL_READY_TIME=2,DUEL_BETWEEN=7.5,DUEL_COUNT=3,DUEL_ROUND_TIME=90,DUEL_VOTE_TIME=12;
 /* network: 30 updates a second over the direct link, 8 over the server relay (it has a message budget) */
 const DUEL_MS_P2P=33,DUEL_MS_RELAY=125;
@@ -17,9 +23,18 @@ ETYPE.rival={name:'Rival',hp:150,score:0,cash:0,body:0x2e4a66,trim:0x1b2c3d,viso
 SCREENS.push('duel');
 
 const DUEL={
- active:false,state:'idle',role:null,id:null,map:null,opp:null,me:{},net:null,round:0,my:0,their:0,
+ active:false,state:'idle',fmt:'1v1',role:null,id:null,map:null,opp:null,me:{},net:null,round:0,my:0,their:0,
+ players:[],rivals:{},myTeam:0,scores:[0,0],dead:false,accs:{},lastAttacker:null,
  rival:null,rs:null,lastRx:0,acc:null,bucket:170,bucketT:0,timers:[],lobby:null,room:null,mode:'quick',code:'',
  sendIv:null,reported:false,lockAt:null,sbuf:[],off:undefined,jit:0,lq:undefined,sq:0,rtt:0,_ice:null,_iceP:null,lseq:0,myReady:false,oppReadySeq:0,drawNext:false,lastBanner:'',lgSent:false,
+ mCfg(){return DUEL_MODES[this.fmt]||DUEL_MODES['1v1']},
+ isMulti(){return this.mCfg().max>2},
+ isAlly(p){return !!(p&&!this.mCfg().ffa&&this.isMulti()&&p.team===this.myTeam)},
+ playerByUid(uid){return this.players.find(p=>p.uid===uid)||null},
+ setFmt(f){if(!DUEL_MODES[f])return;this.fmt=f;
+  document.querySelectorAll('#dModes button').forEach(b=>b.classList.toggle('on',b.dataset.fmt===f));
+  const c=this.mCfg(),mn=$('dModeNote');if(mn)mn.textContent=c.note;
+  $('dFind').textContent='Find '+c.label+' match'},
  /* ---------- lobby screen ---------- */
  pref(){try{return JSON.parse(localStorage.getItem('ss_duel')||'{}')}catch(e){return{}}},
  savePref(){},
@@ -27,30 +42,49 @@ const DUEL={
  myLoadout(){const s=AUTH.save;return{pri:s.owned.includes(s.pri)&&W(s.pri).slot==='pri'?s.pri:'ar',sec:s.owned.includes(s.sec)&&W(s.sec).slot==='sec'?s.sec:'pistol'}},
  open(){
   $('dMap').value='any';const L=this.myLoadout();$('dGuns').textContent=W(L.pri).name+' + '+W(L.sec).name;
+  this.setFmt(this.fmt||'1v1');
   const ok=AUTH.kind==='online';['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=!ok);
   this.status(ok?'':AUTH.online?'Duels need an online account. Sign out, then sign in with a username and password.':'Duels need the game server, and it could not be reached. Check your internet and reopen the game.');
   $('dCancel').hidden=true;$('dRoom').textContent='';MODE.cur='duel';show('duel');
  },
  status(t){$('dMsg').textContent=t||''},
- searching(on){['dFind','dHost','dJoin','dCode','dBack'].forEach(i=>$(i).disabled=on);$('dCancel').hidden=!on;if(!on&&AUTH.kind!=='online')['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=true)},
+ searching(on){['dFind','dHost','dJoin','dCode','dBack'].forEach(i=>$(i).disabled=on);document.querySelectorAll('#dModes button').forEach(b=>b.disabled=on);$('dCancel').hidden=!on;if(!on&&AUTH.kind!=='online')['dFind','dHost','dJoin','dCode'].forEach(i=>$(i).disabled=true)},
  myInfo(){const L=this.myLoadout();
-  return{uid:AUTH.uid,name:AUTH.name,dev:MY_DEV(),map:'any',pri:L.pri,sec:L.sec,skin:(window.SKINS&&SKINS.mine())||'',t:Date.now()}},
+  return{uid:AUTH.uid,name:AUTH.name,dev:MY_DEV(),map:'any',fmt:this.fmt||'1v1',pri:L.pri,sec:L.sec,mel:L.mel||'fists',utl:L.utl||'grenade',skin:(window.SKINS&&SKINS.mine())||'',t:Date.now()}},
 
  /* quick match: everyone searching sits in one presence list; each browser pairs the list the same way */
  findMatch(){
-  if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='quick';this.me=this.myInfo();this.fetchIce();this.searching(true);this.status('Looking for an opponent…');
+  if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='quick';this.me=this.myInfo();this.fetchIce();this.searching(true);
+  this.status(this.isMulti()?'Looking for '+this.fmt+' players… 1 / '+this.mCfg().max+' in queue':'Looking for an opponent…');
   const ch=AUTH.sb.channel('ss-duel-lobby',{config:{presence:{key:AUTH.uid}}});this.lobby=ch;
   ch.on('presence',{event:'sync'},()=>this.pairUp());
   ch.subscribe(st=>{if(st==='SUBSCRIBED')ch.track(this.me);else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){this.status('Could not reach the duel server. Try again.');this.cancel(true)}});
  },
  pairUp(){
   if(!this.lobby||this.room)return;const st=this.lobby.presenceState(),list=[];
-  for(const k in st){const m=st[k]&&st[k][0];if(m&&m.uid===k)list.push(m)}
+  const wantFmt=this.fmt||'1v1',need=this.mCfg().max;
+  for(const k in st){const m=st[k]&&st[k][0];if(m&&m.uid===k&&(m.fmt||'1v1')===wantFmt)list.push(m)}
   list.sort((a,b)=>a.t-b.t||(a.uid<b.uid?-1:1));
-  const others=list.length-1;this.status(others>0?'Looking for an opponent… '+others+' other player'+(others>1?'s':'')+' searching':'Looking for an opponent… nobody else is searching yet');
+  const others=list.length-1;
+  if(need>2){
+   this.status('Looking for '+wantFmt+' match… '+list.length+' / '+need+' players searching');
+   for(let i=0;i+need<=list.length;i+=need){
+    const grp=list.slice(i,i+need);
+    if(grp.some(p=>p.uid===AUTH.uid)){this.pairedMulti(grp);return}
+   }
+   return;
+  }
+  this.status(others>0?'Looking for an opponent… '+others+' other player'+(others>1?'s':'')+' searching':'Looking for an opponent… nobody else is searching yet');
   const fits=(a,b)=>a.map==='any'||b.map==='any'||a.map===b.map,used=new Set();
   for(let i=0;i<list.length;i++){if(used.has(i))continue;for(let j=i+1;j<list.length;j++){if(used.has(j)||!fits(list[i],list[j]))continue;used.add(i);used.add(j);
    const a=list[i],b=list[j];if(a.uid===AUTH.uid||b.uid===AUTH.uid){const o=a.uid===AUTH.uid?b:a;this.paired(o,Math.min(a.t,b.t));return}break}}
+ },
+ pairedMulti(grp){
+  const sorted=grp.slice().sort((a,b)=>a.uid<b.uid?-1:1),t0=Math.min(...grp.map(p=>p.t)),nonce='m'+t0.toString(36);
+  let h=0;for(const c of sorted.map(p=>p.uid).join(':')+nonce)h=(h*31+c.charCodeAt(0))>>>0;
+  const map=MAPS[h%MAPS.length].id,rid='m:'+this.fmt+':'+h.toString(36)+nonce;
+  this.expectedUids=sorted.map(p=>p.uid);
+  this.leaveLobby();this.joinRoom(rid,AUTH.uid===sorted[0].uid?'host':'guest',map,'ss-duel-m-'+this.fmt+'-'+h.toString(36)+nonce);
  },
  paired(o,t0){
   const lo=AUTH.uid<o.uid?AUTH.uid:o.uid,hi=AUTH.uid<o.uid?o.uid:AUTH.uid,nonce='q'+t0.toString(36);
@@ -59,40 +93,86 @@ const DUEL={
  },
  leaveLobby(){if(this.lobby){const c=this.lobby;this.lobby=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
 
- /* private room: one player makes a code, the other types it */
+ /* private room: one player makes a code, the others type it */
  host(){if(AUTH.kind!=='online')return;this.savePref();this.cleanup();this.mode='code';this.me=this.myInfo();this.fetchIce();
   const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';this.code=Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>A[b%A.length]).join('');
   if(this.me.map==='any')this.me.map=pick(MAPS).id;this.me.host=1;
-  this.searching(true);$('dRoom').textContent=this.code;this.status('Room made. Tell your friend this code: '+this.code+'. Waiting for them to join…');this.codeRoom()},
+  const need=this.mCfg().max-1;
+  this.searching(true);$('dRoom').textContent=this.code;
+  this.status('Room made ('+this.fmt+'). Share code: '+this.code+'. Waiting for '+(need===1?'your friend':' '+need+' more players')+' to join…');this.codeRoom()},
  join(){if(AUTH.kind!=='online')return;const c=$('dCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(c)){this.status('Type the 5-letter room code your friend sees.');return}
   this.savePref();this.cleanup();this.mode='code';this.code=c;this.me=this.myInfo();this.fetchIce();this.searching(true);this.status('Joining room '+c+'…');this.codeRoom();
-  this.later(()=>{if(!this.opp)this.status('Nobody is in room '+c+' yet. Check the code, or wait for your friend to make the room.')},6000)},
+  this.later(()=>{if(!this.opp&&!this.players.length)this.status('Nobody is in room '+c+' yet. Check the code, or wait for your friend to make the room.')},6000)},
  codeRoom(){this.openRoom('ss-duel-c-'+this.code)},
 
- /* ---------- room: both players meet here, then open the direct link ---------- */
+ /* ---------- room: players meet here, then open the link ---------- */
  joinRoom(id,role,map,name){this.id=id;this.role=role;this.map=map;this.openRoom(name);
-  this.later(()=>{if(!this.opp&&this.room){this.status('That opponent did not show up. Looking again…');this.closeRoom();this.findMatchAgain()}},9000)},
+  this.later(()=>{if(!this.opp&&!this.players.length&&this.room){this.status('Not enough players connected. Looking again…');this.closeRoom();this.findMatchAgain()}},10000)},
  findMatchAgain(){const me=this.me;this.leaveLobby();this.mode='quick';this.me=Object.assign({},me,{t:Date.now()});
   const ch=AUTH.sb.channel('ss-duel-lobby',{config:{presence:{key:AUTH.uid}}});this.lobby=ch;ch.on('presence',{event:'sync'},()=>this.pairUp());ch.subscribe(st=>{if(st==='SUBSCRIBED')ch.track(this.me)})},
  openRoom(name){
   const ch=AUTH.sb.channel(name,{config:{presence:{key:AUTH.uid},broadcast:{self:false}}});this.room=ch;
   ch.on('presence',{event:'sync'},()=>this.roomSync());
-  ch.on('presence',{event:'leave'},({key})=>{if(this.opp&&key===this.opp.uid&&this.active)this.later(()=>{if(this.active&&this.state!=='done'&&performance.now()-this.lastRx>3000)this.oppLeft()},3500)});
+  ch.on('presence',{event:'leave'},({key})=>{
+   if(this.isMulti()&&this.active){const p=this.playerByUid(key);if(p&&!p.left)this.later(()=>{if(this.active&&this.state!=='done'&&!p.left&&performance.now()-(p.lastRx||0)>3500)this.peerLeft(key)},4000);return}
+   if(this.opp&&key===this.opp.uid&&this.active)this.later(()=>{if(this.active&&this.state!=='done'&&performance.now()-this.lastRx>3000)this.oppLeft()},3500)});
   ch.on('broadcast',{event:'sig'},({payload})=>this.onSig(payload));
   ch.on('broadcast',{event:'g'},({payload})=>{if(this.net&&this.net.kind==='relay')this.rx(payload)});
   ch.subscribe(st=>{if(st==='SUBSCRIBED')ch.track(this.me);else if((st==='CHANNEL_ERROR'||st==='TIMED_OUT')&&!this.active){this.status('Could not reach the duel server. Try again.');this.cancel(true)}});
  },
+ sanPlayer(o){
+  return{uid:o.uid,name:String(o.name||'Rival').slice(0,16),dev:o.dev==='mobile'?'mobile':'pc',
+   skin:typeof o.skin==='string'?o.skin.slice(0,24):'',
+   pri:W(o.pri).slot==='pri'?W(o.pri).id:'ar',
+   sec:WEAPONS.some(w=>w.id===o.sec&&w.slot==='sec')?o.sec:'pistol',
+   mel:WEAPONS.some(w=>w.id===o.mel&&w.slot==='mel')?o.mel:'fists',
+   utl:WEAPONS.some(w=>w.id===o.utl&&w.slot==='utl')?o.utl:'grenade',
+   t:o.t||0,host:!!o.host}},
+ initMulti(group){
+  const cfg=this.mCfg();
+  const sorted=group.slice().sort((a,b)=>(b.host?1:0)-(a.host?1:0)||(a.uid<b.uid?-1:1));
+  const now=performance.now();
+  this.players=sorted.map((o,i)=>{const p=this.sanPlayer(o);p.idx=i;p.team=cfg.ffa?i:(i%2);p.alive=true;p.hp=150;p.score=0;p.readySeq=0;p.vote=null;p.lastRx=now;p.rs=null;p.sbuf=[];p.off=undefined;p.jit=0;p.lq=undefined;p.rival=null;p.left=false;return p});
+  const meP=this.playerByUid(AUTH.uid);this.myTeam=meP?meP.team:0;
+  this.scores=cfg.ffa?[0,0,0]:[0,0];
+  this.rivals={};this.accs={};this.dead=false;this.lastAttacker=null;
+  this.opp=this.players.find(p=>p.uid!==AUTH.uid)||null;
+  this.role=sorted[0].uid===AUTH.uid?'host':'guest';
+  if(!MAPS.some(m=>m.id===this.map))this.map=MAPS[0].id;
+  this.status(cfg.label+' match ready ('+this.players.map(p=>p.name).join(', ')+'). Starting…');
+  this.rq=[];this.net={kind:'relay',open:true,hiIn:true,hiOut:true,via:'server'};this.sq=0;this.rtt=0;
+  this.later(()=>{if(this.room&&!this.voting&&!this.active)this.startVote()},350);
+ },
  roomSync(){
-  if(!this.room||this.opp)return;const st=this.room.presenceState(),list=[];for(const k in st){const m=st[k]&&st[k][0];if(m&&m.uid===k)list.push(m)}
-  const others=list.filter(m=>m.uid!==AUTH.uid);if(!others.length)return;
+  if(!this.room||this.opp||this.players.length)return;
+  const st=this.room.presenceState(),list=[];for(const k in st){const m=st[k]&&st[k][0];if(m&&m.uid===k)list.push(m)}
   if(this.mode==='code'){
-   const host=list.filter(m=>m.host).sort((a,b)=>a.t-b.t)[0];if(!host){return}
+   const host=list.filter(m=>m.host).sort((a,b)=>a.t-b.t)[0];if(!host)return;
+   const fmt=DUEL_MODES[host.fmt]?host.fmt:'1v1';if(this.fmt!==fmt)this.setFmt(fmt);
+   const need=DUEL_MODES[fmt].max;
+   if(need>2){
+    const guests=list.filter(m=>m.uid!==host.uid).sort((a,b)=>a.t-b.t||(a.uid<b.uid?-1:1));
+    const group=[host,...guests.slice(0,need-1)];
+    if(!group.some(p=>p.uid===AUTH.uid)){this.status('Room '+this.code+' is already full.');this.cancel(true);return}
+    if(group.length<need){
+     this.status('Room '+this.code+' ('+fmt+'): '+group.length+' / '+need+' joined ('+group.map(p=>String(p.name||'Player').slice(0,12)).join(', ')+'). Waiting for '+(need-group.length)+' more…');
+     return;
+    }
+    this.map=host.map;this.id='m:'+fmt+':c'+this.code.toLowerCase()+host.t.toString(36);
+    this.initMulti(group);return;
+   }
+   const others=list.filter(m=>m.uid!==AUTH.uid);if(!others.length)return;
    const guest=list.filter(m=>!m.host).sort((a,b)=>a.t-b.t)[0];if(!guest)return;
    if(host.uid!==AUTH.uid&&guest.uid!==AUTH.uid){this.status('Room '+this.code+' is already full.');this.cancel(true);return}
    if(host.uid===guest.uid){this.status('You cannot duel yourself. Use a second account.');this.cancel(true);return}
    const o=host.uid===AUTH.uid?guest:host,lo=AUTH.uid<o.uid?AUTH.uid:o.uid,hi=AUTH.uid<o.uid?o.uid:AUTH.uid;
    this.role=host.uid===AUTH.uid?'host':'guest';this.map=host.map;this.id=lo+':'+hi+':c'+this.code.toLowerCase()+host.t.toString(36);this.opp=o;
-  }else{const o=others.find(m=>this.id.includes(m.uid));if(!o)return;this.opp=o}
+  }else if(this.isMulti()){
+   const need=this.mCfg().max,exp=this.expectedUids;
+   const group=exp?list.filter(m=>exp.includes(m.uid)):list.slice(0,need);
+   if(group.length<need){this.status('Connecting '+this.fmt+' players… '+group.length+' / '+need);return}
+   this.initMulti(group.slice(0,need));return;
+  }else{const others=list.filter(m=>m.uid!==AUTH.uid);if(!others.length)return;const o=others.find(m=>this.id.includes(m.uid));if(!o)return;this.opp=o}
   const o=this.opp;o.pri=W(o.pri).slot==='pri'?W(o.pri).id:'ar';o.sec=WEAPONS.some(w=>w.id===o.sec&&w.slot==='sec')?o.sec:'pistol';o.name=String(o.name||'Rival').slice(0,16);o.dev=o.dev==='mobile'?'mobile':'pc';o.skin=typeof o.skin==='string'?o.skin.slice(0,24):'';
   if(!MAPS.some(m=>m.id===this.map))this.map=MAPS[0].id;
   this.status('Opponent found: '+o.name+'. Connecting…');this.connect();
@@ -150,6 +230,7 @@ const DUEL={
  /* say hello until the other side answers (a message sent before they were listening is lost) */
  hello(){const n=this.net;if(!n||n.hiOut)return;n.hiOut=true;const go=()=>{if(this.net!==n||n.hiIn||this.active)return;this.tx({t:'hi',v:1},true);this.later(go,700)};go()},
  tx(m,rel){const n=this.net;if(!n||!n.open)return;
+  if(this.isMulti()&&m&&typeof m==='object'&&!m.from)m=Object.assign({from:AUTH.uid},m);
   if(n.kind==='p2p'){const dc=rel?n.r:(n.u&&n.u.readyState==='open'?n.u:n.r);if(dc&&dc.readyState==='open')try{dc.send(JSON.stringify(m))}catch(e){}}
   else if(this.room){
    /* the server relay limits how many messages each player may send per second; going over makes them queue up
@@ -162,52 +243,91 @@ const DUEL={
   let last=-1;for(let i=q.length-1;i>=0;i--)if(q[i].t==='s'){last=i;break}
   const out=q.filter((x,i)=>x.t!=='s'||i===last);
   this.room.send({type:'broadcast',event:'g',payload:out.length===1?out[0]:{t:'b',m:out}})},
- rx(m){if(!m||typeof m!=='object')return;this.lastRx=performance.now();
+ rx(m){if(!m||typeof m!=='object')return;
+  if(m.t==='b'){if(Array.isArray(m.m))for(const x of m.m.slice(0,40))if(x&&x.t!=='b')this.rx(x);return}
+  if(this.isMulti()&&m.from===AUTH.uid)return;
+  this.lastRx=performance.now();
+  const p=this.isMulti()&&m.from?this.playerByUid(m.from):null;
+  if(p)p.lastRx=this.lastRx;
   switch(m.t){
-   case'b':if(Array.isArray(m.m))for(const x of m.m.slice(0,40))if(x&&x.t!=='b')this.rx(x);break;
-   case'hi':if(!m.a)this.tx({t:'hi',v:1,a:1},true);if(!this.net.hiIn){this.net.hiIn=true;this.startVote()}break;
-   case'v':if(this.voting&&MAPS.some(x=>x.id===m.m)){this.oppVote=m.m;this.renderVote();this.maybeResolve()}break;
+   case'hi':if(!this.isMulti()){if(!m.a)this.tx({t:'hi',v:1,a:1},true);if(!this.net.hiIn){this.net.hiIn=true;this.startVote()}}break;
+   case'v':if(this.voting&&MAPS.some(x=>x.id===m.m)){if(this.isMulti()){if(p)p.vote=m.m}else this.oppVote=m.m;this.renderVote();this.maybeResolve()}break;
    case'mp':if(this.voting&&this.role==='guest'&&MAPS.some(x=>x.id===m.m))this.reveal(m.m);break;
-   case'to':if(this.role==='guest'&&m.r===this.round)this.timeUp(m.w==='draw'?'draw':m.w===this.role);break;
-   case's':this.onState(m);break;
-   case'pi':this.tx({t:'po',n:m.n});break;
-   case'po':if(typeof m.n==='number'){const r=performance.now()-m.n;if(r>=0&&r<5000)this.rtt=this.rtt?this.rtt*.7+r*.3:r}break;
-   case'ld':if(this.opp){for(const k of PICK_SLOTS)if(m[k]&&WEAPONS.some(w=>w.id===m[k]&&w.slot===k))this.opp[k]=m[k]}break;
-   case'lr':if(typeof m.s==='number'){this.oppReadySeq=m.on?m.s:0;if(this.state==='loadout'&&m.s===this.lseq){this.renderLoadoutHint();this.maybeEndLoadout()}}break;
+   case'to':if(this.role==='guest'&&m.r===this.round){if(this.isMulti())this.multiTimeUp(m.w);else this.timeUp(m.w==='draw'?'draw':m.w===this.role)}break;
+   case'rw':if(this.isMulti()&&this.role==='guest'&&m.r===this.round&&this.state==='fight')this.multiRoundOver(m.w,m.why||'');break;
+   case's':this.onState(m,p);break;
+   case'pi':if(!this.isMulti()||m.to===AUTH.uid)this.tx({t:'po',n:m.n,to:m.from});break;
+   case'po':if((!this.isMulti()||m.to===AUTH.uid)&&typeof m.n==='number'){const r=performance.now()-m.n;if(r>=0&&r<5000)this.rtt=this.rtt?this.rtt*.7+r*.3:r}break;
+   case'ld':{const tgt=this.isMulti()?p:this.opp;if(tgt)for(const k of PICK_SLOTS)if(m[k]&&WEAPONS.some(w=>w.id===m[k]&&w.slot===k))tgt[k]=m[k]}break;
+   case'lr':if(typeof m.s==='number'){if(this.isMulti()){if(p)p.readySeq=m.on?m.s:0}else this.oppReadySeq=m.on?m.s:0;if(this.state==='loadout'&&m.s===this.lseq){this.renderLoadoutHint();this.maybeEndLoadout()}}break;
    case'pt':if(this.role==='guest'&&this.state==='loadout'&&m.s===this.lseq&&typeof m.ms==='number')this.pickEnd=performance.now()+Math.max(0,m.ms-(this.rtt||0)/2);break;
    case'lg':if(this.role==='guest'){if(this.state==='loadout'||this.state==='round')this.finishLoadout(m.s);else if(MODE.cur==='load'&&m.s===1)this.lgPending=1}break;
-   case'f':this.remoteShot(m);break;
+   case'f':this.remoteShot(m,p);break;
    case'p':this.remoteProj(m);break;
-   case'h':this.inHit(m);break;
-   case'k':if(m.r===this.round&&this.state==='fight')this.roundOver(true,!!m.hd);break;
-   case'q':this.oppLeft();break;
+   case'h':this.inHit(m,p);break;
+   case'k':if(m.r===this.round&&this.state==='fight'){if(this.isMulti())this.onMultiKill(p,m);else this.roundOver(true,!!m.hd)}break;
+   case'q':if(this.isMulti()){if(p)this.peerLeft(p.uid)}else this.oppLeft();break;
   }},
 
  /* ---------- match ---------- */
- /* ---------- map vote: 4 maps, both vote, different picks = 50/50 ---------- */
+ /* ---------- map vote: 4 maps, all players vote, ties = coin flip ---------- */
+ sideClass(p){if(!this.isMulti())return p&&p.uid===AUTH.uid?'me':'op';if(this.mCfg().ffa)return p.uid===AUTH.uid?'me':(p.team===(this.myTeam+1)%3?'op':'p3');return p.team===this.myTeam?'me':'op'},
+ renderSidesHtml(idA,idB){
+  if(!this.isMulti()){$(idA).innerHTML=chip(AUTH.name,MY_DEV(),'me');$(idB).innerHTML=chip(this.opp.name,this.opp.dev,'op');return}
+  if(this.mCfg().ffa){
+   const meP=this.playerByUid(AUTH.uid),others=this.players.filter(p=>p.uid!==AUTH.uid);
+   $(idA).innerHTML=chip(meP.name,meP.dev,'me');
+   $(idB).innerHTML='<div class="vteam">'+others.map(p=>chip(p.name,p.dev,this.sideClass(p))).join('')+'</div>';
+   return;
+  }
+  const mine=this.players.filter(p=>p.team===this.myTeam),theirs=this.players.filter(p=>p.team!==this.myTeam);
+  $(idA).innerHTML='<div class="vteam">'+mine.map(p=>chip(p.name,p.dev,'me')).join('')+'</div>';
+  $(idB).innerHTML='<div class="vteam">'+theirs.map(p=>chip(p.name,p.dev,'op')).join('')+'</div>';
+ },
  startVote(){
   if(this.voting||this.active)return;this.voting=true;this.myVote=null;this.oppVote=null;this.resolved=false;this.lastRx=performance.now();
+  if(this.isMulti())for(const p of this.players)p.vote=null;
   this.searching(false);this.status('');$('dRoom').textContent='';
   clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs());
   try{document.exitPointerLock()}catch(e){}
   this.voteEnd=performance.now()+DUEL_VOTE_TIME*1000;MODE.cur='dvote';show('dvote');$('dvote').classList.remove('rolling');
-  $('vMe').innerHTML=chip(AUTH.name,MY_DEV(),'me');$('vOp').innerHTML=chip(this.opp.name,this.opp.dev,'op');
+  this.renderSidesHtml('vMe','vOp');
   $('vMaps').innerHTML=MAPS.map(m=>{const c=x=>'#'+x.toString(16).padStart(6,'0');return '<button class="vmap" data-m="'+m.id+'" style="--sky:'+c(m.sky)+';--gr:'+c(m.ground)+'"><span class="vimg" style="background-image:url(images/maps/'+m.id+'.jpg)"></span><span class="vart"></span><b>'+esc(m.name)+'</b><small>'+esc(m.side)+'</small><span class="vv"></span></button>'}).join('');
   this.renderVote();SFX.wave();
   const t=()=>{if(!this.voting||this.resolved)return;const left=Math.max(0,Math.ceil((this.voteEnd-performance.now())/1000));$('vTime').textContent=left;
    $('vBar').style.width=Math.max(0,(this.voteEnd-performance.now())/(DUEL_VOTE_TIME*10))+'%';
    if(left<=0){if(this.role==='host')this.resolveVote();else this.later(()=>{if(this.voting&&!this.resolved)this.voteAbort('Could not agree on a map. Try again.')},8000);return}this.later(t,200)};t();
  },
- vote(id){if(!this.voting||this.resolved||!MAPS.some(m=>m.id===id))return;this.myVote=id;this.tx({t:'v',m:id},true);this.renderVote();this.maybeResolve()},
- renderVote(){document.querySelectorAll('#vMaps .vmap').forEach(b=>{const id=b.dataset.m,me=this.myVote===id,op=this.oppVote===id;b.classList.toggle('mine',me);b.classList.toggle('theirs',op);
-  b.querySelector('.vv').innerHTML=(me?'<i class="vme">'+esc(initial(AUTH.name))+'</i>':'')+(op?'<i class="vop">'+esc(initial(this.opp.name))+'</i>':'')});
+ vote(id){if(!this.voting||this.resolved||!MAPS.some(m=>m.id===id))return;this.myVote=id;if(this.isMulti()){const mp=this.playerByUid(AUTH.uid);if(mp)mp.vote=id}this.tx({t:'v',m:id},true);this.renderVote();this.maybeResolve()},
+ renderVote(){
+  if(this.isMulti()){
+   const active=this.players.filter(p=>!p.left),voted=active.filter(p=>p.vote).length;
+   document.querySelectorAll('#vMaps .vmap').forEach(b=>{const id=b.dataset.m,vs=active.filter(p=>p.vote===id);
+    b.classList.toggle('mine',this.myVote===id);b.classList.toggle('theirs',vs.some(p=>p.uid!==AUTH.uid));
+    b.querySelector('.vv').innerHTML=vs.map(p=>'<i class="v'+this.sideClass(p)+'">'+esc(initial(p.name))+'</i>').join('')});
+   $('vHint').textContent=voted>=active.length?'All '+active.length+' voted':(this.myVote?'Waiting for others ('+voted+'/'+active.length+' voted)…':'Tap a map to vote ('+voted+'/'+active.length+')');
+   return;
+  }
+  document.querySelectorAll('#vMaps .vmap').forEach(b=>{const id=b.dataset.m,me=this.myVote===id,op=this.oppVote===id;b.classList.toggle('mine',me);b.classList.toggle('theirs',op);
+   b.querySelector('.vv').innerHTML=(me?'<i class="vme">'+esc(initial(AUTH.name))+'</i>':'')+(op?'<i class="vop">'+esc(initial(this.opp.name))+'</i>':'')});
   $('vHint').textContent=this.myVote?(this.oppVote?'Both voted':'Waiting for '+this.opp.name+'…'):'Tap a map to vote'},
- maybeResolve(){if(this.role==='host'&&this.myVote&&this.oppVote&&!this.resolved)this.later(()=>this.resolveVote(),600)},
- resolveVote(){if(this.resolved||!this.voting)return;const a=this.myVote,b=this.oppVote;
-  const pick=a&&b?(a===b?a:(Math.random()<.5?a:b)):(a||b||pick0());function pick0(){return MAPS[Math.floor(Math.random()*MAPS.length)].id}
+ maybeResolve(){
+  if(this.role!=='host'||this.resolved)return;
+  if(this.isMulti()){const active=this.players.filter(p=>!p.left);if(active.length&&active.every(p=>p.vote))this.later(()=>this.resolveVote(),600);return}
+  if(this.myVote&&this.oppVote)this.later(()=>this.resolveVote(),600)},
+ resolveVote(){if(this.resolved||!this.voting)return;
+  const pick0=()=>MAPS[Math.floor(Math.random()*MAPS.length)].id;
+  if(this.isMulti()){
+   const cnt={};for(const p of this.players)if(!p.left&&p.vote)cnt[p.vote]=(cnt[p.vote]||0)+1;
+   let best=0,top=[];for(const k in cnt){if(cnt[k]>best){best=cnt[k];top=[k]}else if(cnt[k]===best)top.push(k)}
+   const pick=top.length?top[Math.floor(Math.random()*top.length)]:pick0();
+   this.tx({t:'mp',m:pick},true);this.reveal(pick);return;
+  }
+  const a=this.myVote,b=this.oppVote;
+  const pick=a&&b?(a===b?a:(Math.random()<.5?a:b)):(a||b||pick0());
   this.tx({t:'mp',m:pick},true);this.reveal(pick)},
  reveal(pick){if(this.resolved)return;this.resolved=true;this.map=pick;const a=this.myVote,b=this.oppVote,cards=[...document.querySelectorAll('#vMaps .vmap')];
-  const two=a&&b&&a!==b?[a,b]:null;$('vTime').textContent='';$('vBar').style.width='0%';
+  const two=!this.isMulti()&&a&&b&&a!==b?[a,b]:null;$('vTime').textContent='';$('vBar').style.width='0%';
   const land=()=>{cards.forEach(c=>c.classList.toggle('won',c.dataset.m===pick));cards.forEach(c=>c.classList.remove('spin'));const m=MAPS.find(x=>x.id===pick);$('vHint').textContent=m.name+(two?' wins the coin flip':'');SFX.kill();
    this.later(()=>{this.voting=false;this.begin()},1500)};
   if(!two){land();return}
@@ -215,54 +335,91 @@ const DUEL={
   const spin=()=>{const cur=two[i%2];cards.forEach(c=>c.classList.toggle('spin',c.dataset.m===cur));SFX.click();i++;if(i<steps)this.later(spin,80+i*14);else{const cur2=two[(i-1)%2];if(cur2!==pick)cards.forEach(c=>c.classList.toggle('spin',c.dataset.m===pick));land()}};spin()},
  voteAbort(msg){this.voting=false;this.tx({t:'q'},true);clearInterval(this.sendIv);this.sendIv=null;this.cleanup();this.searching(false);this.open();this.status(msg)},
  begin(){
-  if(this.active)return;const m=MAPS.find(x=>x.id===this.map),o=this.opp;this.active=true;this.round=0;this.my=0;this.their=0;this.reported=false;this.lastRx=performance.now();
-  this.lseq=1;this.lgPending=0;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lastBanner='';this.lgSent=false;
+  if(this.active)return;const m=MAPS.find(x=>x.id===this.map),o=this.opp,cfg=this.mCfg();this.active=true;this.round=0;this.my=0;this.their=0;this.reported=false;this.lastRx=performance.now();
+  this.lseq=1;this.lgPending=0;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lastBanner='';this.lgSent=false;this.dead=false;
   this.searching(false);this.status('');$('dRoom').textContent='';
   loadout=Object.assign({},loadout,this.myLoadout());for(const k of PICK_SLOTS)this.me[k]=loadout[k];
-  AUTH.sb.rpc('duel_open',{p_duel:this.id,p_opp:o.uid}).then(r=>{if(r&&r.error)console.warn('duel_open',r.error.message)},()=>{});
+  if(!this.isMulti()&&o)AUTH.sb.rpc('duel_open',{p_duel:this.id,p_opp:o.uid}).then(r=>{if(r&&r.error)console.warn('duel_open',r.error.message)},()=>{});
   clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs());
   document.body.classList.add('induel');
-  loading(m.name,'Duel vs '+o.name+' · first to '+DUEL_TO,['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','You get '+DUEL_LOADOUT_TIME+' seconds to pick your 4 weapons. Between rounds, press M to change them.'],1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
+  const sub=this.isMulti()?cfg.label+' · first to '+DUEL_TO:'Duel vs '+o.name+' · first to '+DUEL_TO;
+  const tips=this.isMulti()?(cfg.ffa?['1v1v1 Free-For-All: last player standing wins the round. First to '+DUEL_TO+' wins!','Each player starts in a protected corner with jump stairs nearby.','Pick all 4 weapons at match start. Press M between rounds to swap.']:[cfg.label+': eliminate the enemy team to win each round. Friendly fire is off!','Stick with your team or flank from the corner jump stairs.','Pick all 4 weapons at match start. Press M between rounds to swap.']):['Duel: first to '+DUEL_TO+' kills wins.','You start in opposite corners, each behind a wall. Step out when the countdown ends.','You get '+DUEL_LOADOUT_TIME+' seconds to pick your 4 weapons. Between rounds, press M to change them.'];
+  loading(m.name,sub,tips,1400,()=>{clearActors();buildMap(m);this.makeSpawns();applyQuality()},()=>{
    MATCH.mode='duel';MATCH.map=m;MATCH.state='duel';MATCH.score=0;MATCH.cash=0;MATCH.kills=0;MATCH.dmg=0;
    STRIKE.cd=0;if(STRIKE.active){scene.remove(STRIKE.active.g);STRIKE.active=null}bossSig='';$('boss').innerHTML='';
-   this.makeRival();
+   if(this.isMulti()){this.rivals={};for(const p of this.players)if(p.uid!==AUTH.uid){const e=this.makeRival(p);p.rival=e;this.rivals[p.uid]=e}this.rival=this.opp&&this.opp.rival||null}
+   else this.makeRival();
    if(this.lgPending===1){this.lgPending=0;MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();this.startRound()}
    else{this.state='round';this.openLoadout(1)}
   });
  },
- /* spawns: the two players start in opposite corners of the map, each behind a tall wall that faces the other
-    corner, so nobody can shoot the moment the countdown ends. Both browsers work this out the same way. */
+ /* spawns: opposite corners for 1v1/2v2/3v3 (teammates spread behind their corner wall), or 3 corners for 1v1v1 */
  CORNER:{torkham:[12,57]},
- makeSpawns(){const m=MAP,c=this.CORNER[m.id]||[m.bx-5,m.bz-5],sp={};
-  for(const[role,s]of[['host',-1],['guest',1]]){
-   let[x,z]=freeSpot(s*c[0],s*c[1],0,2.4);
-   /* the wall: 7.5 m long, 2.8 m tall, 3 m in front (towards the middle), reaching further towards the inside of the map */
-   const wz=z-s*3,wx=x-s*2;
-   solidBox(wx,0,wz,7.5,2.8,.5,0xb9b3a6).userData.kind='concrete';
-   deco(BOXG,0x8f8a80,wx,.25,wz,7.7,.5,1.1);deco(BOXG,0xa39d92,wx,2.86,wz,7.6,.14,.6);
-   for(const k of[-1,1])deco(BOXG,0x9a948a,wx+k*3.2,1.4,wz-s*.32,.3,2.7,.16);
-   solidBox(wx-s*4.1,0,wz-s*.1,1.1,1.05,1.1,0x7b6a4e);
-   /* big jump-off stairs right beside each player's spawn corner */
-   const dir=s<0?'z+':'z-';
-   let stX=Math.max(-m.bx+2.4,Math.min(m.bx-2.4,wx-s*6.2)),stZ=Math.max(-m.bz+2.4,Math.min(m.bz-2.4,z-s*2.2));
-   for(const[ox,oz]of[[wx-s*6.2,z-s*2.2],[wx-s*9.2,z-s*2.2],[wx-s*3.5,z-s*5.5],[x-s*6,z-s*6.5]]){
-    const cx=Math.max(-m.bx+2.4,Math.min(m.bx-2.4,ox)),cz=Math.max(-m.bz+2.4,Math.min(m.bz-2.4,oz));
-    if(!inSolid(cx,cz-s*3.5,2.2,4.5)&&!inSolid(cx,cz-s*7,2.2,4.5)){stX=cx;stZ=cz;break}}
-   jumpStairs(stX,stZ,dir,3.6,3.0);
-   sp[role]=pBlocked(x,z,0,2.4)?freeSpot(x,z,0,2.4):[x,z]}
+ buildCorner(sx,sz,s){
+  const m=MAP,c=this.CORNER[m.id]||[m.bx-5,m.bz-5];
+  let[x,z]=freeSpot(sx*c[0],sz*c[1],0,2.4);
+  const wz=z-sz*3,wx=x-sx*2;
+  solidBox(wx,0,wz,7.5,2.8,.5,0xb9b3a6).userData.kind='concrete';
+  deco(BOXG,0x8f8a80,wx,.25,wz,7.7,.5,1.1);deco(BOXG,0xa39d92,wx,2.86,wz,7.6,.14,.6);
+  for(const k of[-1,1])deco(BOXG,0x9a948a,wx+k*3.2,1.4,wz-sz*.32,.3,2.7,.16);
+  solidBox(wx-sx*4.1,0,wz-sz*.1,1.1,1.05,1.1,0x7b6a4e);
+  const dir=sz<0?'z+':'z-';
+  let stX=Math.max(-m.bx+2.4,Math.min(m.bx-2.4,wx-sx*6.2)),stZ=Math.max(-m.bz+2.4,Math.min(m.bz-2.4,z-sz*2.2));
+  for(const[ox,oz]of[[wx-sx*6.2,z-sz*2.2],[wx-sx*9.2,z-sz*2.2],[wx-sx*3.5,z-sz*5.5],[x-sx*6,z-sz*6.5]]){
+   const cx=Math.max(-m.bx+2.4,Math.min(m.bx-2.4,ox)),cz=Math.max(-m.bz+2.4,Math.min(m.bz-2.4,oz));
+   if(!inSolid(cx,cz-sz*3.5,2.2,4.5)&&!inSolid(cx,cz-sz*7,2.2,4.5)){stX=cx;stZ=cz;break}}
+  jumpStairs(stX,stZ,dir,3.6,3.0);
+  return pBlocked(x,z,0,2.4)?freeSpot(x,z,0,2.4):[x,z];
+ },
+ makeSpawns(){const m=MAP,sp={};
+  if(this.isMulti()&&this.mCfg().ffa){
+   sp.t0=this.buildCorner(-1,-1,-1);
+   sp.t1=this.buildCorner(1,1,1);
+   sp.t2=this.buildCorner(-1,1,1);
+  }else{
+   sp.host=this.buildCorner(-1,-1,-1);
+   sp.guest=this.buildCorner(1,1,1);
+   if(this.isMulti()){
+    /* spread teammates cleanly behind each team's corner wall */
+    for(const[k,base,sgn]of[['t0',sp.host,-1],['t1',sp.guest,1]]){
+     const n=this.mCfg().perTeam,offs=n===2?[-1.4,1.4]:[-2.4,0,2.4];
+     sp[k]=offs.map(dx=>{const tx=clamp(base[0]+dx,-m.bx+2,m.bx-2),tz=base[1];return pBlocked(tx,tz,0,2.4)?freeSpot(tx,tz,0,2.4):[tx,tz]});
+    }
+   }
+  }
   this.sp=sp;this.spMap=m.id},
  spawnFor(role){if(!this.sp||this.spMap!==MAP.id)this.makeSpawns();return this.sp[role]},
+ spawnForPlayer(p){
+  if(!this.sp||this.spMap!==MAP.id)this.makeSpawns();
+  if(this.mCfg().ffa)return this.sp['t'+p.team]||this.sp.t0;
+  const list=this.players.filter(x=>x.team===p.team),slot=Math.max(0,list.indexOf(p));
+  const arr=this.sp['t'+p.team];return(arr&&arr[slot])||(p.team===0?this.sp.host:this.sp.guest);
+ },
  startRound(cdSec){
   for(const p of PPROJ)scene.remove(p.g);PPROJ.length=0;
   for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
   for(const f of FIRES)disposeFire(f);FIRES.length=0;
-  this.round++;const[x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
+  this.round++;this.dead=false;this.lastAttacker=null;this.accs={};
+  let x,z,faceNorth;
+  if(this.isMulti()){
+   const meP=this.playerByUid(AUTH.uid);
+   [x,z]=this.spawnForPlayer(meP);faceNorth=z<0;
+   resetPlayer(x,z,faceNorth);this.lockAt=[x,z];
+   for(const p of this.players){p.alive=!p.left;p.hp=p.left?0:150;p.sbuf=[];p.predKill=0;p.hitT=0;
+    if(p.rival){const r=p.rival;r.alive=!p.left;r.g.visible=!p.left;r.burn=0;r.inFireT=0;r.fireTick=0;r.burnTick=0;r.hp=150;const[ox,oz]=this.spawnForPlayer(p);r.g.position.set(ox,0,oz);r.tgt=null}}
+  }else{
+   [x,z]=this.spawnFor(this.role);resetPlayer(x,z,this.role==='host');this.lockAt=[x,z];
+   const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.inFireT=0;r.fireTick=0;r.burnTick=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
+  }
   this.state='count';this.acc=null;this.bucket=170;this.sbuf=[];this.predKill=0;this.hitT=0;mouseL=mouseR=false;P.adsK=0;$('scope').classList.remove('on');
   this.sendLoadout();hudHp();hudAmmo();this.hud();
-  const r=this.rival;if(r){r.alive=true;r.g.visible=true;r.burn=0;r.inFireT=0;r.fireTick=0;r.burnTick=0;r.hp=150;const[ox,oz]=this.spawnFor(this.role==='host'?'guest':'host');r.g.position.set(ox,0,oz);r.tgt=null}
-  const mp=this.my===DUEL_TO-1||this.their===DUEL_TO-1,sd=this.my===DUEL_TO-1&&this.their===DUEL_TO-1;
-  if(window.SKY_FX&&MAP)SKY_FX.forDuel(this.my,this.their,DUEL_TO,MAP.id);
-  bigMsg(sd?'Sudden Death':mp?'Match Point':'Round '+this.round,'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO);SFX.wave();
+  /* dynamic sky: Match Point (red) & Sudden Death (black-red pitch) */
+  let sA=this.my,sB=this.their;
+  if(this.isMulti()&&this.mCfg().ffa){const sc=this.scores.slice().sort((a,b)=>b-a);sA=sc[0]||0;sB=sc[1]||0}
+  const mp=sA===DUEL_TO-1||sB===DUEL_TO-1,sd=sA===DUEL_TO-1&&sB===DUEL_TO-1;
+  if(window.SKY_FX&&MAP)SKY_FX.forDuel(sA,sB,DUEL_TO,MAP.id);
+  const sub=this.isMulti()?(this.mCfg().ffa?this.players.map((p,i)=>p.name+' '+(this.scores[i]||0)).join(' · '):'Your Team '+this.my+' · Enemy Team '+this.their+' · first to '+DUEL_TO):'You '+this.my+' · '+this.opp.name+' '+this.their+' · first to '+DUEL_TO;
+  bigMsg(sd?'Sudden Death':mp?'Match Point':'Round '+this.round,sub);SFX.wave();
   /* round 1 follows the weapon pick screen: short 3 s countdown. Every later round: 7.5 s, and M opens the weapon menu */
   const dur=cdSec||DUEL_COUNT,canSwap=dur>DUEL_COUNT,end=performance.now()+dur*1000,seq=this.round;
   this.countEnd=end;this.canSwap=canSwap;document.body.classList.toggle('dswap',canSwap);
@@ -279,6 +436,44 @@ const DUEL={
    this.state='fight';this.lockAt=null;this.roundEnd=performance.now()+DUEL_ROUND_TIME*1000;this.toSent=false;feed('Fight!');SFX.siren();this.hud()};
   tick();
  },
+ onMultiKill(p,m){
+  if(!p||!p.alive)return;
+  p.alive=false;p.hp=0;
+  if(p.rival){spark(p.rival.g.position.clone().setY(1.2),0x50e0ff,8);p.rival.alive=false;p.rival.g.visible=false;p.rival.hp=0}
+  const killer=m.killer?this.playerByUid(m.killer):null;
+  if(m.killer===AUTH.uid){MATCH.kills++;if(p.predKill!==this.round){SFX.kill();hitmark(!!m.hd,true)}}
+  feed((killer?killer.name:'Someone')+' eliminated '+p.name+(m.hd?' (HS)':''));
+  this.hud();
+  if(this.role==='host')this.checkMultiRoundEnd();
+ },
+ checkMultiRoundEnd(){
+  if(this.state!=='fight'||!this.isMulti())return;
+  const aliveTeams=new Set();
+  for(const p of this.players)if(p.alive&&!p.left)aliveTeams.add(p.team);
+  if(aliveTeams.size<=1){
+   const w=aliveTeams.size===1?[...aliveTeams][0]:-1;
+   this.tx({t:'rw',r:this.round,w,why:''},true);
+   this.multiRoundOver(w,'');
+  }
+ },
+ multiRoundOver(winTeam,why){
+  if(this.state!=='fight')return;
+  this.state='round';this.dead=false;const tm=why==='time'?'Time up · ':'';
+  if(winTeam==='draw'||winTeam<0){
+   bigMsg('Time up · draw','No point this round');this.hud();this.queueLoadout('Round '+this.round+' · Draw',true);return;
+  }
+  this.scores[winTeam]=(this.scores[winTeam]||0)+1;
+  const iWon=winTeam===this.myTeam;
+  if(!this.mCfg().ffa){this.my=this.scores[this.myTeam]||0;this.their=this.scores[1-this.myTeam]||0}
+  else{this.my=this.scores[this.myTeam]||0;this.their=Math.max(...this.scores.filter((_,i)=>i!==this.myTeam))}
+  const wName=this.mCfg().ffa?(iWon?'You':(this.players[winTeam]?this.players[winTeam].name:'Player '+(winTeam+1))):(iWon?'Your Team':'Enemy Team');
+  const sub=this.mCfg().ffa?this.players.map((p,i)=>p.name+' '+(this.scores[i]||0)).join(' · '):'Your Team '+this.my+' · Enemy Team '+this.their;
+  SFX.wave();bigMsg(tm+wName+' took the round',sub);
+  this.hud();
+  if(this.scores[winTeam]>=DUEL_TO){this.later(()=>this.finish(iWon,'',winTeam),1600);return}
+  this.queueLoadout(tm+wName+' took Round '+this.round,false);
+ },
+ multiTimeUp(w){if(this.state!=='fight')return;this.multiRoundOver(w,'time')},
  roundOver(iWon,head,why){
   if(this.state!=='fight')return;this.state='round';const tm=why==='time'?'Time up · ':'';let banner='';
   if(iWon){this.my++;if(!tm){MATCH.kills++;if(this.predKill!==this.round){SFX.kill();hitmark(!!head,true)}const r=this.rival;if(r){spark(r.g.position.clone().setY(1.2),0x50e0ff,8);r.alive=false;r.g.visible=false;r.hp=0}}else SFX.wave();
@@ -336,8 +531,7 @@ const DUEL={
   this.maybeEndLoadout();
  },
  fillPickHead(title,res){
-  $('dpMe').innerHTML=chip(AUTH.name,MY_DEV(),'me');
-  $('dpOp').innerHTML=chip(this.opp.name,this.opp.dev,'op');
+  this.renderSidesHtml('dpMe','dpOp');
   $('dpMyN').textContent=this.my;$('dpOpN').textContent=this.their;
   $('dpRes').textContent=res||'';$('dpTitle').textContent=title;
  },
@@ -370,9 +564,15 @@ const DUEL={
   this.renderLoadoutHint();
  },
  renderLoadoutHint(){
-  const opR=this.oppReadySeq===this.lseq,opN=this.opp?this.opp.name:'Opponent',slot=this.pickSlot||'pri';
+  const slot=this.pickSlot||'pri';
   const base=this.pickMsg||('Pick your '+PICK_NAMES[slot]+(slot==='pri'?' (or unlock a locked one with cash)':''));
   if(this.pickMode==='menu'){$('dpHint').textContent=this.pickMsg||(SETTINGS.touch?'Tap a slot to change it. Tap Done':'Pick a slot to change it. Press M')+' to go back. Not changing keeps your weapons.';return}
+  if(this.isMulti()){
+   const active=this.players.filter(p=>!p.left),readyN=active.filter(p=>p.uid===AUTH.uid?this.myReady:p.readySeq===this.lseq).length;
+   $('dpHint').textContent=this.myReady?(readyN>=active.length?'All ready · starting…':'Ready · '+readyN+'/'+active.length+' players ready…'):(readyN>0?readyN+'/'+active.length+' ready · '+base:base);
+   return;
+  }
+  const opR=this.oppReadySeq===this.lseq,opN=this.opp?this.opp.name:'Opponent';
   $('dpHint').textContent=this.myReady?(opR?'Both ready · starting…':'Ready · waiting for '+opN+'…'):(opR?opN+' is ready · '+base:base);
  },
  setPickSlot(slot){
@@ -422,9 +622,9 @@ const DUEL={
  sendLoadout(){this.tx({t:'ld',pri:loadout.pri,sec:loadout.sec,mel:loadout.mel,utl:loadout.utl},true)},
  /* both ready: the clock drops to 2 s (never adds time) */
  maybeEndLoadout(){
-  if(this.state==='loadout'&&this.myReady&&this.oppReadySeq===this.lseq){
-   const t=performance.now()+DUEL_READY_TIME*1000;if(this.pickEnd>t)this.pickEnd=t;this.renderLoadoutHint();
-  }
+  if(this.state!=='loadout'||!this.myReady)return;
+  const allReady=this.isMulti()?this.players.filter(p=>!p.left).every(p=>p.uid===AUTH.uid?this.myReady:p.readySeq===this.lseq):(this.oppReadySeq===this.lseq);
+  if(allReady){const t=performance.now()+DUEL_READY_TIME*1000;if(this.pickEnd>t)this.pickEnd=t;this.renderLoadoutHint()}
  },
  endLoadout(seq){
   if(this.lgSent||this.lseq!==seq)return;
@@ -465,15 +665,66 @@ const DUEL={
   MODE.cur='play';show('hud');if(!SETTINGS.touch){if(!auto)tryLock();else if(!locked)feed('Click to aim')}
  },
  checkClock(){if(this.state!=='fight'||this.role!=='host'||this.toSent||performance.now()<this.roundEnd)return;this.toSent=true;
+  if(this.isMulti()){
+   const cfg=this.mCfg(),sums={};
+   for(const p of this.players){if(p.left)continue;const hp=p.uid===AUTH.uid?(this.dead?0:Math.ceil(P.hp)):(p.alive?Math.ceil(p.hp||0):0);
+    if(!sums[p.team])sums[p.team]={alive:0,hp:0};if(hp>0){sums[p.team].alive++;sums[p.team].hp+=hp}}
+   let bestT='draw',bestA=-1,bestH=-1,tie=false;
+   for(const k in sums){const t=+k,s=sums[k];if(s.alive>bestA||(s.alive===bestA&&s.hp>bestH)){bestT=t;bestA=s.alive;bestH=s.hp;tie=false}else if(s.alive===bestA&&s.hp===bestH)tie=true}
+   const w=tie?'draw':bestT;
+   this.tx({t:'to',r:this.round,w},true);this.multiTimeUp(w);return;
+  }
   const mine=Math.ceil(P.hp),theirs=this.rival?Math.ceil(this.rival.hp):150,w=mine===theirs?'draw':mine>theirs?'host':'guest';
   this.tx({t:'to',r:this.round,w},true);this.timeUp(w==='draw'?'draw':w==='host')},
- iDied(head){if(this.state!=='fight')return;this.tx({t:'k',r:this.round,hd:head?1:0},true);this.roundOver(false)},
- finish(won,why){
-  if(this.state==='done')return;this.state='done';clearInterval(this.sendIv);this.report(won?'win':'loss');
-  this.tx({t:'q'},true);const o=this.opp?this.opp.name:'Rival',sc=this.my+' to '+this.their;
-  const msg=why==='left'?o+' left the duel. You win '+sc+'.':(won?'You beat '+o+' '+sc+'.':o+' won '+this.their+' to '+this.my+'.')+' Duel results show on the Duels tab of the leaderboard.';
-  const res='<div class="dres">'+chip(AUTH.name,MY_DEV(),'me')+'<b>'+this.my+'</b><span>-</span><b>'+this.their+'</b>'+chip(o,this.opp?this.opp.dev:'pc','op')+'</div>';
+ iDied(head){if(this.state!=='fight'||this.dead)return;
+  if(this.isMulti()){
+   this.dead=true;this.lockAt=[P.pos.x,P.pos.z];
+   const meP=this.playerByUid(AUTH.uid);if(meP){meP.alive=false;meP.hp=0}
+   for(const k in VM)VM[k].visible=false;
+   this.tx({t:'k',r:this.round,killer:this.lastAttacker||'',hd:head?1:0},true);
+   bigMsg('Eliminated','Waiting for round to finish…');this.hud();
+   if(this.role==='host')this.checkMultiRoundEnd();
+   return;
+  }
+  this.tx({t:'k',r:this.round,hd:head?1:0},true);this.roundOver(false)},
+ finish(won,why,winTeam){
+  if(this.state==='done')return;this.state='done';clearInterval(this.sendIv);
+  if(!this.isMulti())this.report(won?'win':'loss');
+  this.tx({t:'q'},true);
+  let msg,res;
+  if(this.isMulti()){
+   const cfg=this.mCfg();
+   if(cfg.ffa){
+    const wP=this.players[winTeam];
+    msg=why==='left'?'Other players left the '+cfg.label+' match. You win!':(won?'You won the '+cfg.label+' Free-For-All!':(wP?wP.name:'A rival')+' won the '+cfg.label+' Free-For-All.');
+    res='<div class="dres multi">'+this.players.map((p,i)=>'<div class="dres-row'+(i===winTeam?' win':'')+'">'+chip(p.name,p.dev,this.sideClass(p))+'<b>'+(this.scores[i]||0)+'</b></div>').join('')+'</div>';
+   }else{
+    const sc=this.my+' to '+this.their;
+    msg=why==='left'?'Enemy team left the '+cfg.label+' match. Your team wins '+sc+'!':(won?'Your team won '+cfg.label+' ('+sc+')!':'Enemy team won '+cfg.label+' ('+this.their+' to '+this.my+').');
+    const mine=this.players.filter(p=>p.team===this.myTeam),theirs=this.players.filter(p=>p.team!==this.myTeam);
+    res='<div class="dres multi"><div class="dres-row'+(won?' win':'')+'">'+mine.map(p=>chip(p.name,p.dev,'me')).join('')+'<b>'+this.my+'</b></div><span>-</span><div class="dres-row'+(!won?' win':'')+'"><b>'+this.their+'</b>'+theirs.map(p=>chip(p.name,p.dev,'op')).join('')+'</div></div>';
+   }
+  }else{
+   const o=this.opp?this.opp.name:'Rival',sc=this.my+' to '+this.their;
+   msg=why==='left'?o+' left the duel. You win '+sc+'.':(won?'You beat '+o+' '+sc+'.':o+' won '+this.their+' to '+this.my+'.')+' Duel results show on the Duels tab of the leaderboard.';
+   res='<div class="dres">'+chip(AUTH.name,MY_DEV(),'me')+'<b>'+this.my+'</b><span>-</span><b>'+this.their+'</b>'+chip(o,this.opp?this.opp.dev:'pc','op')+'</div>';
+  }
   this.later(()=>{this.teardown();endScreen(won?'Victory':'Defeat',msg,'Duel again',false);$('oDuel').innerHTML=res;$('oDuel').hidden=false;$('over').classList.toggle('dwin',won);$('over').classList.toggle('dlose',!won);DUEL.lastEnded=true},why==='left'?200:400);
+ },
+ peerLeft(uid){
+  const p=this.playerByUid(uid);if(!p||p.left)return;p.left=true;p.alive=false;p.hp=0;
+  if(p.rival){p.rival.alive=false;scene.remove(p.rival.g);const i=ENEMIES.indexOf(p.rival);if(i>=0)ENEMIES.splice(i,1);delete this.rivals[uid];p.rival=null;rebuildTargets()}
+  if(this.voting){this.voteAbort(p.name+' left before the match started.');return}
+  if(!this.active||this.state==='done')return;
+  feed(p.name+' left the match');
+  /* if host left, lowest remaining UID takes over host duties seamlessly */
+  const rem=this.players.filter(x=>!x.left);
+  if(rem.length&&rem[0].uid===AUTH.uid)this.role='host';
+  const teamsLeft=new Set(rem.map(x=>x.team));
+  if(teamsLeft.size<=1){this.finish(teamsLeft.has(this.myTeam),'left',this.myTeam);return}
+  this.hud();
+  if(this.state==='fight'&&this.role==='host')this.checkMultiRoundEnd();
+  if(this.state==='loadout')this.maybeEndLoadout();
  },
  oppLeftSoon(){this.later(()=>{if(this.active&&this.state!=='done'&&performance.now()-this.lastRx>4000)this.oppLeft()},4500)},
  oppLeft(){if(this.voting){this.voteAbort((this.opp?this.opp.name:'Your opponent')+' left before the match started.');return}if(!this.active||this.state==='done'||this.my>=DUEL_TO||this.their>=DUEL_TO)return;this.finish(true,'left')},
@@ -488,45 +739,66 @@ const DUEL={
    fetch(SUPABASE_URL+'/rest/v1/rpc/record_duel',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({p_duel:this.id,p_result:'loss',p_my:this.my,p_their:this.their})})}catch(e){}},
  teardown(){this.active=false;clearInterval(this.sendIv);this.sendIv=null;for(const t of this.timers)clearTimeout(t);this.timers=[];
   if(this.net&&this.net.pc)try{this.net.pc.close()}catch(e){}this.net=null;this.closeRoom();this.leaveLobby();
-  if(this.rival){this.rival.alive=false;scene.remove(this.rival.g);const i=ENEMIES.indexOf(this.rival);if(i>=0)ENEMIES.splice(i,1);this.rival=null;rebuildTargets()}
+  for(const k in this.rivals){const r=this.rivals[k];if(r){r.alive=false;scene.remove(r.g);const i=ENEMIES.indexOf(r);if(i>=0)ENEMIES.splice(i,1)}}
+  this.rivals={};this.players=[];this.accs={};this.dead=false;this.lastAttacker=null;this.expectedUids=null;
+  if(this.rival){this.rival.alive=false;scene.remove(this.rival.g);const i=ENEMIES.indexOf(this.rival);if(i>=0)ENEMIES.splice(i,1);this.rival=null}
+  rebuildTargets();
   for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
   for(const f of FIRES)disposeFire(f);FIRES.length=0;
+  const db=$('dbar');if(db){db.classList.remove('ffa');db.dataset.who=''}
   document.body.classList.remove('induel','dswap');this.menuOpen=false;this.canSwap=false;this.pickMode=null;this.voting=false;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lgSent=false;MATCH.mode='waves';if(MATCH.state==='duel')MATCH.state='done';this.opp=null;this.rs=null;this.lockAt=null;$('boss').innerHTML='';bossSig=''},
  closeRoom(){if(this.room){const c=this.room;this.room=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
- cleanup(){for(const t of this.timers)clearTimeout(t);this.timers=[];this.closeRoom();this.leaveLobby();this.opp=null;this.net=null;this.id=null},
+ cleanup(){for(const t of this.timers)clearTimeout(t);this.timers=[];this.closeRoom();this.leaveLobby();this.opp=null;this.players=[];this.rivals={};this.expectedUids=null;this.net=null;this.id=null},
  cancel(keepMsg){this.cleanup();this.searching(false);$('dRoom').textContent='';if(!keepMsg)this.status('')},
  later(f,ms){const t=setTimeout(()=>{this.timers=this.timers.filter(x=>x!==t);f()},ms);this.timers.push(t);return t},
 
- /* ---------- the rival on my screen ---------- */
- makeRival(){
-  const e=makeEnemy('rival',0,0);e.remote=true;e.hp=e.max=150;e.T=Object.assign({},ETYPE.rival,{name:this.opp.name});
+ /* ---------- the rival(s) on my screen ---------- */
+ makeRival(p){
+  const o=p||this.opp,ally=p?this.isAlly(p):false;
+  const e=makeEnemy('rival',0,0);e.remote=true;e.ally=ally;e.uid=o?o.uid:'';e.team=p?p.team:1;e._p=p||null;
+  e.hp=e.max=150;e.T=Object.assign({},ETYPE.rival,{name:o?o.name:'Rival'});
   e.gun=gunIn(e.arms[1],.7);e.arms[1].rotation.x=-1.45;e.arms[0].rotation.x=-1.2;e.arms[0].rotation.z=-.45;
-  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='600 34px Inter,sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.75)';x.strokeText(this.opp.name,128,44);x.fillStyle='#ffd27a';x.fillText(this.opp.name,128,44);
-  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));tag.scale.set(1.6,.4,1);tag.position.y=2.45;tag.renderOrder=5;e.g.add(tag);
-  this.rival=e;return e},
- /* the rival's health comes from their own updates; an update from an older round never counts */
- syncHp(){const e=this.rival,s=this.rs;if(!e||!s||s.hp===undefined)return;
-  /* right after my hits their updates can still show the old health (they were sent before my hit arrived), so keep the lower one for a moment */
-  if(s.r===this.round){if(this.state==='fight'&&performance.now()-(this.hitT||0)<this.confirmMs())e.hp=Math.min(e.hp,s.hp);else e.hp=s.hp;
-   if(this.predKill===this.round&&e.hp>0&&performance.now()-this.hitT>=this.confirmMs())this.predKill=0}  /* the kill never came: show them again */
-  else if(s.r<this.round&&this.state!=='round'&&this.state!=='loadout')e.hp=150},
+  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='600 32px Inter,sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.8)';
+  const label=(ally?'[ALLY] ':'')+(o?o.name:'Rival');
+  x.strokeText(label,128,44);x.fillStyle=ally?'#58d4ff':(p&&this.mCfg().ffa&&this.sideClass(p)==='p3'?'#d8a6ff':'#ffd27a');x.fillText(label,128,44);
+  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));tag.scale.set(1.7,.42,1);tag.position.y=2.45;tag.renderOrder=5;e.g.add(tag);
+  if(!p)this.rival=e;return e},
+ /* each rival's health comes from their own updates; an update from an older round never counts */
+ syncHp(e,s,p){e=e||this.rival;s=s||(e&&e._rs)||this.rs;if(!e||!s||s.hp===undefined)return;
+  const ht=p?(p.hitT||0):(this.hitT||0),pk=p?(p.predKill||0):this.predKill;
+  if(s.r===this.round){if(this.state==='fight'&&performance.now()-ht<this.confirmMs())e.hp=Math.min(e.hp,s.hp);else e.hp=s.hp;
+   if(pk===this.round&&e.hp>0&&performance.now()-ht>=this.confirmMs()){if(p)p.predKill=0;else this.predKill=0}}
+  else if(s.r<this.round&&this.state!=='round'&&this.state!=='loadout')e.hp=150;
+  if(p)p.hp=e.hp},
  lerpYaw(a,b,k){let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*k},
- /* Smooth movement: every update carries the sender's clock. The rival is drawn a little in the past (about two
-    updates plus the network's wobble), sliding between two real updates, so it never stutters or jumps.
-    If updates stop for a moment it keeps moving the way it was going for up to 0.12 s, then waits. */
- onState(m){
-  if(typeof m.q==='number'){if(this.lq!==undefined&&m.q<=this.lq)return;this.lq=m.q}  /* old or out-of-order update: skip */
+ onState(m,p){
+  if(this.isMulti()){
+   if(!p)return;
+   if(typeof m.q==='number'){if(p.lq!==undefined&&m.q<=p.lq)return;p.lq=m.q}
+   if(m.lp&&WEAPONS.some(w=>w.id===m.lp&&w.slot==='pri'))p.pri=m.lp;
+   if(m.ls&&WEAPONS.some(w=>w.id===m.ls&&w.slot==='sec'))p.sec=m.ls;
+   if(m.lm&&WEAPONS.some(w=>w.id===m.lm&&w.slot==='mel'))p.mel=m.lm;
+   if(m.lu&&WEAPONS.some(w=>w.id===m.lu&&w.slot==='utl'))p.utl=m.lu;
+   p.rs=m;if(p.rival)p.rival._rs=m;
+   if(this.state!=='round'&&this.state!=='loadout'&&p.rival)this.syncHp(p.rival,m,p);
+   if(m.r<this.round)return;const now=performance.now();if(typeof m.ts!=='number')m.ts=now;
+   const off=now-m.ts;if(p.off===undefined||off<p.off)p.off=off;else p.off+=(off-p.off)*.004;
+   p.jit+=(Math.min(off-p.off,400)-p.jit)*.06;
+   const B=p.sbuf;if(B.length&&m.ts<=B[B.length-1].ts)return;B.push(m);if(B.length>40)B.shift();
+   return;
+  }
+  if(typeof m.q==='number'){if(this.lq!==undefined&&m.q<=this.lq)return;this.lq=m.q}
   if(this.opp){if(m.lp&&WEAPONS.some(w=>w.id===m.lp&&w.slot==='pri'))this.opp.pri=m.lp;if(m.ls&&WEAPONS.some(w=>w.id===m.ls&&w.slot==='sec'))this.opp.sec=m.ls}
   this.rs=m;if(this.state!=='round'&&this.state!=='loadout')this.syncHp();
   if(m.r<this.round)return;const now=performance.now();if(typeof m.ts!=='number')m.ts=now;
   const off=now-m.ts;if(this.off===undefined||off<this.off)this.off=off;else this.off+=(off-this.off)*.004;
   this.jit+=(Math.min(off-this.off,400)-this.jit)*.06;
   const B=this.sbuf;if(B.length&&m.ts<=B[B.length-1].ts)return;B.push(m);if(B.length>40)B.shift()},
- viewDelay(){return clamp(this.tickMs()*1.25+this.jit*2+8,45,320)},
+ viewDelay(p){const j=p?p.jit:this.jit;return clamp(this.tickMs()*1.25+j*2+8,45,320)},
  updRival(e,dt){
-  const s=this.rs;if(!s)return;this.syncHp();const g=e.g.position,B=this.sbuf;
+  const p=e._p,s=p?p.rs:this.rs;if(!s)return;this.syncHp(e,s,p);const g=e.g.position,B=p?p.sbuf:this.sbuf,off=p?(p.off||0):(this.off||0);
   let x=s.x,y=s.y,z=s.z,yw=s.yw;
-  if(B.length){const rt=performance.now()-(this.off||0)-this.viewDelay();
+  if(B.length){const rt=performance.now()-off-this.viewDelay(p);
    while(B.length>2&&B[1].ts<=rt)B.shift();
    const a=B[0],b=B[1];
    if(b&&a.ts<=rt&&rt<=b.ts){const k=(rt-a.ts)/((b.ts-a.ts)||1);x=a.x+(b.x-a.x)*k;y=a.y+(b.y-a.y)*k;z=a.z+(b.z-a.z)*k;yw=this.lerpYaw(a.yw,b.yw,k)}
@@ -535,9 +807,9 @@ const DUEL={
   const k=Math.min(1,dt*30);
   if(!e.tgt||Math.hypot(x-g.x,z-g.z)>8){g.set(x,y,z);e.yaw=yw+Math.PI}else{g.x+=(x-g.x)*k;g.y+=(y-g.y)*k;g.z+=(z-g.z)*k;e.yaw=this.lerpYaw(e.yaw,yw+Math.PI,k)}
   e.tgt=1;e.walk=Math.hypot(s.vx||0,s.vz||0);e.g.rotation.y=e.yaw;
-  e.air=y>.05;  /* keep their jump height (the walk animation would otherwise pin them to the floor) */
+  e.air=y>.05;
   animateLegs(e,dt);this.pose(e,s,dt);
-  if(this.state==='fight'||this.state==='count'){const dead=(s.r===this.round&&s.hp<=0)||this.predKill===this.round;e.g.visible=!dead}
+  if(this.state==='fight'||this.state==='count'){const pk=p?(p.predKill||0):this.predKill;const dead=(p&&!p.alive)||(s.r===this.round&&s.hp<=0)||pk===this.round;e.g.visible=!dead}
  },
  /* Body poses on the rival, eased in and out so nothing snaps:
     slide = hips drop to the ground, torso leans back, both legs stretch forward along the floor (one higher), the gun stays
@@ -553,34 +825,46 @@ const DUEL={
  /* ---------- my side: send state, shots, hits ---------- */
  netTick(){
   if(!this.net)return;if(this.active)this.checkClock();const now=performance.now();
-  if(!this.rival){if(now-(this._pg||0)>1000){this._pg=now;this.tx({t:'pg'})}}
+  const hasRival=this.isMulti()?Object.keys(this.rivals).length>0:!!this.rival;
+  if(!hasRival){if(now-(this._pg||0)>1000){this._pg=now;this.tx({t:'pg'})}}
   else if(this.state!=='done'){
-   const w=cw();this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,lp:loadout.pri,ls:loadout.sec,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,sl:P.slide>0&&P.ground?1:0,hp:Math.ceil(P.hp)});
-   const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?30:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
+   const w=cw(),hpNow=this.dead?0:Math.ceil(P.hp);
+   this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,lp:loadout.pri,ls:loadout.sec,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,sl:P.slide>0&&P.ground?1:0,hp:hpNow});
+   if(this.isMulti()){
+    for(const uid in this.accs){const a=this.accs[uid];if(a&&a.d>0&&now-a.t0>=110){this.tx({t:'h',to:uid,r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);delete this.accs[uid]}}
+   }else{
+    const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?30:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
+   }
   }
-  if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;this.tx({t:'pi',n:Math.round(now)})}
-  if(now-this.lastRx>15000&&this.state!=='done')this.oppLeft();
+  if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;const pt=this.isMulti()?this.players.find(p=>!p.left&&p.uid!==AUTH.uid):null;this.tx(pt?{t:'pi',n:Math.round(now),to:pt.uid}:{t:'pi',n:Math.round(now)})}
+  if(this.isMulti()){if(this.active&&this.state!=='done')for(const p of this.players)if(p.uid!==AUTH.uid&&!p.left&&now-(p.lastRx||0)>18000)this.peerLeft(p.uid)}
+  else if(now-this.lastRx>15000&&this.state!=='done')this.oppLeft();
   if(this.net&&this.net.kind==='relay')this.flushRelay();
  },
  /* how long to trust my own hits before their side confirms: about two round trips, at least 1.2 s */
  confirmMs(){return Math.max(1200,(this.rtt||300)*2.5)},
- outHit(e,d,head){if(this.state!=='fight'||!(d>0))return;dmgNum(e,d,head);e.hurt=.1;
-  /* show the hit straight away: their health bar drops now, and a killing shot drops them now (sound, hit marker, they vanish).
-     Their own game still decides if the hit counts (anti-cheat unchanged); if it does not, they reappear. */
-  this.hitT=performance.now();e.hp=Math.max(0,e.hp-d);
-  if(e.hp<=0&&this.predKill!==this.round){this.predKill=this.round;SFX.kill();hitmark(!!head,true);spark(e.g.position.clone().setY(1.2),0x50e0ff,8);e.g.visible=false}
+ outHit(e,d,head){if(this.state!=='fight'||this.dead||!(d>0)||e.ally)return;dmgNum(e,d,head);e.hurt=.1;
+  const p=e._p,now=performance.now();
+  if(p)p.hitT=now;else this.hitT=now;
+  e.hp=Math.max(0,e.hp-d);if(p)p.hp=e.hp;
+  const pk=p?(p.predKill||0):this.predKill;
+  if(e.hp<=0&&pk!==this.round){if(p)p.predKill=this.round;else this.predKill=this.round;SFX.kill();hitmark(!!head,true);spark(e.g.position.clone().setY(1.2),0x50e0ff,8);e.g.visible=false}
   this.hud();
-  const a=this.acc||(this.acc={d:0,hd:false,w:this._w||cw().id,t0:performance.now()});a.d+=d;a.hd=a.hd||!!head},
- inHit(m){
-  if(this.state!=='fight'||m.r!==this.round||!(m.d>0))return;
-  const o=this.opp,okW=!m.w||[o.pri,o.sec,o.mel||'fists',o.utl||'grenade'].includes(m.w);if(!okW)return;
+  if(this.isMulti()&&e.uid){const a=this.accs[e.uid]||(this.accs[e.uid]={d:0,hd:false,w:this._w||cw().id,t0:now});a.d+=d;a.hd=a.hd||!!head}
+  else{const a=this.acc||(this.acc={d:0,hd:false,w:this._w||cw().id,t0:now});a.d+=d;a.hd=a.hd||!!head}},
+ inHit(m,p){
+  if(this.state!=='fight'||this.dead||m.r!==this.round||!(m.d>0))return;
+  if(this.isMulti()){if(m.to&&m.to!==AUTH.uid)return;if(!p||this.isAlly(p))return}
+  const o=this.isMulti()?p:this.opp;if(!o)return;
+  const okW=!m.w||[o.pri,o.sec,o.mel||'fists',o.utl||'grenade'].includes(m.w);if(!okW)return;
   const now=performance.now()/1000;this.bucket=Math.min(170,this.bucket+(now-(this.bucketT||now))*220);this.bucketT=now;
   const d=Math.min(m.d,this.bucket,200);this.bucket-=d;if(d<=0)return;
+  this.lastAttacker=o.uid;
   P.hp=Math.max(0,P.hp-d);SFX.hurt();P.shake=Math.max(P.shake,.15);$('dmg').style.opacity=1;setTimeout(()=>$('dmg').style.opacity=0,120);
   if(m.x!==undefined){const a=Math.atan2(m.x-P.pos.x,m.z-P.pos.z),f=rig.rotation.y+Math.PI,dir=$('dir');dir.style.transition='none';dir.style.opacity=1;dir.style.transform='rotate('+(-(a-f))+'rad)';requestAnimationFrame(()=>{dir.style.transition='opacity .8s';dir.style.opacity=0})}
   hudHp();if(P.hp<=0)this.iDied(!!m.hd);
  },
- remoteShot(m){const r=this.rival;if(!r||!r.g.visible)return;const w=W(m.w);
+ remoteShot(m,p){const r=(p&&p.rival)||this.rival;if(!r||!r.g.visible)return;const w=W(m.w);
   const from=r.g.position.clone();from.y+=r.body.scale.y*1.45;const d=new V3(m.d[0],m.d[1],m.d[2]).normalize();
   LOS.set(from,d);LOS.far=120;const h=LOS.intersectObjects(solidMeshes,false)[0];const end=h?h.point:from.clone().addScaledVector(d,120);
   const mz=from.clone().addScaledVector(d,.8);if(w.beam)beam(mz,end,w.beam);else tracer(mz,end,0xffb070);const fl=glowSprite(0xffd27a,.7);fl.position.copy(mz);scene.add(fl);FX.push({o:fl,t:.05,kill(){scene.remove(fl);fl.material.dispose()}});
@@ -590,17 +874,50 @@ const DUEL={
   else if(k==='dagger'){const b=new THREE.Mesh(BOXG,gmat(0xd5dbe0,'metal'));b.scale.set(.03,.012,.32);g.add(b);g.add(glowSprite(0xcfe8ff,.25))}
   else{g.add(mesh(SPH,mat(0xffd0a0,1),.07,.07,.07,false));g.add(glowSprite(0xff4a1a,1.4))}
   g.position.set(m.o[0],m.o[1],m.o[2]);scene.add(g);RPROJ.push({g,v:new V3(m.v[0],m.v[1],m.v[2]),grav:m.g||14,t:4,k})},
- hud(){if(!this.active||!this.opp)return;this.bar();$('hMap').textContent=MATCH.map?MATCH.map.name+' · Duel':'Duel';
+ hud(){if(!this.active||(!this.opp&&!this.players.length))return;this.bar();const cfg=this.mCfg();
+  $('hMap').textContent=(MATCH.map?MATCH.map.name:'Arena')+' · '+cfg.label;
   if(this.state!=='count')$('hWave').textContent='First to '+DUEL_TO+' · Round '+this.round;
-  $('hScore').textContent=this.my+' - '+this.their;$('hCashN').textContent='vs '+this.opp.name;
-  const r=this.rival,hp=r?Math.max(0,Math.ceil(r.hp)):150;
-  $('boss').innerHTML='<div class="bb duelbar"><span>'+esc(this.opp.name)+'</span><div class="bar"><i style="width:'+(hp/150*100)+'%"></i></div><b class="bhp">'+hp+' / 150 HP</b></div>'},
- bar(){const b=$('dbar');if(!b||!this.opp)return;
-  if(b.dataset.who!==this.id){b.dataset.who=this.id;b.innerHTML='<div class="dside me">'+chip(AUTH.name,MY_DEV(),'me')+'<b class="sc" id="dbMy">0</b><div class="dhp"><i id="dbMyHp"></i></div></div><div class="dmid"><div class="tm" id="dbT">1:30</div><div class="rd" id="dbR"></div><div class="nt" id="dbN"></div></div><div class="dside op"><b class="sc" id="dbOp">0</b>'+chip(this.opp.name,this.opp.dev,'op')+'<div class="dhp"><i id="dbOpHp"></i></div></div>'}
-  $('dbMy').textContent=this.my;$('dbOp').textContent=this.their;$('dbR').textContent='Round '+this.round+' · first to '+DUEL_TO;
-  const n=this.net,pg=Math.round(this.rtt||0),nt=$('dbN');if(nt){nt.textContent=n?(pg?'Ping '+pg+' ms':'Ping …')+' · '+({direct:'Direct',turn:'Relay',server:'Server (slow)'}[n.via]||'Direct'):'';nt.className='nt '+(!pg?'':pg<90?'ok':pg<160?'mid':'bad')}
-  const t=this.state==='fight'?Math.max(0,Math.ceil((this.roundEnd-performance.now())/1000)):this.state==='count'?DUEL_ROUND_TIME:0;$('dbT').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('dbT').classList.toggle('low',this.state==='fight'&&t<=10);
-  $('dbMyHp').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';const rh=this.rival?Math.max(0,this.rival.hp):150;$('dbOpHp').style.width=(rh/150*100)+'%'}
+  $('hScore').textContent=this.my+' - '+this.their;$('hCashN').textContent=this.isMulti()?cfg.label:'vs '+this.opp.name;
+  if(!this.isMulti()){const r=this.rival,hp=r?Math.max(0,Math.ceil(r.hp)):150;
+   $('boss').innerHTML='<div class="bb duelbar"><span>'+esc(this.opp.name)+'</span><div class="bar"><i style="width:'+(hp/150*100)+'%"></i></div><b class="bhp">'+hp+' / 150 HP</b></div>'}},
+ bar(){const b=$('dbar');if(!b||(!this.opp&&!this.players.length))return;
+  const cfg=this.mCfg();
+  if(this.isMulti()&&cfg.ffa){
+   b.classList.add('ffa');
+   if(b.dataset.who!==this.id){b.dataset.who=this.id;
+    const p=this.players;
+    b.innerHTML='<div class="dside '+this.sideClass(p[0])+'" id="dbP0">'+chip(p[0].name,p[0].dev,this.sideClass(p[0]))+'<b class="sc" id="dbS0">0</b><div class="dhp"><i id="dbH0"></i></div></div>'
+     +'<div class="dmid"><div class="tm" id="dbT">1:30</div><div class="rd" id="dbR"></div><div class="nt" id="dbN"></div></div>'
+     +(p[1]?'<div class="dside '+this.sideClass(p[1])+'" id="dbP1"><b class="sc" id="dbS1">0</b>'+chip(p[1].name,p[1].dev,this.sideClass(p[1]))+'<div class="dhp"><i id="dbH1"></i></div></div>':'')
+     +(p[2]?'<div class="dside '+this.sideClass(p[2])+'" id="dbP2"><b class="sc" id="dbS2">0</b>'+chip(p[2].name,p[2].dev,this.sideClass(p[2]))+'<div class="dhp"><i id="dbH2"></i></div></div>':'');
+   }
+   this.players.forEach((p,i)=>{const sc=$('dbS'+i),hb=$('dbH'+i),bx=$('dbP'+i);if(sc)sc.textContent=this.scores[i]||0;
+    const hp=p.uid===AUTH.uid?(this.dead?0:Math.max(0,P.hp)):(p.alive?Math.max(0,p.hp):0);
+    if(hb)hb.style.width=(hp/150*100)+'%';if(bx)bx.querySelector('.dchip').classList.toggle('dead',hp<=0)});
+  }else if(this.isMulti()){
+   b.classList.remove('ffa');
+   const mine=this.players.filter(p=>p.team===this.myTeam),theirs=this.players.filter(p=>p.team!==this.myTeam);
+   if(b.dataset.who!==this.id){b.dataset.who=this.id;
+    b.innerHTML='<div class="dside me"><div class="dteam" id="dbTM">'+mine.map(p=>chip(p.name,p.dev,'me')).join('')+'</div><b class="sc" id="dbMy">0</b><div class="dhp"><i id="dbMyHp"></i></div></div>'
+     +'<div class="dmid"><div class="tm" id="dbT">1:30</div><div class="rd" id="dbR"></div><div class="nt" id="dbN"></div></div>'
+     +'<div class="dside op"><b class="sc" id="dbOp">0</b><div class="dteam" id="dbTO">'+theirs.map(p=>chip(p.name,p.dev,'op')).join('')+'</div><div class="dhp"><i id="dbOpHp"></i></div></div>'}
+   $('dbMy').textContent=this.my;$('dbOp').textContent=this.their;
+   const myHpSum=mine.reduce((a,p)=>a+(p.uid===AUTH.uid?(this.dead?0:Math.max(0,P.hp)):(p.alive?Math.max(0,p.hp):0)),0);
+   const opHpSum=theirs.reduce((a,p)=>a+(p.alive?Math.max(0,p.hp):0),0);
+   $('dbMyHp').style.width=(myHpSum/(Math.max(1,mine.length)*150)*100)+'%';
+   $('dbOpHp').style.width=(opHpSum/(Math.max(1,theirs.length)*150)*100)+'%';
+   const mChips=$('dbTM').querySelectorAll('.dchip'),oChips=$('dbTO').querySelectorAll('.dchip');
+   mine.forEach((p,i)=>{if(mChips[i])mChips[i].classList.toggle('dead',p.uid===AUTH.uid?this.dead:!p.alive)});
+   theirs.forEach((p,i)=>{if(oChips[i])oChips[i].classList.toggle('dead',!p.alive)});
+  }else{
+   b.classList.remove('ffa');
+   if(b.dataset.who!==this.id){b.dataset.who=this.id;b.innerHTML='<div class="dside me">'+chip(AUTH.name,MY_DEV(),'me')+'<b class="sc" id="dbMy">0</b><div class="dhp"><i id="dbMyHp"></i></div></div><div class="dmid"><div class="tm" id="dbT">1:30</div><div class="rd" id="dbR"></div><div class="nt" id="dbN"></div></div><div class="dside op"><b class="sc" id="dbOp">0</b>'+chip(this.opp.name,this.opp.dev,'op')+'<div class="dhp"><i id="dbOpHp"></i></div></div>'}
+   $('dbMy').textContent=this.my;$('dbOp').textContent=this.their;
+   $('dbMyHp').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';const rh=this.rival?Math.max(0,this.rival.hp):150;$('dbOpHp').style.width=(rh/150*100)+'%';
+  }
+  $('dbR').textContent=cfg.label+' · Round '+this.round+' · to '+DUEL_TO;
+  const n=this.net,pg=Math.round(this.rtt||0),nt=$('dbN');if(nt){nt.textContent=n?(pg?'Ping '+pg+' ms':'Ping …')+' · '+({direct:'Direct',turn:'Relay',server:'Server'}[n.via]||'Direct'):'';nt.className='nt '+(!pg?'':pg<90?'ok':pg<160?'mid':'bad')}
+  const t=this.state==='fight'?Math.max(0,Math.ceil((this.roundEnd-performance.now())/1000)):this.state==='count'?DUEL_ROUND_TIME:0;$('dbT').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('dbT').classList.toggle('low',this.state==='fight'&&t<=10)}
 };
 /* player badge: initial letter, colour by side, PC or phone icon */
 const DEV_SVG={pc:'<svg viewBox="0 0 16 16" aria-label="PC"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 14h5M8 11v3" stroke="currentColor" stroke-width="1.6"/></svg>',
@@ -630,7 +947,7 @@ function updateRemoteProj(dt){for(let i=RPROJ.length-1;i>=0;i--){const p=RPROJ[i
 
 /* ---------- hooks into the existing game (only change behaviour while a duel runs) ---------- */
 AI.rival=(e,dt)=>DUEL.updRival(e,dt);
-{const _dmg=damageEnemy;damageEnemy=function(e,d,head){if(e&&e.remote){if(e.alive)DUEL.outHit(e,d,head);return false}return _dmg(e,d,head)}}
+{const _dmg=damageEnemy;damageEnemy=function(e,d,head){if(e&&e.remote){if(e.alive&&!e.ally)DUEL.outHit(e,d,head);return false}return _dmg(e,d,head)}}
 {const _so=shootOnce;shootOnce=function(w){DUEL._w=w.id;const ok=_so(w);DUEL._w=null;
   if(ok&&DUEL.active&&!w.proj){const cb=camBasis();DUEL.tx({t:'f',w:w.id,d:[+cb.f.x.toFixed(3),+cb.f.y.toFixed(3),+cb.f.z.toFixed(3)]})}return ok}}
 {const _lp=launchProj;launchProj=function(w,cb,muzzle){_lp(w,cb,muzzle);if(DUEL.active){const p=PPROJ[PPROJ.length-1];if(p)DUEL.tx({t:'p',k:p.kind,o:[+p.g.position.x.toFixed(2),+p.g.position.y.toFixed(2),+p.g.position.z.toFixed(2)],v:[+p.v.x.toFixed(2),+p.v.y.toFixed(2),+p.v.z.toFixed(2)],g:p.grav},true)}}}
@@ -641,12 +958,12 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
 /* buyAmmo is allowed in duels so players can refill gun ammo and utility charges */
 {const _ds=droneStrike;droneStrike=function(){if(MATCH.mode==='duel'){feed('Drone Strike is off in duels');return}_ds()}}
 {const _us=updateStrike;updateStrike=function(dt){_us(dt);if(MATCH.mode==='duel'){$('hStrike').style.display='none';$('tStrike').style.display='none'}}}
-{const _rp=renderPauseInfo;renderPauseInfo=function(){$('pAmmo').hidden=false;if(MATCH.mode!=='duel')return _rp();$('pInfo').textContent='Duel vs '+DUEL.opp.name+' · '+DUEL.my+' - '+DUEL.their+' · Cash $'+cashAvail()+' · match continues while paused';$('pAmmo').textContent='Buy ammo & utility · $'+AMMO_REFILL;$('pAmmo').disabled=cashAvail()<AMMO_REFILL}}
+{const _rp=renderPauseInfo;renderPauseInfo=function(){$('pAmmo').hidden=false;if(MATCH.mode!=='duel')return _rp();const lbl=DUEL.isMulti()?DUEL.mCfg().label:'Duel vs '+(DUEL.opp?DUEL.opp.name:'Rival');$('pInfo').textContent=lbl+' · '+DUEL.my+' - '+DUEL.their+' · Cash $'+cashAvail()+' · match continues while paused';$('pAmmo').textContent='Buy ammo & utility · $'+AMMO_REFILL;$('pAmmo').disabled=cashAvail()<AMMO_REFILL}}
 {const _q=MATCH.quit.bind(MATCH);MATCH.quit=function(){if(this.mode==='duel'||DUEL.active){DUEL.quit();return}_q()}}
 /* keep me in place (and hold fire) during the countdown and while I am down */
-{const _upd=updatePlayer;updatePlayer=function(dt){if(DUEL.active&&DUEL.state!=='fight'){mouseL=false;TOUCH.fire=false}_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}}}
-/* while paused the rival keeps moving on my screen */
-setInterval(()=>{if(DUEL.active&&MODE.cur==='pause'&&DUEL.rival)DUEL.updRival(DUEL.rival,.1)},100);
+{const _upd=updatePlayer;updatePlayer=function(dt){if(DUEL.active&&(DUEL.state!=='fight'||DUEL.dead)){mouseL=false;TOUCH.fire=false}_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}}}
+/* while paused the rivals keep moving on my screen */
+setInterval(()=>{if(DUEL.active&&MODE.cur==='pause'){if(DUEL.isMulti()){for(const k in DUEL.rivals)DUEL.updRival(DUEL.rivals[k],.1)}else if(DUEL.rival)DUEL.updRival(DUEL.rival,.1)}},100);
 addEventListener('pagehide',()=>DUEL.beacon());
 
 /* end screen: "Duel again" goes back to the duel lobby */
@@ -654,6 +971,7 @@ addEventListener('pagehide',()=>DUEL.beacon());
 {const _m=$('oMenu').onclick;$('oMenu').onclick=function(){DUEL.lastEnded=false;_m()}}
 
 /* lobby buttons */
+$('dModes').addEventListener('click',e=>{const b=e.target.closest('button[data-fmt]');if(b&&!b.disabled){SFX.click();DUEL.setFmt(b.dataset.fmt)}});
 $('bDuel').onclick=()=>{initAudio();SFX.click();DUEL.open()};
 $('dFind').onclick=()=>{initAudio();DUEL.findMatch()};
 $('dHost').onclick=()=>{initAudio();DUEL.host()};
@@ -711,15 +1029,15 @@ const ONLINE={ch:null,uid:null,st:'',list:[],inv:null,invT:null,out:null,
  },
  send(m){if(this.ch)this.ch.send({type:'broadcast',event:'inv',payload:Object.assign({from:this.uid,name:AUTH.name},m)})},
  challenge(uid){const p=this.list.find(x=>x.uid===uid);if(!p||DUEL.active)return;
-  DUEL.host();this.out={to:uid,name:p.name,code:DUEL.code};this.send({k:'inv',to:uid,code:DUEL.code,map:DUEL.me.map});
-  DUEL.status('Challenge sent to '+p.name+'. Waiting for them to accept…');this.render();
-  DUEL.later(()=>{if(this.out&&this.out.code===DUEL.code&&!DUEL.opp){this.send({k:'cancel',to:uid,code:DUEL.code});this.out=null;DUEL.cancel(true);DUEL.status(p.name+' did not answer.');this.render()}},30000)},
+  DUEL.host();this.out={to:uid,name:p.name,code:DUEL.code};this.send({k:'inv',to:uid,code:DUEL.code,map:DUEL.me.map,fmt:DUEL.fmt});
+  DUEL.status('Challenge ('+DUEL.fmt+') sent to '+p.name+'. Waiting for them to accept…');this.render();
+  DUEL.later(()=>{if(this.out&&this.out.code===DUEL.code&&!DUEL.opp&&!DUEL.players.length){this.send({k:'cancel',to:uid,code:DUEL.code});this.out=null;DUEL.cancel(true);DUEL.status(p.name+' did not answer.');this.render()}},30000)},
  onMsg(m){if(!m||m.to!==this.uid||m.from===this.uid)return;
   if(m.k==='inv'){if(DUEL.active||DUEL.voting){this.send({k:'busy',to:m.from,code:m.code});return}this.showInv(m)}
   if(m.k==='cancel'&&this.inv&&this.inv.code===m.code)this.hideInv();
   if((m.k==='dec'||m.k==='busy')&&this.out&&this.out.code===m.code){const nm=this.out.name;this.out=null;DUEL.cancel(true);DUEL.status(nm+(m.k==='busy'?' is in a duel right now.':' declined your challenge.'));this.render()}},
- showInv(m){this.inv=m;const map=MAPS.find(x=>x.id===m.map),inGame=MODE.cur==='play'||MODE.cur==='pause';
-  $('invT').textContent=String(m.name||'A player').slice(0,16)+' challenges you to a duel. First to 5.'+(inGame&&!SETTINGS.touch?' Press Y to accept or N to decline.':'');
+ showInv(m){this.inv=m;const map=MAPS.find(x=>x.id===m.map),inGame=MODE.cur==='play'||MODE.cur==='pause',fmt=DUEL_MODES[m.fmt]?m.fmt:'1v1';
+  $('invT').textContent=String(m.name||'A player').slice(0,16)+' invites you to a '+fmt+' duel. First to 5.'+(inGame&&!SETTINGS.touch?' Press Y to accept or N to decline.':'');
   $('invYes').textContent=inGame&&!SETTINGS.touch?'Accept (Y)':'Accept';$('invNo').textContent=inGame&&!SETTINGS.touch?'Decline (N)':'Decline';
   $('inv').hidden=false;SFX.siren();
   clearTimeout(this.invT);this.invT=setTimeout(()=>this.hideInv(),30000)},
@@ -764,7 +1082,7 @@ SCREENS.push('dpick');
 if(SETTINGS.autoShoot===undefined)SETTINGS.autoShoot=!!COARSE;
 const AUTO_RC=new THREE.Raycaster();AUTO_RC.far=200;let autoT=0,autoOn=false,autoChk=0;
 function autoTarget(){const cb=camBasis(),w=cw();AUTO_RC.set(cb.o,cb.f);let h=AUTO_RC.intersectObjects(hitTargets,false)[0];h=headAssist(cb.o,cb.f,h,w);
- const e=h&&h.object.userData.enemy;if(w.util)return false;if(w.melee)return !!(e&&e.alive&&h.distance<w.reach+1.2);return !!(e&&e.alive&&h.distance<Math.max(60,(w.drop&&w.drop[1])||60))}
+ const e=h&&h.object.userData.enemy;if(w.util||(e&&e.ally))return false;if(w.melee)return !!(e&&e.alive&&h.distance<w.reach+1.2);return !!(e&&e.alive&&h.distance<Math.max(60,(w.drop&&w.drop[1])||60))}
 {const _u=updatePlayer;updatePlayer=function(dt){
   const use=SETTINGS.touch&&SETTINGS.autoShoot&&MODE.cur==='play'&&!(DUEL.active&&DUEL.state!=='fight');
   if(!use){autoT=0;autoOn=false;return _u(dt)}
