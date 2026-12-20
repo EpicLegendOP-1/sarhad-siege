@@ -1,0 +1,82 @@
+{
+  "name": "sarhad-siege",
+  "productName": "Sarhad Siege",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sarhad Siege by EpicStudios",
+  "author": "EpicStudios",
+  "homepage": "https://github.com/EpicLegendOP-1/sarhad-siege",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "web:windows": "node ../app/scripts/prepare-web.mjs www windows",
+    "web:linux": "node ../app/scripts/prepare-web.mjs www linux",
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --publish never",
+    "dist:linux": "electron-builder --linux deb --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.epicstudios.sarhadsiege",
+    "productName": "Sarhad Siege",
+    "copyright": "Copyright \u00a9 EpicStudios",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "www/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "EpicLegendOP-1",
+        "repo": "sarhad-siege",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "SarhadSiege-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Sarhad Siege"
+    },
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "maintainer": "EpicStudios <epicstudios@users.noreply.github.com>",
+      "artifactName": "SarhadSiege.deb",
+      "executableName": "sarhad-siege",
+      "synopsis": "Sarhad Siege, a border-map FPS by EpicStudios",
+      "syncDesktopName": true
+    },
+    "deb": {
+      "packageName": "sarhad-siege",
+      "fpm": [
+        "--deb-priority",
+        "optional"
+      ]
+    }
+  },
+  "desktopName": "sarhad-siege.desktop"
+}
