@@ -828,7 +828,7 @@ function reflectAt(from,dmg,src){let best=null,bd=1e9;for(const e of ENEMIES){if
 const _ex=explode;explode=function(p,r,dmg,fromPlayer,o){_ex(p,r,dmg,fromPlayer,o);if(BRICKS.length)bricksBlast(p,r,dmg)};
 
 /* ================= Duels: both players see the same things ================= */
-function rxU(m){const D=DUEL,r=(m.from&&D.rivals&&D.rivals[m.from])||D.rival;if(!m||typeof m!=='object')return;const p3=a=>Array.isArray(a)&&a.length===3&&a.every(n=>typeof n==='number'&&isFinite(n))?V(a[0],a[1],a[2]):null;
+function rxU(m){if(!m||typeof m!=='object')return;const D=DUEL,r=D.isMulti&&D.isMulti()?(m.from&&D.rivals[m.from])||null:D.rival;const p3=a=>Array.isArray(a)&&a.length===3&&a.every(n=>typeof n==='number'&&isFinite(n))?V(a[0],a[1],a[2]):null;
  switch(m.k){
   case'sw':if(r){r._swing=0;const d=r.g.position.distanceTo(P.pos);if(d<30){const v=MG?MG.gain.value:0;if(MG)MG.gain.value=v*cl(1.2-d/30,.2,1);sfx.whoosh(m.w==='knife'||m.w==='katana');if(MG)MG.gain.value=v}}break;
   case'th':{const o=p3(m.o),v=p3(m.v);if(!o||!v||!['frag','smoke','flash','satchel','cryo'].includes(m.kind))return;const t=throwItem(m.kind,o,v,{remote:1,id:String(m.id).slice(0,40)});
@@ -844,22 +844,23 @@ function rxU(m){const D=DUEL,r=(m.from&&D.rivals&&D.rivals[m.from])||D.rival;if(
   case'bd':{const b=BRICKS.find(x=>x.id===m.id);if(b)removeBrick(b,true);break}
   case'df':if(r){r._guard=1}break;
   case'bs':{if(r){const d=r.g.position.distanceTo(P.pos);if(d<25){const v=MG?MG.gain.value:0;if(MG)MG.gain.value=v*cl(1.2-d/25,.2,1);sfx.unsheath();if(MG)MG.gain.value=v}}break}
-  case'da':if(r)for(let i=0;i<5;i++)setTimeout(()=>{if(DUEL.rival)spark(DUEL.rival.g.position.clone().setY(1),0xc77dff,1)},i*40);break;
+  case'da':if(r)for(let i=0;i<5;i++)setTimeout(()=>{if(r.g.visible)spark(r.g.position.clone().setY(1),0xc77dff,1)},i*40);break;
  }}
 function duelHooks(){if(typeof DUEL==='undefined')return;const D=DUEL;
  const _rx=D.rx.bind(D);D.rx=function(m){if(m&&m.t==='u'){if(D.isMulti&&D.isMulti()&&m.from===AUTH.uid)return;this.lastRx=performance.now();try{rxU(m)}catch(e){console.warn(e)}return}return _rx(m)};
  /* my loadout includes melee and utility from the Weapons screen */
  const _ml=D.myLoadout.bind(D);D.myLoadout=function(){const L=_ml(),s=AUTH.save;L.mel=s.owned.includes(s.mel)&&W(s.mel).slot==='mel'?s.mel:'fists';L.utl=s.owned.includes(s.utl)&&W(s.utl).slot==='utl'?s.utl:'grenade';return L};
  /* hits on me: the katana guard sends bullets back; ice halves the breaking hit; medkit cancels */
- const _ih=D.inHit.bind(D);D.inHit=function(m){if(!m||this.state!=='fight'||m.r!==this.round||!(m.d>0))return _ih(m);
+ const _ih=D.inHit.bind(D);D.inHit=function(m,p){if(!m||this.state!=='fight'||this.dead||m.r!==this.round||!(m.d>0))return _ih(m,p);
+  if(this.isMulti()&&(!p||this.isAlly(p)||(m.to&&m.to!==AUTH.uid)))return;
   const w=W(m.w||'ar'),bullet=!w.melee&&!w.util&&!w.proj||w.id==='daggers',slashing=AN.t<AN.dur&&AN.kind==='slash';
   if(S.deflectT>0&&cw().id==='katana'&&!slashing&&bullet&&m.x!==undefined){const to=V(m.x-P.pos.x,0,m.z-P.pos.z).normalize(),cb=camB();if(V(cb.f.x,0,cb.f.z).normalize().dot(to)>-.2){
-    sfx.clang();AN.shake=.8;const r=(m.from&&this.rivals&&this.rivals[m.from])||this.rival;if(r&&r.alive&&!r.ally){const a=eye().addScaledVector(cb.f,.5),b=r.g.position.clone().setY(r.g.position.y+1.2);tracer(a,b,0xffe07a);hitE(r,Math.min(m.d,200),false,'katana');hitmark(false,false)}return}}
+    sfx.clang();AN.shake=.8;const r=p?p.rival:this.rival;if(r&&r.alive&&!r.ally){const a=eye().addScaledVector(cb.f,.5),b=r.g.position.clone().setY(r.g.position.y+1.2);tracer(a,b,0xffe07a);hitE(r,Math.min(m.d,200),false,'katana');hitmark(false,false)}return}}
   if(P.frozen>0){m=Object.assign({},m,{d:m.d*.5});thawMe(true)}
-  return _ih(m)};
+  return _ih(m,p)};
  /* the state I send says if I am frozen or guarding */
  const _tx=D.tx.bind(D);D.tx=function(m,rel){if(m&&m.t==='s'){m.lm=loadout.mel;m.lu=loadout.utl;if(P.frozen>0)m.fz=1;if(S.deflectT>0)m.dg=1;if(S.bsT>0)m.kb=1;if(AN.rev>0)m.rv=1}return _tx(m,rel)};
- const _os=D.onState.bind(D);D.onState=function(m){if(this.opp){if(m.lm&&WEAPONS.some(w=>w.id===m.lm&&w.slot==='mel'))this.opp.mel=m.lm;if(m.lu&&WEAPONS.some(w=>w.id===m.lu&&w.slot==='utl'))this.opp.utl=m.lu}return _os(m)};
+ const _os=D.onState.bind(D);D.onState=function(m,p){const o=this.isMulti()?p:this.opp;if(o){if(m.lm&&WEAPONS.some(w=>w.id===m.lm&&w.slot==='mel'))o.mel=m.lm;if(m.lu&&WEAPONS.some(w=>w.id===m.lu&&w.slot==='utl'))o.utl=m.lu}return _os(m,p)};
  /* the rival: ice block, guard glint, swing arm, smoke hides their name */
  const _ur=D.updRival.bind(D);D.updRival=function(e,dt){_ur(e,dt);const s=(e&&e._rs)||this.rs;if(!s)return;
   iceOn(e,!!s.fz&&e.g.visible);e.frozen=s.fz?1:0;
