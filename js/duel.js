@@ -142,7 +142,7 @@ const DUEL={
    if(this.opp&&key===this.opp.uid&&this.active)this.later(()=>{if(this.active&&this.state!=='done'&&performance.now()-this.lastRx>3000)this.oppLeft()},3500)});
   ch.on('broadcast',{event:'sig'},({payload})=>this.onSig(payload));
   ch.on('broadcast',{event:'go'},({payload})=>this.onRoomGo(payload));
-  ch.on('broadcast',{event:'g'},({payload})=>{if(this.net&&this.net.kind==='relay')this.rx(payload)});
+  ch.on('broadcast',{event:'g'},({payload})=>{if(this.net&&(this.net.kind==='relay'||this.net.kind==='mesh'))this.rx(payload)});
   ch.subscribe(st=>{if(st==='SUBSCRIBED')ch.track(this.me);else if((st==='CHANNEL_ERROR'||st==='TIMED_OUT')&&!this.active){this.status('Could not reach the duel server. Try again.');this.cancel(true)}});
  },
  onRoomGo(p){
@@ -173,7 +173,8 @@ const DUEL={
   this.role=sorted[0].uid===AUTH.uid?'host':'guest';
   if(!MAPS.some(m=>m.id===this.map))this.map=MAPS[0].id;
   this.status(cfg.label+' match ready ('+this.players.map(p=>p.name).join(', ')+'). Starting…');
-  this.rq=[];this.net={kind:'relay',open:true,hiIn:true,hiOut:true,via:'server'};this.sq=0;this.rtt=0;
+  /* direct links to every other player (like 1v1); anyone without one yet gets the messages through the server */
+  this.rq=[];this.net={kind:'mesh',open:true,hiIn:true,hiOut:true,via:'server',peers:{}};this.sq=0;this.rtt=0;this.meshConnect();
   /* host broadcasts 'go' twice so any slightly-behind guest starts immediately too */
   if(this.role==='host'&&this.room){
    const payload={id:this.id,map:this.map,fmt:this.fmt,grp:sorted.map(o=>this.sanPlayer(o))};
@@ -236,7 +237,7 @@ const DUEL={
    this._ice={list:j.iceServers,exp:Date.now()+(+j.ttl||3600)*1000};return j.iceServers}catch(e){return null}finally{this._iceP=null}})();
   return this._iceP},
  iceList(){const L=[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}];if(this._ice&&this._ice.exp>Date.now())L.push(...this._ice.list);return L},
- tickMs(){return this.net&&this.net.kind==='p2p'?DUEL_MS_P2P:DUEL_MS_RELAY},
+ tickMs(){return this.net&&(this.net.kind==='p2p'||this.net.kind==='mesh')?DUEL_MS_P2P:DUEL_MS_RELAY},
  restartTick(){if(this.sendIv){clearInterval(this.sendIv);this.sendIv=setInterval(()=>this.netTick(),this.tickMs())}},
  /* forget the other player's timing (new link = new delay) */
  resetSnaps(){this.sbuf=[];this.off=undefined;this.jit=0},
@@ -262,7 +263,31 @@ const DUEL={
   if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')pair=r});const loc=pair&&st.get(pair.localCandidateId),rem=pair&&st.get(pair.remoteCandidateId);
   if(this.net&&this.net.pc===pc)this.net.via=(loc&&loc.candidateType==='relay')||(rem&&rem.candidateType==='relay')?'turn':'direct'}).catch(()=>{})},
  sig(o){if(this.room)this.room.send({type:'broadcast',event:'sig',payload:Object.assign({to:this.opp&&this.opp.uid,from:AUTH.uid},o)})},
- async onSig(p){if(!p||p.to!==AUTH.uid||!this.opp||p.from!==this.opp.uid)return;
+ /* ---------- 2v2 / 3v3 / 1v1v1: one direct link to each other player (the lower id makes the offer) ---------- */
+ meshConnect(){for(const p of this.players)if(p.uid!==AUTH.uid)this.meshPeer(p.uid,AUTH.uid<p.uid);
+  for(const x of (this._esig||[]).splice(0))this.meshSig(x)},
+ meshPeer(uid,offer){const n=this.net;if(!n||n.kind!=='mesh')return;let pc;try{pc=new RTCPeerConnection({iceServers:this.iceList()})}catch(e){return}
+  const L={pc,u:null,r:null,ok:false,pend:[]};n.peers[uid]=L;
+  L.sig=o=>{if(this.room)this.room.send({type:'broadcast',event:'sig',payload:Object.assign({to:uid,from:AUTH.uid,mesh:1},o)})};
+  pc.onicecandidate=e=>{if(e.candidate)L.sig({k:'ice',c:e.candidate.toJSON()})};
+  pc.onconnectionstatechange=()=>{const st=pc.connectionState;if(st==='failed'||st==='closed'){L.ok=false;this.meshVia()}
+   else if(st==='disconnected')this.later(()=>{if(pc.connectionState!=='connected'){L.ok=false;this.meshVia()}},2500)};
+  const wire=dc=>{dc.onopen=()=>{if(dc.label==='r'){L.ok=true;this.meshVia()}};dc.onclose=()=>{if(dc.label==='r'){L.ok=false;this.meshVia()}};
+   dc.onmessage=e=>{try{this.rx(JSON.parse(e.data))}catch(err){}};if(dc.label==='u')L.u=dc;else L.r=dc};
+  if(offer){wire(pc.createDataChannel('u',{ordered:false,maxRetransmits:0}));wire(pc.createDataChannel('r',{ordered:true}));
+   pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>L.sig({k:'sdp',d:pc.localDescription.toJSON()})).catch(()=>{})}
+  else pc.ondatachannel=e=>wire(e.channel)},
+ async meshSig(p){const n=this.net,L=n&&n.kind==='mesh'&&n.peers[p.from];
+  if(!L){if(!this.players.length){const q=this._esig||(this._esig=[]);if(q.length<200)q.push(p)}return}
+  const pc=L.pc;
+  try{if(p.k==='sdp'){await pc.setRemoteDescription(p.d);for(const c of L.pend.splice(0))await pc.addIceCandidate(c).catch(()=>{});
+    if(p.d.type==='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);L.sig({k:'sdp',d:pc.localDescription.toJSON()})}}
+   if(p.k==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(p.c).catch(()=>{});else L.pend.push(p.c)}}catch(e){console.warn('mesh signalling',e)}},
+ meshVia(){const n=this.net;if(!n||n.kind!=='mesh')return;const others=this.players.filter(p=>p.uid!==AUTH.uid&&!p.left),ok=others.filter(p=>n.peers[p.uid]&&n.peers[p.uid].ok).length;
+  n.via=ok&&ok===others.length?'direct':ok?'mixed':'server'},
+ meshClose(uid){const n=this.net;if(!n||!n.peers)return;const L=n.peers[uid];if(L){try{L.pc.close()}catch(e){}delete n.peers[uid]}},
+ async onSig(p){if(!p||p.to!==AUTH.uid)return;if(p.mesh)return this.meshSig(p);
+  if(!this.opp||p.from!==this.opp.uid)return;
   if(p.k==='relay'){this.useRelay();return}
   const n=this.net;if(!n||n.kind!=='p2p'||!n.pc)return;const pc=n.pc;
   try{
@@ -276,6 +301,12 @@ const DUEL={
  hello(){const n=this.net;if(!n||n.hiOut)return;n.hiOut=true;const go=()=>{if(this.net!==n||n.hiIn||this.active)return;this.tx({t:'hi',v:1},true);this.later(go,700)};go()},
  tx(m,rel){const n=this.net;if(!n||!n.open)return;
   if(this.isMulti()&&m&&typeof m==='object'&&!m.from)m=Object.assign({from:AUTH.uid},m);
+  if(n.kind==='mesh'){const str=JSON.stringify(m);let need=null;
+   for(const p of this.players){if(p.uid===AUTH.uid||p.left)continue;const L=n.peers[p.uid];
+    const dc=L&&L.ok?(rel?L.r:(L.u&&L.u.readyState==='open'?L.u:L.r)):null;
+    if(dc&&dc.readyState==='open'){try{dc.send(str)}catch(e){(need||(need=[])).push(p.uid)}}else(need||(need=[])).push(p.uid)}
+   if(need&&this.room){const q=this.rq||(this.rq=[]);q.push(Object.assign({},m,{_to:need}));if(q.length>40)q.splice(0,q.length-40);if(rel&&m.t!=='h')this.flushRelay(true)}
+   return}
   if(n.kind==='p2p'){const dc=rel?n.r:(n.u&&n.u.readyState==='open'?n.u:n.r);if(dc&&dc.readyState==='open')try{dc.send(JSON.stringify(m))}catch(e){}}
   else if(this.room){
    /* the server relay limits how many messages each player may send per second; going over makes them queue up
@@ -283,13 +314,16 @@ const DUEL={
       8 a second; only rare important messages (round over, quit, vote, hello) go at once. */
    const q=this.rq||(this.rq=[]);q.push(m);if(q.length>40)q.splice(0,q.length-40);
    if(rel&&m.t!=='h')this.flushRelay()}},
- flushRelay(){const q=this.rq;if(!q||!q.length||!this.room||!this.net||this.net.kind!=='relay')return;this.rq=[];
+ flushRelay(force){const q=this.rq;if(!q||!q.length||!this.room||!this.net)return;const k=this.net.kind;if(k!=='relay'&&k!=='mesh')return;
+  /* players without a direct link get server updates 8 times a second at most (the server has a message budget) */
+  if(k==='mesh'&&!force){const t=performance.now();if(t-(this._rf||0)<110)return;this._rf=t}this.rq=[];
   /* keep only the newest position update in a bundle */
   let last=-1;for(let i=q.length-1;i>=0;i--)if(q[i].t==='s'){last=i;break}
   const out=q.filter((x,i)=>x.t!=='s'||i===last);
   this.room.send({type:'broadcast',event:'g',payload:out.length===1?out[0]:{t:'b',m:out}})},
  rx(m){if(!m||typeof m!=='object')return;
   if(m.t==='b'){if(Array.isArray(m.m))for(const x of m.m.slice(0,40))if(x&&x.t!=='b')this.rx(x);return}
+  if(Array.isArray(m._to)&&!m._to.includes(AUTH.uid))return;
   if(this.isMulti()&&m.from===AUTH.uid)return;
   this.lastRx=performance.now();
   const p=this.isMulti()&&m.from?this.playerByUid(m.from):null;
@@ -444,7 +478,7 @@ const DUEL={
   for(const p of PPROJ)scene.remove(p.g);PPROJ.length=0;
   for(const p of RPROJ)scene.remove(p.g);RPROJ.length=0;
   for(const f of FIRES)disposeFire(f);FIRES.length=0;
-  this.round++;this.dead=false;this.lastAttacker=null;this.accs={};
+  this.round++;this.dead=false;this.specUid=null;this.lastAttacker=null;this.accs={};
   let x,z,faceNorth;
   if(this.isMulti()){
    const meP=this.playerByUid(AUTH.uid);
@@ -756,11 +790,19 @@ const DUEL={
   }
   this.later(()=>{this.teardown();endScreen(won?'Victory':'Defeat',msg,'Duel again',false);$('oDuel').innerHTML=res;$('oDuel').hidden=false;$('over').classList.toggle('dwin',won);$('over').classList.toggle('dlose',!won);DUEL.lastEnded=true},why==='left'?200:400);
  },
+ /* 2v2 / 3v3 / 1v1v1: once I am out, the camera follows a teammate who is still alive (or anyone still alive) until the round ends */
+ spectate(dt){const alive=this.players.filter(p=>p.uid!==AUTH.uid&&p.alive&&!p.left&&p.rival&&p.rival.g.visible);if(!alive.length)return;
+  for(const k in VM)VM[k].visible=false;
+  const t=alive.find(p=>this.isAlly(p))||alive[0],e=t.rival,yw=e.yaw-Math.PI,g=e.g.position;
+  if(this.specUid!==t.uid){this.specUid=t.uid;feed('Watching '+t.name)}
+  const tx=g.x+Math.sin(yw)*3.2,tz=g.z+Math.cos(yw)*3.2,k=Math.min(1,dt*8);
+  rig.position.x+=(tx-rig.position.x)*k;rig.position.y+=(g.y+2.6-rig.position.y)*k;rig.position.z+=(tz-rig.position.z)*k;
+  rig.rotation.y=this.lerpYaw(rig.rotation.y,yw,k);pitchO.rotation.x=-.32},
  peerLeft(uid){
-  const p=this.playerByUid(uid);if(!p||p.left)return;p.left=true;p.alive=false;p.hp=0;
+  const p=this.playerByUid(uid);if(!p||p.left)return;p.left=true;p.alive=false;p.hp=0;this.meshClose(uid);this.meshVia();
   if(p.rival){p.rival.alive=false;scene.remove(p.rival.g);const i=ENEMIES.indexOf(p.rival);if(i>=0)ENEMIES.splice(i,1);delete this.rivals[uid];p.rival=null;rebuildTargets()}
   if(this.voting){this.voteAbort(p.name+' left before the match started.');return}
-  if(!this.active||this.state==='done')return;
+  if(!this.active||this.state==='done'||this.scores.some(x=>x>=DUEL_TO))return;
   feed(p.name+' left the match');
   /* if host left, lowest remaining UID takes over host duties seamlessly */
   const rem=this.players.filter(x=>!x.left);
@@ -774,16 +816,16 @@ const DUEL={
  oppLeftSoon(){this.later(()=>{if(this.active&&this.state!=='done'&&performance.now()-this.lastRx>4000)this.oppLeft()},4500)},
  oppLeft(){if(this.voting){this.voteAbort((this.opp?this.opp.name:'Your opponent')+' left before the match started.');return}if(!this.active||this.state==='done'||this.my>=DUEL_TO||this.their>=DUEL_TO)return;this.finish(true,'left')},
  quit(){ // leaving early counts as a loss
-  if(!this.active)return;if(this.state!=='done'){this.state='done';this.tx({t:'q'},true);this.report('loss')}this.teardown()},
+  if(!this.active)return;if(this.state!=='done'){this.state='done';this.tx({t:'q'},true);if(!this.isMulti())this.report('loss')}this.teardown()},
  report(res){if(this.reported||!this.id)return;this.reported=true;
   const args={p_duel:this.id,p_result:res,p_my:Math.min(this.my,DUEL_TO),p_their:Math.min(this.their,DUEL_TO)};
   AUTH.sb.rpc('record_duel',args).then(r=>{if(r&&r.error)console.warn('record_duel',r.error.message);LB_ROWS=null},e=>console.warn(e))},
  /* closing the tab mid-duel still tells the server you gave up */
- beacon(){if(!this.active||this.reported||!this.id||this.state==='done')return;this.reported=true;this.tx({t:'q'},true);
+ beacon(){if(!this.active||this.reported||!this.id||this.state==='done')return;this.reported=true;this.tx({t:'q'},true);if(this.isMulti())return;
   try{const tok=AUTH._session&&AUTH._session.access_token||this._tok;if(!tok)return;
    fetch(SUPABASE_URL+'/rest/v1/rpc/record_duel',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({p_duel:this.id,p_result:'loss',p_my:this.my,p_their:this.their})})}catch(e){}},
  teardown(){this.active=false;clearInterval(this.sendIv);this.sendIv=null;for(const t of this.timers)clearTimeout(t);this.timers=[];
-  if(this.net&&this.net.pc)try{this.net.pc.close()}catch(e){}this.net=null;this.closeRoom();this.leaveLobby();
+  if(this.net&&this.net.pc)try{this.net.pc.close()}catch(e){}if(this.net&&this.net.peers)for(const k in this.net.peers)this.meshClose(k);this.net=null;this._esig=[];this.closeRoom();this.leaveLobby();
   for(const k in this.rivals){const r=this.rivals[k];if(r){r.alive=false;scene.remove(r.g);const i=ENEMIES.indexOf(r);if(i>=0)ENEMIES.splice(i,1)}}
   this.rivals={};this.players=[];this.accs={};this.dead=false;this.lastAttacker=null;this.expectedUids=null;this.roomSeen=false;this.earlyVotes={};this.invited=new Set();
   if(this.rival){this.rival.alive=false;scene.remove(this.rival.g);const i=ENEMIES.indexOf(this.rival);if(i>=0)ENEMIES.splice(i,1);this.rival=null}
@@ -793,7 +835,7 @@ const DUEL={
   const db=$('dbar');if(db){db.classList.remove('ffa');db.dataset.who=''}
   document.body.classList.remove('induel','dswap');this.menuOpen=false;this.canSwap=false;this.pickMode=null;this.voting=false;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lgSent=false;MATCH.mode='waves';if(MATCH.state==='duel')MATCH.state='done';this.opp=null;this.rs=null;this.lockAt=null;$('boss').innerHTML='';bossSig=''},
  closeRoom(){if(this.room){const c=this.room;this.room=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
- cleanup(){for(const t of this.timers)clearTimeout(t);this.timers=[];this.closeRoom();this.leaveLobby();this.opp=null;this.players=[];this.rivals={};this.expectedUids=null;this.roomSeen=false;this.earlyVotes={};this.invited=new Set();this.net=null;this.id=null},
+ cleanup(){for(const t of this.timers)clearTimeout(t);this.timers=[];if(this.net&&this.net.peers)for(const k in this.net.peers)this.meshClose(k);this._esig=[];this.closeRoom();this.leaveLobby();this.opp=null;this.players=[];this.rivals={};this.expectedUids=null;this.roomSeen=false;this.earlyVotes={};this.invited=new Set();this.net=null;this.id=null},
  cancel(keepMsg){this.cleanup();this.searching(false);$('dRoom').textContent='';if(!keepMsg)this.status('')},
  later(f,ms){const t=setTimeout(()=>{this.timers=this.timers.filter(x=>x!==t);f()},ms);this.timers.push(t);return t},
 
@@ -876,15 +918,15 @@ const DUEL={
    const w=cw(),hpNow=this.dead?0:Math.ceil(P.hp);
    this.tx({t:'s',q:++this.sq,ts:Math.round(now),r:this.round,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),vx:+P.vel.x.toFixed(1),vz:+P.vel.z.toFixed(1),yw:+rig.rotation.y.toFixed(3),pt:+pitchO.rotation.x.toFixed(2),w:w.id,lp:loadout.pri,ls:loadout.sec,c:(P.slide>0||K[BINDS.crouch]||TOUCH.crouch)&&P.ground?1:0,sl:P.slide>0&&P.ground?1:0,hp:hpNow});
    if(this.isMulti()){
-    for(const uid in this.accs){const a=this.accs[uid];if(a&&a.d>0&&now-a.t0>=110){this.tx({t:'h',to:uid,r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);delete this.accs[uid]}}
+    for(const uid in this.accs){const a=this.accs[uid];if(a&&a.d>0&&now-a.t0>=(this.net.peers&&this.net.peers[uid]&&this.net.peers[uid].ok?30:110)){this.tx({t:'h',to:uid,r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);delete this.accs[uid]}}
    }else{
     const a=this.acc;if(a&&a.d>0&&now-a.t0>=(this.net.kind==='p2p'?30:110)){this.tx({t:'h',r:this.round,d:Math.round(a.d*10)/10,hd:a.hd?1:0,w:a.w,x:+P.pos.x.toFixed(1),z:+P.pos.z.toFixed(1)},true);this.acc=null}
    }
   }
-  if(now-(this._pi||0)>(this.net.kind==='p2p'?1000:3000)){this._pi=now;const pt=this.isMulti()?this.players.find(p=>!p.left&&p.uid!==AUTH.uid):null;this.tx(pt?{t:'pi',n:Math.round(now),to:pt.uid}:{t:'pi',n:Math.round(now)})}
+  if(now-(this._pi||0)>(this.net.kind!=='relay'?1000:3000)){this._pi=now;const pt=this.isMulti()?this.players.find(p=>!p.left&&p.uid!==AUTH.uid):null;this.tx(pt?{t:'pi',n:Math.round(now),to:pt.uid}:{t:'pi',n:Math.round(now)})}
   if(this.isMulti()){if(this.active&&this.state!=='done')for(const p of this.players)if(p.uid!==AUTH.uid&&!p.left&&now-(p.lastRx||0)>18000)this.peerLeft(p.uid)}
   else if(now-this.lastRx>15000&&this.state!=='done')this.oppLeft();
-  if(this.net&&this.net.kind==='relay')this.flushRelay();
+  if(this.net&&(this.net.kind==='relay'||this.net.kind==='mesh'))this.flushRelay();
  },
  /* how long to trust my own hits before their side confirms: about two round trips, at least 1.2 s */
  confirmMs(){return Math.max(1200,(this.rtt||300)*2.5)},
@@ -961,7 +1003,7 @@ const DUEL={
    $('dbMyHp').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';const rh=this.rival?Math.max(0,this.rival.hp):150;$('dbOpHp').style.width=(rh/150*100)+'%';
   }
   $('dbR').textContent=cfg.label+' · Round '+this.round+' · to '+DUEL_TO;
-  const n=this.net,pg=Math.round(this.rtt||0),nt=$('dbN');if(nt){nt.textContent=n?(pg?'Ping '+pg+' ms':'Ping …')+' · '+({direct:'Direct',turn:'Relay',server:'Server'}[n.via]||'Direct'):'';nt.className='nt '+(!pg?'':pg<90?'ok':pg<160?'mid':'bad')}
+  const n=this.net,pg=Math.round(this.rtt||0),nt=$('dbN');if(nt){nt.textContent=n?(pg?'Ping '+pg+' ms':'Ping …')+' · '+({direct:'Direct',turn:'Relay',mixed:'Direct + server',server:'Server'}[n.via]||'Direct'):'';nt.className='nt '+(!pg?'':pg<90?'ok':pg<160?'mid':'bad')}
   const t=this.state==='fight'?Math.max(0,Math.ceil((this.roundEnd-performance.now())/1000)):this.state==='count'?DUEL_ROUND_TIME:0;$('dbT').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('dbT').classList.toggle('low',this.state==='fight'&&t<=10)}
 };
 /* player badge: initial letter, colour by side, PC or phone icon */
@@ -1006,7 +1048,8 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
 {const _rp=renderPauseInfo;renderPauseInfo=function(){$('pAmmo').hidden=false;if(MATCH.mode!=='duel')return _rp();const lbl=DUEL.isMulti()?DUEL.mCfg().label:'Duel vs '+(DUEL.opp?DUEL.opp.name:'Rival');$('pInfo').textContent=lbl+' · '+DUEL.my+' - '+DUEL.their+' · Cash $'+cashAvail()+' · match continues while paused';$('pAmmo').textContent='Buy ammo & utility · $'+AMMO_REFILL;$('pAmmo').disabled=cashAvail()<AMMO_REFILL}}
 {const _q=MATCH.quit.bind(MATCH);MATCH.quit=function(){if(this.mode==='duel'||DUEL.active){DUEL.quit();return}_q()}}
 /* keep me in place (and hold fire) during the countdown and while I am down */
-{const _upd=updatePlayer;updatePlayer=function(dt){if(DUEL.active&&(DUEL.state!=='fight'||DUEL.dead)){mouseL=false;TOUCH.fire=false}_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}}}
+{const _upd=updatePlayer;updatePlayer=function(dt){if(DUEL.active&&(DUEL.state!=='fight'||DUEL.dead)){mouseL=false;TOUCH.fire=false}_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}
+  if(DUEL.active&&DUEL.dead&&DUEL.state==='fight')DUEL.spectate(dt)}}
 /* while paused the rivals keep moving on my screen */
 setInterval(()=>{if(DUEL.active&&MODE.cur==='pause'){if(DUEL.isMulti()){for(const k in DUEL.rivals)DUEL.updRival(DUEL.rivals[k],.1)}else if(DUEL.rival)DUEL.updRival(DUEL.rival,.1)}},100);
 addEventListener('pagehide',()=>DUEL.beacon());
