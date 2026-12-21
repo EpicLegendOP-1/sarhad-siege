@@ -53,10 +53,17 @@ function setupUpdates() {
     });
     if (r.response === 0) setImmediate(() => autoUpdater.quitAndInstall());
   });
-  autoUpdater.on('error', () => {}); // offline or GitHub unreachable: just play this version
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  /* show the download in the window title and on the taskbar button, so players can see an update is coming */
+  let busy = false;
+  const show = (t, p) => { if (!win || win.isDestroyed()) return; busy = !!t; win.setTitle(t || 'Sarhad Siege'); win.setProgressBar(p === undefined ? -1 : p); };
+  win.on('page-title-updated', (e) => { if (busy) e.preventDefault(); });
+  autoUpdater.on('update-available', (info) => show(`Sarhad Siege · downloading update ${info.version}…`, 0.01));
+  autoUpdater.on('download-progress', (p) => show(`Sarhad Siege · downloading update ${Math.floor(p.percent)}%`, Math.max(0.01, p.percent / 100)));
+  autoUpdater.on('update-downloaded', () => show(''));
+  autoUpdater.on('error', () => show('')); // offline or GitHub unreachable: just play this version
+  const check = () => { if (!busy) autoUpdater.checkForUpdates().catch(() => {}); };
   check();
-  setInterval(check, 2 * 60 * 60 * 1000);
+  setInterval(check, 15 * 60 * 1000);
 }
 
 app.whenReady().then(() => {
