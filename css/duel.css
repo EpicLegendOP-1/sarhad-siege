@@ -82,3 +82,31 @@ body.induel #hHp,body.induel #hTop,body.induel #hCash,body.induel #boss{display:
 /* connection label under the round text: ping and link type */
 .dmid .nt{font-size:10px;color:#8b97a3;white-space:nowrap;margin-top:1px}
 .dmid .nt.ok{color:#6fdc8c}.dmid .nt.mid{color:#ffcf5a}.dmid .nt.bad{color:#ff6a55}
+
+/* mode selector (1v1, 2v2, 3v3, 1v1v1) */
+.dmodes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px;border-radius:8px;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.1)}
+.dmodes button{font:700 20px/1 Teko,sans-serif;letter-spacing:.06em;padding:8px 6px 6px;border:0;border-radius:6px;cursor:pointer;color:#b8c4cf;background:transparent;transition:background .15s,color .15s,transform .12s}
+.dmodes button:hover:not(:disabled){color:#fff;background:rgba(255,255,255,.07)}
+.dmodes button.on{background:linear-gradient(180deg,#5cf09f,#2fc271);color:#05120a;box-shadow:0 2px 10px rgba(61,220,132,.35)}
+.dmodes button:disabled{opacity:.45;cursor:not-allowed}
+
+/* multi-player team & 1v1v1 chips, vote header, top bar and result screen */
+.dchip.p3{--c:#b46eff}
+.vtop{flex-wrap:wrap;justify-content:center}
+.vteam{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:center}
+.dside .dteam{display:flex;align-items:center;gap:6px}
+.dside .dteam .dchip .av{width:28px;height:28px;font-size:17px}
+.dside .dteam .dchip .nm{font-size:12px;max-width:74px}
+.dside .dchip.dead{opacity:.38;filter:grayscale(.85)}
+.dside.p3 .sc{color:#d8b4ff}.p3 .dhp i{background:#b46eff}
+#dbar.ffa{gap:6px}
+#dbar.ffa .dside{padding:5px 7px;gap:3px 6px}
+#dbar.ffa .dside .dchip .av{width:28px;height:28px;font-size:18px}
+#dbar.ffa .dside .dchip .nm{font-size:12px;max-width:72px}
+#dbar.ffa .dside .sc{font-size:28px}
+.dres.multi{flex-wrap:wrap;justify-content:center;gap:10px 14px}
+.dres-row{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.dres-row.win{border-color:var(--go);background:rgba(61,220,132,.12)}
+.dres-row b{font:700 32px/1 Teko,sans-serif;color:#fff;margin-left:6px}
+.vv .vp3{background:#b46eff}
+@media (max-width:760px){.dside .dteam .dchip .nm{display:none}}

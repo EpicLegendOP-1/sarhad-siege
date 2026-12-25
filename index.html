@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="css/duel.css">
 <link rel="stylesheet" href="css/skins.css">
 <link rel="stylesheet" href="css/weapons.css">
+<link rel="stylesheet" href="css/arsenal.css">
+<link rel="stylesheet" href="css/mobile.css">
 </head><body>
 <div id="intro" class="scr on">
   <div id="studio" class="tt">Epic Studios<small>presents</small></div>
@@ -51,6 +53,7 @@
   <button class="btn" id="bAdmin" hidden>Control panel</button>
   <button class="btn" id="bOut">Sign out</button>
   <div class="motd" id="motd" hidden></div>
+  <button type="button" class="wupd" id="wUpd"><span class="wupd-tag">NEW</span><b>Weapon Update</b><small>Melee &amp; Utility are here · 12 new items</small></button>
   <button class="onl" id="mOnline" hidden></button>
   <div class="spacer"></div>
   <div class="foot" id="mProg"></div><div class="foot" id="mCtl"></div><div class="foot">Made by Epic Studios</div>
@@ -61,6 +64,8 @@
     <div class="wtabs" id="wTabs">
       <button type="button" data-wt="pri" class="on">Primary</button>
       <button type="button" data-wt="sec">Secondary</button>
+      <button type="button" data-wt="mel">Melee<i class="wnew">NEW</i></button>
+      <button type="button" data-wt="utl">Utility<i class="wnew">NEW</i></button>
       <button type="button" data-wt="gear">Gear</button>
     </div>
     <div id="wPaneGuns">
@@ -119,10 +124,16 @@
 </div></div>
 <div id="duel" class="scr"><div class="col wide">
   <h2 class="tt">Duels</h2>
-  <p class="note">One real player, first to 5 rounds. You both vote for the map when the match is found.</p>
+  <div class="dmodes" id="dModes">
+    <button type="button" data-fmt="1v1" class="on">1v1</button>
+    <button type="button" data-fmt="2v2">2v2</button>
+    <button type="button" data-fmt="3v3">3v3</button>
+    <button type="button" data-fmt="1v1v1">1v1v1</button>
+  </div>
+  <p class="note" id="dModeNote">One real player, first to 5 rounds. You vote for the map when the match is found.</p>
   <input type="hidden" id="dMap" value="any">
-  <div class="dload"><div class="tag">Your guns</div><p class="dguns"><b id="dGuns"></b><small>Your starting Weapons loadout. You get 10 s to pick Primary &amp; Secondary in the duel.</small></p></div>
-  <button class="btn pri" id="dFind">Find opponent</button>
+  <div class="dload"><div class="tag">Your guns</div><p class="dguns"><b id="dGuns"></b><small>Your starting Weapons loadout. Pick all 4 slots at match start, and press M between rounds to swap.</small></p></div>
+  <button class="btn pri" id="dFind">Find 1v1 match</button>
   <div class="tag" id="dOnTag">Online now</div>
   <div class="wlist" id="dOnline"></div>
   <div class="tag">Play a friend</div>
@@ -145,7 +156,7 @@
 <div id="dpick" class="scr"><div class="dpwrap">
   <div class="dpban">
     <b id="dpTitle">Map: Wagah</b>
-    <div class="dptmr"><b id="dpTime">10s</b><div class="vbar"><i id="dpBar"></i></div></div>
+    <div class="dptmr"><b id="dpTime">15s</b><div class="vbar"><i id="dpBar"></i></div></div>
   </div>
   <div class="dprow">
     <div class="dpscore"><div id="dpMe"></div><b id="dpMyN">0</b><span>-</span><b id="dpOpN">0</b><div id="dpOp"></div></div>
@@ -153,13 +164,15 @@
   </div>
   <div class="dpround" id="dpRes"></div>
   <div class="dpslots" id="dpSlots">
-    <button type="button" class="dpslot on" data-slot="pri" id="dpSlotPri"><img id="dpImgPri" alt="" hidden><span>Primary</span></button>
-    <button type="button" class="dpslot" data-slot="sec" id="dpSlotSec"><img id="dpImgSec" alt="" hidden><span>Secondary</span></button>
+    <button type="button" class="dpslot on" data-slot="pri" id="dpSlot_pri"><img id="dpImg_pri" alt="" hidden><span>Primary</span></button>
+    <button type="button" class="dpslot" data-slot="sec" id="dpSlot_sec"><img id="dpImg_sec" alt="" hidden><span>Secondary</span></button>
+    <button type="button" class="dpslot" data-slot="mel" id="dpSlot_mel"><img id="dpImg_mel" alt="" hidden><span>Melee</span></button>
+    <button type="button" class="dpslot" data-slot="utl" id="dpSlot_utl"><img id="dpImg_utl" alt="" hidden><span>Utility</span></button>
   </div>
   <div class="dpgrid" id="dpGrid"></div>
   <div class="dpfoot">
     <div class="dpcur"><b id="dpGuns"></b><small id="dpHint"></small></div>
-    <button class="btn sm pri" id="dpReady" type="button">Lock in</button>
+    <button class="btn sm pri" id="dpReady" type="button" hidden>Done (M)</button>
   </div>
 </div></div>
 <div id="set" class="scr"><div class="col">
@@ -205,14 +218,23 @@
   <div id="boss"></div><div id="dbar"></div>
   <div class="pl" id="hHp"><span id="hHpN">150</span><div class="bar"><i id="hHpB" style="width:100%"></i></div><small id="hSpr"></small></div>
   <div class="pl" id="hAm"><div id="hWep"></div><span id="hAmmo">0</span> <span id="hRes"></span><div id="hRl"></div><div id="hStrike" style="display:none"></div></div>
-  <div id="slideFx"></div>
+  <div id="slideFx"></div><div id="smokeFx"></div><div id="iceFx"></div><div id="flashFx"></div><div id="abar"><i></i></div>
   <div id="xh"><i></i><i></i><i></i><i></i></div><div id="rdot"></div><div id="hm"></div><div id="dmg"></div><div id="dir"></div><div id="msg"></div><div id="feed"></div>
 </div>
 <div id="tc" class="scr"><div id="stick"><i></i></div>
-  <div class="tb" id="tFire">FIRE</div><div class="tb" id="tJump">JUMP</div><div class="tb" id="tSlide">SLIDE</div><div class="tb" id="tAim">AIM</div><div class="tb" id="tRel">R</div><div class="tb" id="tSwap">SWAP</div><div class="tb" id="tStrike" style="display:none">DRONE</div><div class="tb" id="tPause">II</div>
+  <div class="tb" id="tFire">FIRE</div><div class="tb" id="tJump">JUMP</div><div class="tb" id="tSlide">SLIDE</div><div class="tb" id="tAim">AIM</div><div class="tb" id="tRel">R</div><div class="tb" id="tSwap">SWAP</div><div class="tb" id="tMel">MELEE</div><div class="tb" id="tUtl">UTIL</div><div class="tb" id="tAlt">SKILL</div><div class="tb" id="tStrike" style="display:none">DRONE</div><div class="tb" id="tPause">II</div>
 </div>
 <div id="inv" hidden><div id="invT"></div><div class="two"><button class="btn sm pri" id="invYes">Accept</button><button class="btn sm" id="invNo">Decline</button></div></div>
+<div id="wuPop" hidden><div class="wupop">
+  <div class="wuhead"><span class="wupd-tag">NEW</span><h2 class="tt">Weapon Update</h2><p>Two new slots join your loadout: <b>Melee</b> (key 3) and <b>Utility</b> (key 4). Left click attacks, right click uses the item's skill. Unlock them on the Weapons screen.</p></div>
+  <div class="wucols">
+   <div><h3>Melee</h3><ul id="wuMel"></ul></div>
+   <div><h3>Utility</h3><ul id="wuUtl"></ul></div>
+  </div>
+  <div class="two"><button class="btn pri" id="wuGo" type="button">See them in Weapons</button><button class="btn" id="wuClose" type="button">Close</button></div>
+</div></div>
 <div id="fade"></div>
+<button type="button" id="dWpn"><b>M</b>Change weapons</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/world.js"></script>
@@ -240,7 +262,9 @@
 <script src="js/duel.js"></script>
 <script src="js/rivalgun.js"></script>
 <script src="js/skins.js"></script>
+<script src="js/arsenal.js"></script>
 <script src="js/weaponsui.js"></script>
 <script src="js/uifx.js"></script>
+<script src="js/mobile.js"></script>
 <script src="js/main.js"></script>
 </body></html>

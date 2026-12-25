@@ -45,6 +45,10 @@ function buildTruck(c){const g=new THREE.Group(),W=1.25;
  part(cab,B,0x22262a,1.27,1.3,0,.06,.62,1.5);for(let i=0;i<5;i++)part(cab,B,0x8a9095,1.3,1.06+i*.12,0,.03,.03,1.46,false);
  for(const z of[-.95,.95]){part(cab,B,0xfff2c0,1.28,1.25,z,.04,.2,.28,false);part(cab,B,0xd89a1a,1.28,1.02,z,.04,.08,.16,false)}
  part(cab,B,0x2b2e31,1.3,.86,0,.22,.24,2.5);
+ /* heavy steel bullbar & twin windscreen wipers */
+ for(const z of[-.55,.55])part(cab,C,0x2a2d31,1.42,1.25,z,.03,.66,.03,false);
+ for(const y of[1.04,1.42])part(cab,C,0x2a2d31,1.42,y,0,.028,1.5,.028,false).rotation.x=Math.PI/2;
+ for(const z of[-.45,.45]){const wp=part(cab,B,0x141618,1.24,1.88,z,.02,.42,.03,false);wp.rotation.x=.38}
  for(const z of[-1,1]){part(cab,B,0x22262a,.05,1.55,z*1.215,.03,1.2,.03,false);part(cab,B,0x22262a,.62,1.55,z*1.215,.03,1.2,.03,false);part(cab,B,0x8a9095,.45,1.45,z*1.22,.18,.04,.03,false);
   part(cab,C,0x3a3e42,1.05,2.3,z*1.45,.015,.5,.015,false).rotation.x=Math.PI/2;part(cab,B,0x1c1e20,1.05,2.2,z*1.68,.08,.42,.16);
   part(cab,B,0x3a3e42,.8,.62,z*1.2,.5,.05,.2,false);part(cab,B,0x3a3e42,.8,.38,z*1.2,.5,.05,.2,false)}

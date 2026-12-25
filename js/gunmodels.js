@@ -14,14 +14,17 @@ function studioEnv(){
  for(let i=0;i<p.count;i++){const y=p.getY(i)/20;if(y>0)c.copy(hor).lerp(top,Math.pow(y,.6));else c.copy(hor).lerp(bot,Math.min(1,-y*3));col.push(c.r,c.g,c.b)}
  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
  s.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
- const L=(w,h,x,y,z,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(k,k,k*.96),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};
- L(16,4,-5,14,5,2.4);L(4,12,15,5,-3,1.7);L(10,2.5,2,5,-16,1.4);L(6,2,-14,3,-8,1.1);
+ const L=(w,h,x,y,z,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(k,k,k*.97),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};
+ L(18,5,-5,14,5,2.8);L(5,14,15,5,-3,2.1);L(12,3,2,5,-16,1.7);L(7,3,-14,4,-8,1.35);L(14,4,0,-12,-6,.6);
  const pm=new THREE.PMREMGenerator(renderer),rt=pm.fromScene(s,.015);pm.dispose();geo.dispose();return rt.texture}
 const ENV=studioEnv();G.ENV=ENV;
 
 /* ---------- small textures ---------- */
 const nrm=(N,base,oct,seed,str,rep)=>{const t=normalTex(N,fbm(N,base,oct,seed),str);t.repeat.set(rep,rep);return t};
-const polyN=nrm(128,48,2,301,1.2,16),gripN=nrm(128,48,2,302,3,13),fabN=nrm(128,40,3,303,2.2,6);
+const polyN=nrm(128,48,2,301,1.35,16),gripN=nrm(128,48,2,302,3.4,14),fabN=nrm(128,40,3,303,2.3,6);
+/* carbon-weave & brushed-metal normal maps for crisp stylized-tactical weapon surfaces */
+const carbN=(()=>{const N=64,h=new Float32Array(N*N),W=N/8;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const cx=(x/W|0),cy=(y/W|0),u=(x%W)/W,v=(y%W)/W;h[y*N+x]=((cx+cy)%2?Math.sin(u*Math.PI):Math.sin(v*Math.PI))*.75}const t=normalTex(N,h,2.2);t.repeat.set(14,14);return t})();
+const metalN=(()=>{const N=64,f=fbm(N,32,2,308),h=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++)h[y*N+x]=f[(y%N)*N+((x>>2)%N)]*.55;const t=normalTex(N,h,1.6);t.repeat.set(8,8);return t})();
 const woodT=(()=>{const N=256,f=fbm(N,4,4,304),g=fbm(N,32,2,305),a=new Float32Array(N*N);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,r=.5+.5*Math.sin((y/N*26+f[i]*7)*Math.PI);a[i]=.72+r*.2+(g[i]-.5)*.12}
  const t=albedoTex(N,a);t.repeat.set(3,3);return t})();
@@ -51,25 +54,28 @@ const MTK=new Map();for(const k in MT)MTK.set(MT[k],k);
 const SHINY={steel:1,chrome:1,brass:1,blade:1,lens:1};
 const TOYC=new Map();
 function toy(k,c){const key=k+c;if(TOYC.has(key))return TOYC.get(key);const o=MT[k];let m;
- if(SHINY[k])m=sm(c,o.metalness,Math.max(.14,o.roughness*.85),{},1.2);
- else m=sm(c,k==='blk'||k==='alu'?.22:0,k==='grip'||k==='rubber'||k==='tanG'?.62:.42,{},.75);
+ if(SHINY[k]){m=sm(c,Math.max(.85,o.metalness),Math.max(.12,o.roughness*.78),{normalMap:k==='lens'?null:metalN},1.5);if(m.normalScale)m.normalScale.set(.25,.25)}
+ else if(k==='wood'||k==='woodD'){m=sm(c,0,.44,{map:woodT,normalMap:polyN},.85);m.normalScale.set(.2,.2)}
+ else if(k==='blk'||k==='alu'){m=sm(c,.38,.34,{normalMap:carbN},1.15);m.normalScale.set(.32,.32)}
+ else if(k==='grip'||k==='rubber'||k==='tanG'||k==='cord'){m=sm(c,.04,.74,{normalMap:gripN},.65);m.normalScale.set(.7,.7)}
+ else{m=sm(c,.08,.36,{normalMap:polyN},.95);m.normalScale.set(.3,.3)}
  TOYC.set(key,m);return m}
-const PAL_DEF={blk:0x2a2d33,alu:0x353a42,poly:0x2a2d33,grip:0x202328,dark:0x131417,rubber:0x1a1b1e};
+const PAL_DEF={blk:0x23262c,alu:0x323740,poly:0x262a31,grip:0x1b1e23,dark:0x101216,rubber:0x16181c};
 const PAL={
- ar:{alu:0x3b4252,tan:0xff8a1f,tanG:0x262a31,poly:0x262a31},
- carbine:{od:0xf1f3f5,poly:0x2c3038,dark:0x16c2ad,blk:0x2a2e35},
- shotgun:{wood:0xd2402e,woodD:0x8e2a20,red:0xffd23f},
- sniper:{tan:0x2f6fe0,dark:0x0f1830},
- crossbow:{wood:0x7b4dd6,alu:0xe9e2d0,blk:0x26222e,grip:0x1f1b26},
- gl:{od:0xffc21a,poly:0x1d1f24,grip:0x1d1f24,blk:0x24262b,brass:0xff6a1a,dark:0x0e0f11},
- wildcat:{yel:0xf6b51e,poly:0x1c1e22,blk:0x1f2125,grip:0x18191c},
- pistol:{blk:0x46c98a,poly:0x30343c},
- spray:{brown:0xff5c8a,red:0xffe14a},
- revolver:{woodD:0xc23b2c,blk:0x22242a},
- smg:{poly:0x7ccf3a,blk:0x24272c},
- flare:{orange:0xff4d2e,red:0xffd23f},
- daggers:{cord:0x1fb5c9},
- energy:{white:0xf2f5f8,poly:0x2b2f38,blk:0x3a3f4a},
+ ar:{alu:0x353c4c,tan:0xff8418,tanG:0x22262e,poly:0x22262e},
+ carbine:{od:0xf4f7fa,poly:0x262b34,dark:0x14d4bc,blk:0x252a32},
+ shotgun:{wood:0xdc3828,woodD:0x8c2218,red:0xffd43b,blk:0x20242a},
+ sniper:{tan:0x2870eb,dark:0x0c162c,blk:0x1e2229},
+ crossbow:{wood:0x824be6,alu:0xeee8d8,blk:0x231e2c,grip:0x1c1824},
+ gl:{od:0xffc61a,poly:0x1c1e24,grip:0x1a1c22,blk:0x22252b,brass:0xff6a1a,dark:0x0d0f12},
+ wildcat:{yel:0xffbe18,poly:0x1b1d22,blk:0x1e2127,grip:0x16181c},
+ pistol:{blk:0x38d48e,poly:0x2a2f38},
+ spray:{brown:0xff4d88,red:0xffe44a},
+ revolver:{woodD:0xc83526,blk:0x1e2128,chrome:0xd8e0e8},
+ smg:{poly:0x72d832,blk:0x20242b},
+ flare:{orange:0xff5024,red:0xffd43b},
+ daggers:{cord:0x1cc6dc,blade:0xdce4ec},
+ energy:{white:0xf5f8fc,poly:0x262b35,blk:0x343a46},
 };
 function paint(id,grp){const pal=Object.assign({},PAL_DEF,PAL[id]||{});grp.traverse(c=>{if(!c.isMesh)return;const k=MTK.get(c.material);if(k&&pal[k]!==undefined)c.material=toy(k,pal[k])})}
 G.PAL=PAL;
@@ -219,6 +225,8 @@ B.ar=M=>{const S=M.S,m=MT;
  for(const sx of[-1,1])for(let i=0;i<4;i++)A(S,box(.003,.014,.05,sx*.0435,-.012,.25+i*.075,.004),m.dark);
  rail(S,-.2,.555,.048,.05);A(S,tube(.0145,.0145,.555,.72,.008,0,14),m.blk);
  A(S,lathe([[0,.712],[.021,.712],[.022,.72],[.022,.795],[.017,.805],[0,.805]],16,.008),m.blk);for(const sx of[-1,1])A(S,box(.006,.009,.032,sx*.02,.008,.765),m.dark);
+ for(const sx of[-1,1])A(S,box(.004,.008,.26,sx*.044,.024,.36,.002),m.tan); /* vibrant accent side rails */
+ A(S,box(.012,.012,.012,0,.056,.54),m.glow); /* glowing front sight bead */
  A(S,disc(.009,0,.008,.806,false,12),m.dark);
  vgrip(S,.42,-.046,.12,m.tan);holo(S,.2,.02,.06);
  const bolt=M.part('bolt',[0,0,0]);A(bolt,box(.004,.02,.06,.0374,.012,-.03),m.steel);
@@ -257,7 +265,8 @@ B.smg=M=>{const S=M.S,m=MT;
 };
 B.shotgun=M=>{const S=M.S,m=MT;
  A(S,ext([[-.16,-.05],[.16,-.05],[.16,.042,.008],[-.13,.05,.012],[-.16,.03]],.088),m.blk);A(S,box(.04,.004,.08,0,-.051,.07),m.dark);A(S,box(.004,.034,.085,.0442,.005,.03),m.dark);
- A(S,tube(.026,.026,.16,.8,.025,0,20),m.blk);A(S,box(.012,.006,.62,0,.055,.48),m.blk);A(S,new THREE.SphereGeometry(.007,8,6).translate(0,.062,-.785),m.brass);
+ A(S,tube(.026,.026,.16,.8,.025,0,20),m.blk);A(S,box(.012,.006,.62,0,.055,.48),m.blk);A(S,new THREE.SphereGeometry(.008,8,6).translate(0,.063,-.785),m.glow);
+ for(let i=0;i<6;i++)A(S,box(.034,.012,.028,0,.048,.22+i*.06,.003),m.steel); /* perforated barrel heat-shield vents */
  A(S,lathe([[0,.795],[.028,.795],[.028,.805],[.02,.806],[0,.806]],20,.025),m.blk);A(S,disc(.018,0,.025,.807,false,16),m.dark);
  A(S,tube(.022,.022,.16,.72,-.03,0,16),m.blk);A(S,lathe([[0,.72],[.022,.72],[.018,.75],[0,.75]],16,-.03),m.blk);A(S,ext([[.685,-.058,.008],[.715,-.058,.008],[.715,.052,.008],[.685,.052,.008]],.062),m.blk);
  A(S,ext([[-.16,.036],[-.3,.022],[-.52,.012,.01],[-.53,-.15,.01],[-.48,-.16],[-.3,-.1],[-.255,-.215,.02],[-.2,-.22,.015],[-.17,-.12],[-.135,-.08],[-.16,-.05]],.074),m.wood);
@@ -276,6 +285,7 @@ B.sniper=M=>{const S=M.S,m=MT;
  for(let i=0;i<4;i++)for(const sx of[-1,1])A(S,box(.002,.014,.05,sx*.037,-.032,.24+i*.07,.004),m.dark);
  A(S,lathe([[0,.2],[.025,.2],[.025,.26],[.021,.31],[.019,.9],[0,.9]],18,.03),m.blk);for(let k=0;k<4;k++)A(S,box(.003,.006,.46,0,.0195,.57).rotateZ(k*Math.PI/2+.785).translate(0,.03,0),m.dark);
  A(S,lathe([[0,.895],[.028,.895],[.028,1.0],[.022,1.005],[0,1.005]],18,.03),m.blk);for(let k=0;k<3;k++)for(const sx of[-1,1])A(S,box(.008,.012,.014,sx*.025,.03,.915+k*.028),m.dark);A(S,disc(.01,0,.03,1.006,false,12),m.dark);
+ A(S,new THREE.TorusGeometry(.044,.0035,8,22).translate(0,.13,-.24),m.eglow); /* glowing blue scope objective trim */
  rail(S,-.18,.17,.062,.04);for(const u of[-.07,.08]){A(S,box(.034,.05,.026,0,.098,u,.004),m.blk);A(S,lathe([[.03,-.013],[.036,-.013],[.036,.013],[.03,.013]],20).translate(0,.13,-u),m.blk)}
  scopeOn(S,.13,-.27,.25);
  A(S,tube(.026,.024,-.27,-.2,.03,0,16),m.blk);
@@ -422,7 +432,7 @@ B.daggers=M=>{const m=MT;
   A(k,lathe([[0,.072],[.017,.074],[.017,.082],[0,.084]],14,y,x),m.blk);
   A(k,new THREE.TorusGeometry(.017,.0045,8,18).rotateY(Math.PI/2).translate(x,y,.045),m.blk);
   A(k,ext([[.08,-.012],[.15,-.02,.01],[.25,-.006],[.29,0],[.25,.006],[.15,.02,.01],[.08,.012]],.006,{x,b:.0022}).translate(0,y,0),m.blade);
-  A(k,box(.008,.004,.18,x,y,.18),m.blk)}
+  A(k,box(.008,.004,.18,x,y,.18),m.blk);A(k,box(.003,.005,.15,x,y,.185),m.eglow)} /* glowing cyan core edge on twin daggers */
  M.R.home=M.pose(.16,-.06,.0,-Math.PI/2,0,0);M.L.home=M.pose(-.16,-.06,.0,-Math.PI/2,0,0);
  M.muz=[0,0,-.3];M.port=null;M.casing=null;M.reload='knives';M.grip='knife';M.lgrip='knife';M.hip=[.0,-.2,-.44];M.tilt=[0,0,0,0,0,0];
 };
@@ -497,8 +507,10 @@ function build(w){
  const old=VM[w.id];if(old){camera.remove(old);old.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry!==BOXG&&o.geometry!==CYL)o.geometry.dispose()})}
  VSP.add(M.root);VM[w.id]=M.root;G.models[w.id]=M;
 }
-for(const w of WEAPONS){try{build(w)}catch(e){console.error('gun model',w.id,e)}}
+for(const w of WEAPONS){if(!B[w.id])continue;try{build(w)}catch(e){console.error('gun model',w.id,e)}}
 G.bake=bake;
+/* building blocks for js/arsenal.js (melee and utility models share the same hands, sleeves and paint) */
+G.H={hand,forearm,ext,lathe,tube,box,disc,ring,A,rod,bake,sm,shape,toy,V,D2R,MT};
 /* Low graphics (phones): the same guns with cheaper per-vertex lighting */
 const LOWM=new Map();
 function lowMat(m){if(!m.isMeshStandardMaterial)return m;if(!LOWM.has(m)){const c=m.color.clone();if(m.metalness>.5)c.multiplyScalar(1.25);

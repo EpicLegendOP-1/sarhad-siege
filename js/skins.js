@@ -194,9 +194,10 @@ const SK={list:LIST,by:BY,mat:skinMat,atlas,dress,canWear,
 window.SKINS=SK;
 /* the rival in a duel wears the skin they picked */
 const _mk=DUEL.makeRival.bind(DUEL);
-DUEL.makeRival=function(){const e=_mk();try{const id=this.opp&&this.opp.skin,S=BY[id];
+DUEL.makeRival=function(p){const e=_mk(p),o=p||this.opp;try{const id=o&&o.skin,S=BY[id];
  /* an exclusive skin is only shown once the server confirms the rival really is that account; until then they look like a Recruit */
- if(S&&S.owner&&OK[this.id]!==id){dress(e,'recruit');verify(this,e,S)}else dress(e,id)}catch(err){console.warn('blocky rival',err)}return e};
+ if(S&&S.owner){if(!this.isMulti||!this.isMulti()){if(OK[this.id]!==id){dress(e,'recruit');verify(this,e,S)}else dress(e,id)}else dress(e,String(o.name||'').toLowerCase()===S.owner.toLowerCase()?id:'recruit')}
+ else dress(e,id)}catch(err){console.warn('blocky rival',err)}return e};
 /* anyone could edit their game to send an exclusive skin's id, so ask the server who the rival is. Both players register
    the duel on the server with their real account (duel_open), and duel_who answers with the username behind that row */
 const OK={};

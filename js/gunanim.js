@@ -44,16 +44,16 @@ for(const id in G.models){const M=G.models[id],L=M.L,R=M.R;
 function MT_EGLOW(){return G.MT&&G.MT.eglow}
 
 /* ---------- state ---------- */
-const DRAW_D=.34;
+const DRAW_D=.28;
 const S={};for(const k of['z','p','y','r','sx','sy','ly'])S[k]={x:0,v:0};
-const K={z:[220,20],p:[170,15],y:[150,16],r:[150,14],sx:[90,13],sy:[90,13],ly:[120,12]};
+const K={z:[280,22],p:[220,17],y:[190,18],r:[185,16],sx:[105,14],sy:[105,14],ly:[145,13]};
 function stepS(dt){for(const k in S){const s=S[k],[kk,c]=K[k];let n=dt>.02?2:1;const h=dt/n;while(n--){s.v+=(-kk*s.x-c*s.v)*h;s.x+=s.v*h}}}
 const A={id:null,shotT:9,shotN:0,drawT:9,drawD:.5,rl:0,rlK:0,lastK:0,rlN:0,rlEmpty:false,insp:-1,spr:0,sl:0,lastYaw:0,lastPitch:0,wasG:true,airVy:0,cyc:false,knife:0,kT:[9,9],fan:false,fanT:9,drumN:0,cylN:0,breath:0,flT:9,pumpCas:false,boltCas:false};
 const tmpL=pose(),tmpR=pose(),tP=V(0,0,0),tQ=new THREE.Quaternion(),tE=new THREE.Euler(),wv=V(0,0,0),ev=V(0,0,0),UP=V(0,1,0);
 
 /* ---------- recoil feel per gun sound: back, flip up, yaw wobble, roll wobble ---------- */
-const REC={energy:[.02,.05,.02,.03],wildcat:[.018,.04,.03,.04],mid:[.03,.06,.02,.03],light:[.032,.16,.03,.05],shotgun:[.075,.22,.04,.06],sniper:[.085,.2,.03,.05],launcher:[.055,.16,.03,.04],heavy:[.055,.34,.04,.08],flare:[.035,.22,.03,.05],bow:[.012,.03,.01,.01],throw:[0,0,0,0]};
-const RECW={smg:[.016,.035,.03,.04],carbine:[.026,.055,.015,.02]};
+const REC={energy:[.024,.06,.024,.035],wildcat:[.021,.048,.034,.045],mid:[.036,.075,.025,.036],light:[.038,.19,.035,.06],shotgun:[.09,.27,.048,.075],sniper:[.1,.25,.035,.06],launcher:[.068,.2,.036,.05],heavy:[.068,.4,.048,.095],flare:[.046,.28,.036,.06],bow:[.018,.045,.014,.016],throw:[0,0,0,0]};
+const RECW={smg:[.02,.044,.034,.048],carbine:[.032,.068,.02,.026]};
 
 /* ---------- shell casings (one instanced mesh per kind: few draws) ---------- */
 const CAS={};
@@ -103,7 +103,7 @@ function flash(M,w){const fl=M.root.userData.flash,f=FL[w.snd]||FL.mid;
 const _so=shootOnce;
 shootOnce=function(w){const r=_so(w);if(r)try{onShot(w)}catch(e){console.error(e)}return r};
 function onShot(w){const M=G.models[w.id];if(!M)return;A.shotT=0;A.shotN++;A.insp=-1;
- const R=RECW[w.id]||REC[w.snd]||REC.mid,ad=1-P.adsK*.5,mag=P.ammo[w.id]?P.ammo[w.id].mag:0;
+ const R=RECW[w.id]||REC[w.snd]||REC.mid,ad=(1-P.adsK*.5)*(1.3-P.adsK*.3), /* hip kick 30% chunkier, ADS unchanged */mag=P.ammo[w.id]?P.ammo[w.id].mag:0;
  S.z.x+=R[0]*.5*ad;S.z.v+=R[0]*16*ad;S.p.v+=R[1]*15*ad;S.y.v+=(Math.random()*2-1)*R[2]*14;S.r.v+=(Math.random()*2-1)*R[3]*14;
  A.cyc=mag>0;A.pumpCas=false;A.boltCas=false;
  if(w.id==='daggers'){A.kT[A.knife]=0;A.knife^=1}
@@ -119,6 +119,7 @@ function onShot(w){const M=G.models[w.id];if(!M)return;A.shotT=0;A.shotN++;A.ins
  else smoke(muz,w.snd==='shotgun'||w.snd==='sniper'||w.snd==='launcher'?2:1,w.snd==='light'?.18:w.snd==='bow'||w.snd==='throw'?0:.26);
 }
 addEventListener('keydown',e=>{if(MODE.cur!=='play'||e.repeat||e.code!==BINDS.inspect)return;const w=cw();
+ if(!w||w.melee||w.util)return; /* melee inspects live in arsenal.js */
  if(P.rl>0||A.drawT<A.drawD||P.adsK>.2||P.burstLeft>0||P.fanLeft>0||A.shotT<.3)return;A.insp=A.insp>=0?-1:0;if(A.insp===0)snd('inspect')});
 
 /* ---------- reload timelines (k = 0..1 through the game's own reload time) ---------- */
@@ -226,7 +227,7 @@ const O={gp:V(0,0,0),gr:V(0,0,0),L:null,R:null};
 const _up=updatePlayer;
 updatePlayer=function(dt){_up(dt);try{tick(dt)}catch(e){console.error('gun anim',e)}};
 function tick(dt){
- const w=cw(),M=G.models[w.id];tickCasings(dt);tickSmoke(dt);if(!M)return;const root=M.root,a=P.ammo[w.id]||{mag:0,res:0};
+ const w=cw(),M=G.models[w.id];tickCasings(dt);tickSmoke(dt);if(!M||M.custom)return;const root=M.root,a=P.ammo[w.id]||{mag:0,res:0};
  if(A.id!==w.id){A.id=w.id;A.shotT=9;A.insp=-1;A.drawT=0;A.drawD=DRAW_D;A.rl=0;A.kT=[9,9];A.cylN=0;A.drumN=0;A.lastS=0;A.hamTarget=1;A.xbT=-1;A.xbLast=-1;snd('draw')}
  if(P.sw>0&&A.lastSw<=0&&A.drawT>.1){A.drawT=0;A.drawD=DRAW_D;snd('draw')}
  if(A.shotT<A.drawT&&A.drawT<A.drawD)A.drawT=A.drawD; /* shooting ends the equip flourish at once */A.lastSw=P.sw;

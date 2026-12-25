@@ -23,7 +23,7 @@ function loading(title,sub,tips,dur,mid,done){
   if(k>.45&&!midDone){midDone=true;mid&&mid()}if(k<1)setTimeout(step,40);else setTimeout(done,200)})();
 }
 function startRun(m){
- loadout={pri:AUTH.save.pri,sec:AUTH.save.sec};
+ loadout={pri:AUTH.save.pri,sec:AUTH.save.sec,mel:AUTH.save.mel||'fists',utl:AUTH.save.utl||'grenade'};
  loading(m.name,m.side,m.tips.concat(GENERAL_TIPS),1700,()=>{clearActors();buildMap(m);applyQuality()},()=>{
   MATCH.start(m);STRIKE.cd=0;if(STRIKE.active){scene.remove(STRIKE.active.g);STRIKE.active=null}bossSig='';$('boss').innerHTML='';MODE.cur='play';show('hud');hudHp();hudAmmo();hudTop();bigMsg(m.name,m.side);
  });
@@ -36,12 +36,12 @@ function resume(){MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();initA
 function toMenu(){MATCH.quit();AUTH.loadMotd();AUTH.syncGifts();clearActors();MODE.cur='menu';show('menu');renderMenu();for(const k in VM)VM[k].visible=false;camera.fov=70;camera.updateProjectionMatrix();camera.rotation.set(0,0,0);camera.position.set(0,0,0);menuCycleT=0}
 function toLogin(){MODE.cur='login';show('login');$('lMsg').textContent='';$('cs').hidden=true;
  $('gClaude').disabled=true;$('onlineBox').hidden=true;$('localTag').textContent=AUTH.online?'Online account':'Account';if(AUTH.banned){$('lMsg').textContent='This account is banned from Sarhad Siege.';['gClaude','lIn','lNew','csGo'].forEach(i=>$(i).disabled=true)}
- $('dbNote').textContent=AUTH.online?'Connected to the game server. Your account, progress and scores are saved online, so you can sign in from any device. New here? Type a username and password, then press Create account.':'The game server could not be reached, so your account, progress and scores are saved in this browser only.'}
+ $('dbNote').textContent=AUTH.online?'Connected to the game server. Your account, progress and scores are saved online, so you can sign in from any device. New here? Type a username and password, then press Create account.':'The game server could not be reached, so your account, progress and scores are saved on this device only.'}
 
 /* ---------- login ---------- */
 async function busy(btn,fn){const all=[$('gClaude'),$('lIn'),$('lNew'),$('csGo')],was=all.map(b=>b.disabled);all.forEach(b=>b.disabled=true);$('lMsg').textContent='Working…';
  try{await fn();$('lMsg').textContent='';afterLogin()}catch(e){$('lMsg').textContent=e.message||'Something went wrong. Try again.'}finally{all.forEach((b,i)=>b.disabled=was[i])}}
-function afterLogin(){if(AUTH.banned){AUTH.logout();toLogin();return}loadout={pri:AUTH.save.pri,sec:AUTH.save.sec};AUTH.submitScore();toMenu()}
+function afterLogin(){if(AUTH.banned){AUTH.logout();toLogin();return}loadout={pri:AUTH.save.pri,sec:AUTH.save.sec,mel:AUTH.save.mel||'fists',utl:AUTH.save.utl||'grenade'};AUTH.submitScore();toMenu()}
 $('lf').addEventListener('submit',e=>{e.preventDefault();busy($('lIn'),()=>AUTH.login($('lu').value,$('lp').value))});
 $('lNew').onclick=()=>busy($('lNew'),()=>AUTH.register($('lu').value,$('lp').value));
 $('gClaude').onclick=async()=>{initAudio();$('lMsg').textContent='Checking your profile…';let p=null;try{p=await AUTH.claudeProfile()}catch(e){}
@@ -49,9 +49,9 @@ $('gClaude').onclick=async()=>{initAudio();$('lMsg').textContent='Checking your 
 $('csGo').onclick=()=>busy($('csGo'),()=>AUTH.loginClaude($('csName').value));
 
 /* ---------- menus ---------- */
-function renderMenu(){const s=AUTH.save;$('bAdmin').hidden=!AUTH.isOwner;{const t=[AUTH.motd,AUTH.giftNote].filter(Boolean).join(' · ');$('motd').hidden=!t;$('motd').textContent=t}$('mWho').innerHTML='Signed in as <b>'+esc(AUTH.name)+'</b> · '+(AUTH.rec&&AUTH.rec.admin?(AUTH.kind==='online'?'owner account · online':'admin test account · this browser'):AUTH.kind==='online'?'online account':'local account · this browser');
+function renderMenu(){const s=AUTH.save;$('bAdmin').hidden=!AUTH.isOwner;{const t=[AUTH.motd,AUTH.giftNote].filter(Boolean).join(' · ');$('motd').hidden=!t;$('motd').textContent=t}$('mWho').innerHTML='Signed in as <b>'+esc(AUTH.name)+'</b> · '+(AUTH.rec&&AUTH.rec.admin?(AUTH.kind==='online'?'owner account · online':'admin test account · this device'):AUTH.kind==='online'?'online account':'local account · this device');
  $('mCash').textContent='Cash $'+s.cash+' · Best '+s.best;$('mProg').textContent='Borders secured: '+s.cleared.length+' of '+MAPS.length+' · Kills: '+s.kills;
- const k=a=>keyName(BINDS[a]);$('mCtl').textContent=SETTINGS.touch?'Touch: left side moves, right side looks.':k('fwd')+k('left')+k('back')+k('right')+' move · '+k('sprintToggle')+' toggle sprint · '+k('sprint')+' sprint · '+k('crouch')+' slide · '+k('jump')+' jump · '+k('reload')+' reload · '+k('strike')+' drone strike · '+k('ammo')+' buy ammo · '+k('pri')+'/'+k('sec')+' swap · Right click aim'}
+ const k=a=>keyName(BINDS[a]);$('mCtl').textContent=SETTINGS.touch?'Touch: left side moves, right side looks.':k('fwd')+k('left')+k('back')+k('right')+' move · '+k('sprintToggle')+' toggle sprint · '+k('sprint')+' sprint · '+k('crouch')+' slide · '+k('jump')+' jump · '+k('reload')+' reload · '+k('strike')+' drone strike · '+k('ammo')+' buy ammo · '+k('pri')+'/'+k('sec')+'/'+k('mel')+'/'+k('utl')+' guns, melee, utility · '+k('qmel')+'/'+k('qutl')+' quick melee/utility · Right click aim or skill'}
 function renderArmory(){
  const s=AUTH.save;$('aCash').textContent='Cash $'+s.cash;
  for(const slot of['pri','sec'])$(slot==='pri'?'aPri':'aSec').innerHTML=WEAPONS.filter(w=>w.slot===slot).map(w=>{const own=s.owned.includes(w.id),eq=s[slot]===w.id;
@@ -103,11 +103,11 @@ $('oMenu').onclick=toMenu;
 document.addEventListener('pointerdown',initAudio,{once:true});
 
 /* ---------- touch controls ---------- */
-const tc=$('tc'),stick=$('stick'),tIds={},tBtn={tFire:'fire',tSlide:'crouch'};
+const tc=$('tc'),stick=$('stick'),tIds={},tBtn={tFire:'fire',tSlide:'crouch',tAlt:'alt'};
 tc.addEventListener('touchstart',e=>{if(document.body.classList.contains('hudedit'))return;e.preventDefault();
  for(const t of e.changedTouches){const el=t.target.closest&&t.target.closest('.tb');
   if(el){el.classList.add('dn');tIds[t.identifier]={btn:el.id};if(tBtn[el.id])TOUCH[tBtn[el.id]]=true;
-   if(el.id==='tJump')doJump();if(el.id==='tSlide')crouchPress();if(el.id==='tRel')startReload();if(el.id==='tStrike')droneStrike();if(el.id==='tSwap')swapTo(P.cur==='pri'?'sec':'pri');if(el.id==='tPause')pauseGame();if(el.id==='tAim')TOUCH.aim=!TOUCH.aim;continue}
+   if(el.id==='tJump')doJump();if(el.id==='tSlide')crouchPress();if(el.id==='tRel')startReload();if(el.id==='tStrike')droneStrike();if(el.id==='tSwap')swapTo(quickSwap());if(el.id==='tMel')swapTo(P.cur==='mel'?(P.lastGun||'pri'):'mel');if(el.id==='tUtl')swapTo(P.cur==='utl'?(P.lastGun||'pri'):'utl');if(el.id==='tPause')pauseGame();if(el.id==='tAim')TOUCH.aim=!TOUCH.aim;continue}
   if(t.clientX<innerWidth*.45&&!Object.values(tIds).some(v=>v.stick)){tIds[t.identifier]={stick:1,x:t.clientX,y:t.clientY};stick.style.display='block';stick.style.left=(t.clientX-55)+'px';stick.style.top=(t.clientY-55)+'px'}
   else tIds[t.identifier]={look:1,x:t.clientX,y:t.clientY};
  }},{passive:false});

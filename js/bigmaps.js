@@ -9,16 +9,30 @@ for(const m of MAPS){const s=SIZE[m.id];if(!s)continue;const k=Math.sqrt((s[0]*s
  m.area0=m.bx*m.bz;m.old=[m.bx,m.bz];m.bx=s[0];m.bz=s[1];m.fog=[m.fog[0],m.fog[1]*Math.min(k,1.3),m.fog[2]*Math.min(k,1.35)]}
 
 /* ---------- building blocks ---------- */
-const GLASSC=0x9fd0ff,DOOR=0x2e3a46,ROOF=0x6e6a64;
-/* a closed building with a roof lip, windows and a door on the given faces */
+const GLASSC=0x8cc8f2,DOOR=0x2e3a46,ROOF=0x6e6a64,TRIM=0x3f444a,SILL=0xaba59a;
+/* a detailed building with recessed framed windows, stone sills, door awning, corner pilasters, roof coping & AC/vents */
 function building(x,z,w,d,h,c,o={}){
- solidBox(x,0,z,w,h,d,c);deco(BOXG,o.roof||ROOF,x,h+.15,z,w+.5,.3,d+.5);
+ const dk=new THREE.Color(c).multiplyScalar(.82).getHex();
+ solidBox(x,0,z,w,h,d,c);
+ /* base plinth & corner pilasters for crisp architectural silhouette */
+ deco(BOXG,dk,x,.22,z,w+.16,.44,d+.16,false);
+ for(const a of[-1,1])for(const b of[-1,1])deco(BOXG,dk,x+a*(w/2-.04),h/2,z+b*(d/2-.04),.34,h+.1,.34,false);
+ /* roof slab, parapet walls & dark coping cap */
+ deco(BOXG,o.roof||ROOF,x,h+.15,z,w+.5,.3,d+.5);
  deco(BOXG,c,x,h+.55,z-d/2-.05,w+.5,.5,.25);deco(BOXG,c,x,h+.55,z+d/2+.05,w+.5,.5,.25);deco(BOXG,c,x-w/2-.05,h+.55,z,.25,.5,d+.5);deco(BOXG,c,x+w/2+.05,h+.55,z,.25,.5,d+.5);
- const win=(fx,fz,along,len)=>{const n=Math.max(1,Math.floor(len/3.2));for(let i=0;i<n;i++){const t=(i+.5)/n-.5;
-  for(const y of h>5.5?[1.8,4.6]:[1.9]){if(along==='x')deco(BOXG,GLASSC,fx+t*len,y,fz,1.6,1.1,.06,false);else deco(BOXG,GLASSC,fx,y,fz+t*len,.06,1.1,1.6,false)}}};
- for(const f of o.faces||['n','s']){if(f==='n')win(x,z+d/2+.04,'x',w-2);if(f==='s')win(x,z-d/2-.04,'x',w-2);if(f==='e')win(x+w/2+.04,z,'z',d-2);if(f==='w')win(x-w/2-.04,z,'z',d-2)}
- if(o.door){const[f,off]=o.door;if(f==='n'||f==='s')deco(BOXG,DOOR,x+off,1.15,z+(f==='n'?1:-1)*(d/2+.05),1.6,2.3,.1,false);else deco(BOXG,DOOR,x+(f==='e'?1:-1)*(w/2+.05),1.15,z+off,.1,2.3,1.6,false)}
- if(o.ac)for(const[ax,az]of o.ac)deco(BOXG,0x9aa0a6,x+ax,h+.75,z+az,1.2,.9,1)}
+ deco(BOXG,TRIM,x,h+.84,z-d/2-.05,w+.58,.08,.32,false);deco(BOXG,TRIM,x,h+.84,z+d/2+.05,w+.58,.08,.32,false);deco(BOXG,TRIM,x-w/2-.05,h+.84,z,.32,.08,d+.58,false);deco(BOXG,TRIM,x+w/2+.05,h+.84,z,.32,.08,d+.58,false);
+ /* windows with dark frame, center mullion and protruding sill */
+ const win=(fx,fz,along,len,sgn)=>{const n=Math.max(1,Math.floor(len/3.2));for(let i=0;i<n;i++){const t=(i+.5)/n-.5;
+  for(const y of h>5.5?[1.8,4.6]:[1.9]){
+   if(along==='x'){const wx=fx+t*len;deco(BOXG,TRIM,wx,y,fz,1.76,1.26,.08,false);deco(BOXG,GLASSC,wx,y,fz+sgn*.03,1.56,1.06,.05,false);deco(BOXG,TRIM,wx,y,fz+sgn*.05,.06,1.08,.04,false);deco(BOXG,SILL,wx,y-.68,fz+sgn*.12,1.88,.12,.22,false)}
+   else{const wz=fz+t*len;deco(BOXG,TRIM,fx,y,wz,.08,1.26,1.76,false);deco(BOXG,GLASSC,fx+sgn*.03,y,wz,.05,1.06,1.56,false);deco(BOXG,TRIM,fx+sgn*.05,y,wz,.04,1.08,.06,false);deco(BOXG,SILL,fx+sgn*.12,y-.68,wz,.22,.12,1.88,false)}}}};
+ for(const f of o.faces||['n','s']){if(f==='n')win(x,z+d/2+.03,'x',w-2,1);if(f==='s')win(x,z-d/2-.03,'x',w-2,-1);if(f==='e')win(x+w/2+.03,z,'z',d-2,1);if(f==='w')win(x-w/2-.03,z,'z',d-2,-1)}
+ /* framed door with metal awning canopy & handle */
+ if(o.door){const[f,off]=o.door,sgn=(f==='n'||f==='e')?1:-1;
+  if(f==='n'||f==='s'){const dz=z+sgn*(d/2+.05);deco(BOXG,TRIM,x+off,1.2,dz,1.86,2.45,.12,false);deco(BOXG,DOOR,x+off,1.15,dz+sgn*.03,1.56,2.28,.08,false);deco(BOXG,TRIM,x+off,2.52,dz+sgn*.45,2.2,.12,.95,false);deco(BOXG,0xc5cbd1,x+off+.55,1.12,dz+sgn*.09,.08,.24,.06,false)}
+  else{const dx=x+sgn*(w/2+.05);deco(BOXG,TRIM,dx,1.2,z+off,.12,2.45,1.86,false);deco(BOXG,DOOR,dx+sgn*.03,1.15,z+off,.08,2.28,1.56,false);deco(BOXG,TRIM,dx+sgn*.45,2.52,z+off,.95,.12,2.2,false);deco(BOXG,0xc5cbd1,dx+sgn*.09,1.12,z+off+.55,.06,.24,.08,false)}}
+ if(o.ac)for(const[ax,az]of o.ac){deco(BOXG,0x9aa0a6,x+ax,h+.75,z+az,1.2,.9,1);deco(BOXG,0x2a2e33,x+ax,h+.75,z+az+.52,.7,.6,.04,false)}
+ deco(CYL,0x7d838a,x-w*.28,h+.95,z-d*.22,.16,1.1,.16,false)}
 /* a shipping box, 8 m long, ribbed by the graphics code; two high when stack. Each one gets corner posts and
    castings, top and bottom rails, and doors with lock bars on one end (decoration, joined into the map's few draws) */
 const STEEL='paint';
@@ -57,19 +71,54 @@ function crane(x0,x1,z,dep,c=0xd9a521){const H=10.5,xm=(x0+x1)/2,span=Math.abs(x
  for(const a of[-1,1])for(const b of[-1,1])kd(deco(CYL,0x1d1f21,tx+a*.6,H-1.9,z+b*.5,.025,5,.025,false),STEEL);
  kd(deco(BOXG,c,tx,H-4.45,z,1.7,.28,dep-.4),STEEL);kd(deco(BOXG,dk,tx,H-4.25,z,.7,.25,.7),STEEL);
  for(const b of[-1,1])kd(deco(BOXG,0xf2c230,tx,H-4.45,z+b*(dep/2-.25),1.8,.32,.12,false),STEEL);}
-/* a guard tower on four legs with a cabin: X-braced sides, a ladder, a railed walkway, an antenna and a searchlight */
-function tower(x,z,c){for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])deco(CYL,0x4a4f55,x+a*1.1,2.6,z+b*1.1,.12,5.2,.12);
+/* a detailed guard watch tower: concrete footings, X-braced steel legs, ladder, armored parapet walkway, barred windows, overhang roof, beacon & dual antennas */
+function tower(x,z,c){
+ for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]]){deco(CYL,0x4a4f55,x+a*1.1,2.6,z+b*1.1,.13,5.2,.13);deco(BOXG,0x7b7870,x+a*1.1,.22,z+b*1.1,.5,.44,.5,false)}
  const ang=Math.atan2(4.2,2.2),L=Math.hypot(4.2,2.2);
  for(const s of[-1,1])for(const t of[-1,1]){kd(deco(BOXG,0x4a4f55,x+s*1.1,3,z,.05,.07,L,false),STEEL).rotation.x=t*ang;kd(deco(BOXG,0x4a4f55,x,3,z+s*1.1,L,.07,.05,false),STEEL).rotation.z=t*ang}
  for(const s of[-1,1]){kd(deco(BOXG,0x4a4f55,x+s*1.1,.9,z,.06,.06,2.2,false),STEEL);kd(deco(BOXG,0x4a4f55,x,.9,z+s*1.1,2.2,.06,.06,false),STEEL)}
  for(const o of[-.22,.22])kd(deco(BOXG,0x2f3236,x+o,2.6,z-1.25,.04,5.2,.04,false),STEEL);for(let y=.4;y<5.1;y+=.33)kd(deco(BOXG,0x2f3236,x,y,z-1.25,.46,.03,.04,false),STEEL);
- kd(deco(BOXG,0x55595e,x,5.12,z,3.8,.12,3.8),STEEL);
- for(const s of[-1,1]){kd(deco(BOXG,0x2f3236,x+s*1.85,6.05,z,.04,.04,3.7,false),STEEL);kd(deco(BOXG,0x2f3236,x,6.05,z+s*1.85,3.7,.04,.04,false),STEEL);
-  for(const t of[-1.85,0,1.85]){kd(deco(BOXG,0x2f3236,x+s*1.85,5.6,z+t,.04,.9,.04,false),STEEL);kd(deco(BOXG,0x2f3236,x+t,5.6,z+s*1.85,.04,.9,.04,false),STEEL)}}
- kd(deco(CYL,0x2f3236,x+1.1,8.6,z+1.1,.02,2,.02,false),STEEL);
+ /* steel catwalk deck + waist-high armored skirt & top rails */
+ kd(deco(BOXG,0x55595e,x,5.12,z,4.0,.14,4.0),STEEL);
+ for(const s of[-1,1]){
+  kd(deco(BOXG,0x464b50,x+s*1.94,5.48,z,.06,.56,3.92,false),STEEL);kd(deco(BOXG,0x464b50,x,5.48,z+s*1.94,3.92,.56,.06,false),STEEL);
+  kd(deco(BOXG,0x2f3236,x+s*1.94,6.12,z,.05,.05,3.94,false),STEEL);kd(deco(BOXG,0x2f3236,x,6.12,z+s*1.94,3.94,.05,.05,false),STEEL);
+  for(const t of[-1.94,0,1.94]){kd(deco(BOXG,0x2f3236,x+s*1.94,5.64,z+t,.05,.96,.05,false),STEEL);kd(deco(BOXG,0x2f3236,x+t,5.64,z+s*1.94,.05,.96,.05,false),STEEL)}}
+ /* twin antennas, red aviation beacon & searchlight */
+ kd(deco(CYL,0x2f3236,x+1.1,8.7,z+1.1,.022,2.2,.022,false),STEEL);
+ kd(deco(CYL,0x2f3236,x+.75,8.45,z+1.1,.018,1.7,.018,false),STEEL);
+ deco(BOXG,0xff3a2f,x+1.1,9.85,z+1.1,.14,.14,.14,false);
  kd(deco(CYL,0x3a3f45,x-1.3,7.55,z+1.3,.16,.26,.16,false),STEEL).rotation.x=1.1;deco(BOXG,0xfff2c0,x-1.3,7.5,z+1.43,.2,.2,.02,false);
- solidBox(x,0,z,1.2,1,1.2,0x6b6f74);solidBox(x,5.2,z,3,2.2,3,c);deco(BOXG,ROOF,x,7.55,z,3.6,.3,3.6);
- for(const[a,b]of[[0,1],[0,-1]])deco(BOXG,GLASSC,x,6.5,z+b*1.53,2.2,.8,.06,false);for(const a of[-1,1])deco(BOXG,GLASSC,x+a*1.53,6.5,z,.06,.8,2.2,false)}
+ /* cabin with overhanging sloped fascia roof & framed barred windows */
+ solidBox(x,0,z,1.2,1,1.2,0x6b6f74);solidBox(x,5.2,z,3,2.2,3,c);
+ deco(BOXG,ROOF,x,7.52,z,4.1,.24,4.1);deco(BOXG,TRIM,x,7.7,z,3.3,.16,3.3,false);
+ for(const b of[-1,1]){deco(BOXG,TRIM,x,6.5,z+b*1.52,2.38,.94,.07,false);deco(BOXG,GLASSC,x,6.5,z+b*1.55,2.2,.78,.04,false);
+  for(const o of[-.55,0,.55])deco(BOXG,TRIM,x+o,6.5,z+b*1.57,.04,.8,.03,false)}
+ for(const a of[-1,1]){deco(BOXG,TRIM,x+a*1.52,6.5,z,.07,.94,2.38,false);deco(BOXG,GLASSC,x+a*1.55,6.5,z,.04,.78,2.2,false);
+  for(const o of[-.55,0,.55])deco(BOXG,TRIM,x+a*1.57,6.5,z+o,.03,.8,.04,false)}}
+/* parked tactical SUV / patrol car: solid climbable lower hull & cabin, wheels with steel rims, tinted glass, grille, lights & roof rack */
+function parkedCar(x,z,rotZ,c=0x2f6b8a){
+ const alongZ=!!rotZ,pt=(l,w)=>alongZ?[x+w,z+l]:[x+l,z+w],sz=(l,w)=>alongZ?[w,l]:[l,w];
+ const box=(l,w,y0,dl,h,dw,col,solid=false)=>{const[px,pz]=pt(l,w),[sx,sz2]=sz(dl,dw);
+  const m=solid?solidBox(px,y0,pz,sx,h,sz2,col):deco(BOXG,col,px,y0+h/2,pz,sx,h,sz2,false);return kd(m,STEEL)};
+ /* main body & upper cabin (solid boxes so players get cover & can vault onto hood/roof) */
+ box(0,0,.36,4.2,.68,1.92,c,true);
+ box(-.22,0,1.04,2.2,.64,1.76,c,true);
+ /* dark bumpers, fender trim & door seam lines */
+ box(2.12,0,.44,.16,.28,1.96,0x25282c);box(-2.12,0,.44,.16,.28,1.96,0x25282c);
+ for(const s of[-1,1])box(0,s*.96,.38,2.5,.12,.06,0x25282c);
+ /* tinted windshield, rear glass & side windows */
+ box(.89,0,1.08,.06,.52,1.56,0x263544);box(-1.33,0,1.08,.06,.5,1.52,0x263544);
+ for(const s of[-1,1])box(-.22,s*.89,1.1,1.9,.46,.04,0x263544);
+ /* front grille, warm headlights & crimson taillights */
+ box(2.13,0,.64,.06,.26,1.1,0x1d2024);
+ for(const s of[-1,1]){box(2.14,s*.72,.72,.05,.18,.34,0xfff3c4);box(-2.14,s*.74,.74,.05,.18,.32,0xd93025)}
+ /* roof rack rails */
+ for(const s of[-1,1])box(-.22,s*.7,1.72,1.9,.07,.07,0x2b2f34);
+ /* 4 rubber tires with steel rims */
+ for(const fl of[-1.32,1.32])for(const s of[-1,1]){const[wx,wz]=pt(fl,s*.92);
+  const t=kd(deco(CYL,0x16181a,wx,.36,wz,.36,.24,.36,false),STEEL);t.rotation[alongZ?'z':'x']=Math.PI/2;
+  const[rx,rz]=pt(fl,s*1.04);const r=kd(deco(CYL,0x9aa2aa,rx,.36,rz,.21,.05,.21,false),STEEL);r.rotation[alongZ?'z':'x']=Math.PI/2}}
 /* sandbag wall: a solid row with bags drawn on top */
 function sandbags(x,z,len,alongZ,c=0xa89a78){solidBox(x,0,z,alongZ?1:len,1.05,alongZ?len:1,c);const n=Math.max(2,Math.round(len/.7));
  for(let i=0;i<n;i++){const t=(i+.5)/n-.5,ox=alongZ?0:t*len,oz=alongZ?t*len:0;deco(SPH,c,x+ox,1.08,z+oz,alongZ?.42:.38,.14,alongZ?.38:.42,false)}}
@@ -94,8 +143,10 @@ const EXTRA={
   for(const s of[-1,1]){container(s*28,-30,1,s<0?0x8e3b2a:0x3f5a6b,s<0?0x3f5a6b:null);container(s*28,-12,1,0x7a6a4a);container(s*29,8,1,0x3f5a6b,0x8e3b2a);container(s*27,26,1,0x8e3b2a);
    crane(s*24.7,s*31.3,-21,3.2);
    tower(s*30.5,-46,0xcfc9bb);tower(s*30.5,40,0xcfc9bb);crates(s*25,-2);crates(s*24,36);for(const z of[-24,-4,16,34])lamp(s*23,z)}
-  /* a flat-roofed guard post you can climb */
+  /* a flat-roofed guard post you can climb + 2 big jump-off stairs + patrol cars */
   solidBox(-28,0,44,6,3,5,0xcdd5cf);stairsTo(-24.6,44,3,'x+');deco(BOXG,ROOF,-28,3.1,44,6.4,.2,5.4);
+  jumpStairs(12.5,-39,'z+',4.0,3.2);jumpStairs(-12.5,39,'z-',4.0,3.2);
+  parkedCar(-6,-46,0,0xc94238);parkedCar(8,39,1,0x2f7ec4);
  },
  khokhrapar(){
   /* the big dune in front of the old north fence would poke through the new station platform: move it aside */
@@ -112,6 +163,8 @@ const EXTRA={
   for(const[x,z]of[[-40,10],[40,-8],[-24,40],[26,30],[-44,30],[44,42]])crates(x,z);
   sandbags(-30,-30,6,0,0xc9a777);sandbags(30,-26,6,1,0xc9a777);sandbags(-36,22,5,1,0xc9a777);
   for(const z of[-30,-10,10,30])lamp(-47,z);
+  jumpStairs(-26,-24,'z+',4.2,3.2);jumpStairs(26,24,'z-',4.2,3.2);
+  parkedCar(-15,32,0,0x3b8c5a);parkedCar(18,-32,0,0xd8962a);
  },
  torkham(){
   /* more trucks and a checkpoint on the longer road */
@@ -123,6 +176,8 @@ const EXTRA={
   sandbags(-12,26,5,1,0x8c7a5e);sandbags(12,-28,5,1,0x8c7a5e);sandbags(0,-46,6,0,0x8c7a5e);
   for(const[x,z,s]of[[-12,8,2.2],[12,-6,2],[-11,-22,1.8],[11.5,20,2.2],[-12,40,2],[12,-38,1.8]])solidBox(x,0,z,s*1.3,s,s*1.2,0x7a6f60);
   tower(-11,58,0x8a7f70);tower(11,-58,0x8a7f70);
+  jumpStairs(-10.5,-34,'z+',3.8,3.0);jumpStairs(10.5,34,'z-',3.8,3.0);
+  parkedCar(10.5,-42,1,0x3b6e8c);parkedCar(-10.5,48,1,0xc94a38);
  },
  taftan(){
   /* the highway runs on through the new ground */
@@ -136,6 +191,8 @@ const EXTRA={
   for(const[x,z]of[[-30,30],[24,6],[-44,-30],[44,8],[-20,44]])crates(x,z);
   sandbags(-36,-12,6,1,0xa89a78);sandbags(28,-6,5,0,0xa89a78);for(const x of[-8,8])barrier(x,-40,0);
   tower(-45,-45,0xd9d6cf);tower(45,45,0xd9d6cf);for(const z of[-36,36])for(const s of[-1,1])lamp(s*6.5,z);
+  jumpStairs(-20,-31,'z+',4.0,3.2);jumpStairs(20,31,'z-',4.0,3.2);
+  parkedCar(36,-20,0,0xd64545);parkedCar(-16,30,0,0x2f7ec4);
  },
 };
 for(const id in EXTRA){const base=BUILD[id];BUILD[id]=function(){base();try{EXTRA[id]()}catch(e){console.warn('map extra',id,e)}}}

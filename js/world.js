@@ -20,6 +20,31 @@ function solidBox(x,y0,z,w,h,d,c,opt={}){
  return m;
 }
 function deco(geo,c,x,y,z,sx,sy,sz,shadow=true){const m=mesh(geo,c,sx,sy,sz,shadow);m.position.set(x,y,z);world.add(m);return m}
+/* big jump-off stairs: smooth climbable steps up to a high overlook launch platform with rails & hazard lip */
+function jumpStairs(x,z,dir,h=3.8,w=3.2){
+ const n=10,sd=.58,pd=2.8,alongZ=dir==='z+'||dir==='z-',sgn=(dir==='z+'||dir==='x+')?1:-1;
+ const pt=(d,s)=>alongZ?[x+s,z+sgn*d]:[x+sgn*d,z+s];
+ const put=(d,s,y0,l,ht,wd,c,solid=true)=>{const[px,pz]=pt(d,s),sx=alongZ?wd:l,sz=alongZ?l:wd;
+  return solid?solidBox(px,y0,pz,sx,ht,sz,c):deco(BOXG,c,px,y0+ht/2,pz,sx,ht,sz,false)};
+ /* solid steps with dark metal tread nosing */
+ for(let i=0;i<n;i++){const sh=(i+1)*h/n,d=(i+.5)*sd;
+  put(d,0,0,sd+.04,sh,w,i%2?0x8e9399:0x9ea3a8,true);
+  put(d-sd*.45,0,sh-.04,.08,.05,w+.04,0x2a2e33,false)}
+ /* high launch deck with yellow safety jump-off edge & support pillars */
+ const run=n*sd,pMid=run+pd/2;
+ put(pMid,0,h-.32,pd,.32,w,0x7d838a,true);
+ put(run+pd-.16,0,h+.01,.28,.04,w+.04,0xf2c230,false); /* bright launch lip */
+ for(const dd of[run+.25,run+pd-.25])for(const ss of[-w/2+.18,w/2-.18]){const[px,pz]=pt(dd,ss);deco(CYL,0x3a3f45,px,(h-.32)/2,pz,.14,h-.32,.14)}
+ /* sleek side steel handrails along the climb and platform sides (front launch edge stays open!) */
+ const slope=Math.atan2(h,run),rLen=Math.hypot(h,run);
+ for(const ss of[-w/2+.06,w/2-.06]){
+  const[rx,rz]=pt(run/2,ss),bar=deco(BOXG,0x2b2f34,rx,h/2+.95,rz,alongZ?.07:rLen,.07,alongZ?rLen:.07,false);
+  bar.rotation[alongZ?'x':'z']=alongZ?-sgn*slope:sgn*slope;
+  for(const k of[0,.33,.66,1]){const[px,pz]=pt(run*k,ss);deco(BOXG,0x3a3f45,px,h*k+.48,pz,.07,.96,.07,false)}
+  put(pMid,ss,h+.92,pd,.07,.07,0x2b2f34,false);
+  for(const dd of[run+pd*.5,run+pd-.1]){const[px,pz]=pt(dd,ss);deco(BOXG,0x3a3f45,px,h+.48,pz,.07,.96,.07,false)}
+ }
+}
 
 function fence(bx,bz,post,wire,h=3.2){
  // perimeter border fence (also the arena edge)

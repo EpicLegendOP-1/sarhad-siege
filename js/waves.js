@@ -13,6 +13,7 @@ const MATCH={mode:'waves',map:null,wave:0,score:0,cash:0,kills:0,state:'idle',qu
   if(w>1){const d=q.splice(q.indexOf('drone'),1)[0];q.push(d)} // a drone shows up early in every wave
   this.queue=q;this.total=q.length;this.spawned=0;this.spawnT=.5;this.state='fight';this.mid=false;this.finale=false;
   SFX.wave();bigMsg('Wave '+w,['Easy','Medium','Hard','Final wave · everything they have'][w-1]);
+  if(window.SKY_FX&&MAP)SKY_FX.forWave(w,MAP.id);
   if(w===3)setTimeout(()=>{if(this.state==='fight'&&this.wave===3)this.spawnBoss('titan')},1500);
   if(w===4)setTimeout(()=>{if(this.state==='fight'&&this.wave===4)this.spawnBoss('jugg')},1500);
   hudTop();
@@ -30,7 +31,7 @@ const MATCH={mode:'waves',map:null,wave:0,score:0,cash:0,kills:0,state:'idle',qu
   if(this.wave===WAVES&&!this.finale&&!this.queue.length&&!ENEMIES.some(e=>!e.boss)){this.finale=true;bigMsg('Final assault','Titan and Juggernaut incoming');setTimeout(()=>{if(this.state==='fight'){this.spawnBoss('titan');this.spawnBoss('jugg')}},1200)}
   const waveDone=!this.queue.length&&!ENEMIES.length&&(this.wave!==2||this.mid)&&(this.wave!==WAVES||this._finaleArrived);
   if(waveDone){
-   if(this.wave<WAVES){this.state='break';this.breakT=4;this.score+=250;this.cash+=75;for(const id in P.ammo){const w=W(id);P.ammo[id].res=Math.max(P.ammo[id].res,resMax(w))}bigMsg('Wave cleared','+250 score · +$75 · ammo restocked');hudAmmo();hudTop()}
+   if(this.wave<WAVES){this.state='break';this.breakT=4;this.score+=250;this.cash+=75;for(const id in P.ammo){const w=W(id);P.ammo[id].res=Math.max(P.ammo[id].res,resMax(w))}if(typeof ARS!=='undefined'&&ARS.refillAll)ARS.refillAll();bigMsg('Wave cleared','+250 score · +$75 · ammo & utility restocked');hudAmmo();hudTop()}
    else this.finish(true);
   }
  },

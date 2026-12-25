@@ -5,12 +5,13 @@
    Copyright (c) Epic Studios. All rights reserved. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { minify } from 'terser';
 import JavaScriptObfuscator from 'javascript-obfuscator';
 import * as acorn from 'acorn';
 
-const ROOT = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(ROOT, 'dist');
 /* the game only runs on these addresses. Add your own domain here if you get one. */
 /* localhost is also the Android app (Capacitor serves the game at https://localhost) */
@@ -18,7 +19,7 @@ const HOSTS = ['sarhadsiege2.vercel.app', 'sarhadseige2.vercel.app', 'localhost'
 const HOST_PREFIXES = ['sarhadsiege2-', 'sarhadseige2-']; // Vercel preview links, like sarhadseige2-git-branch-name.vercel.app
 const SITE = 'https://sarhadsiege2.vercel.app';
 /* never copied to the live site */
-const SKIP = new Set(['.git', '.github', 'node_modules', 'dist', 'supabase', 'api', 'app', 'build.mjs', 'package.json', 'package-lock.json',
+const SKIP = new Set(['.git', '.github', 'node_modules', 'dist', 'supabase', 'api', 'app', 'desktop', 'VERSION', 'build.mjs', 'package.json', 'package-lock.json',
   '.gitignore', 'README.md', 'LICENSE', 'vercel.json', '.vercel']);
 const NOTICE = '/* Sarhad Siege © ' + new Date().getFullYear() + ' Epic Studios. All rights reserved. Copying, re-hosting or changing this game is not allowed. Play it at ' + SITE + ' */\n';
 
