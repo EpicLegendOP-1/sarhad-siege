@@ -40,7 +40,7 @@ const MATCH={mode:'waves',map:null,wave:0,score:0,cash:0,kills:0,state:'idle',qu
   if(this.state==='done')return;this.state='done';
   if(won){this.score+=1000;this.cash+=300;SFX.wave()}
   const rec=AUTH.recordMatch({score:this.score,kills:this.kills,cash:this.cash,dmg:this.dmg,won,map:this.map.id});
-  const msg=(won?this.map.name+' is secured. ':'Taken down on wave '+this.wave+' at '+this.map.name+'. ')+'Score '+this.score+' · '+this.kills+' kills · +$'+this.cash+(rec.newBest?' · New personal best!':'');
+  const msg=(won?this.map.name+' is secured. ':'Taken down on wave '+this.wave+' at '+this.map.name+'. ')+(rec.newBest?'New personal best!':'');
   setTimeout(()=>endScreen(won?'Border secured':'You were taken down',msg,won?'Next border':'Try again',won),won?1600:200);
  },
  quit(){if(this.state==='fight'||this.state==='break'){this.state='done';AUTH.recordMatch({score:this.score,kills:this.kills,cash:this.cash,dmg:this.dmg,won:false,map:this.map.id})}}

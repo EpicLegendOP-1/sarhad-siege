@@ -28,6 +28,10 @@ function touchText(s){if(!s||!isTouchUI())return s;
  /* ---------- touch wording on the intro ---------- */
  if(isTouchUI())$('skip').textContent='Tap to skip';
 
+ /* ---------- Esc goes back one screen in the menus, like the Back button ---------- */
+ addEventListener('keydown',e=>{if(e.code!=='Escape'||e.repeat||e.defaultPrevented)return;
+  if(!pop.hidden||document.body.classList.contains('hudedit')||['arm','skins','lb','set','ctl','admin','duel'].some(on)){e.preventDefault();window.__onAndroidBack()}});
+
  /* ---------- login: keep the focused box above the on-screen keyboard ---------- */
  for(const id of['lu','lp','csName'])$(id).addEventListener('focus',e=>{const el=e.target;setTimeout(()=>{try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(_){}},320)});
 

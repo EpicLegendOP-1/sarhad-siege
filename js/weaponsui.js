@@ -150,6 +150,8 @@ function show3DGun(id){
 }
 const RAR={legendary:{name:'Legendary',col:0xffb52e},rare:{name:'Rare',col:0x6fb8ff},common:{name:'Common',col:0x9fe8ff},standard:{name:'Standard',col:0x9fe8ff}};
 const rar=w=>RAR[w.rarity]||RAR.standard;
+/* "Legendary launcher", "Rare compact SMG", or just "Common" when the type only repeats the name */
+const kindOf=w=>{const t=w.type.replace(/^Legendary /,''),r=w.rarity?rar(w).name:'';return t.toLowerCase()===w.name.toLowerCase()?r:(r?r+' '+t.charAt(0).toLowerCase()+t.slice(1):t)};
 /* unlock: the gun spins in and pops, a burst of light, a banner and a short fanfare. equip: a hop, a twirl and a stamp */
 function celebrate(w,kind){FXA.t=0;FXA.kind=kind;ensureStage();if(FXA.burst)FXA.burst.material.color.setHex(kind==='unlock'?rar(w).col:0x5cf09f);
  const st=$('wStage');let b=$('wCele');if(!b){b=document.createElement('div');b.id='wCele';st.appendChild(b)}
@@ -193,12 +195,12 @@ stageEl.addEventListener('pointerup',endDrag);stageEl.addEventListener('pointerc
 function updateGear(s){
  const l=s.ammoLvl||0;
  $('aUpInfo').textContent='Level '+l+' of '+AMMO_UP.length+' · spare ammo +'+(l*50)+'%'+(l<AMMO_UP.length?' → +'+((l+1)*50)+'%':' (max)');
- $('aUp').textContent=l<AMMO_UP.length?'$'+AMMO_UP[l]:'Maxed';
+ $('aUp').textContent=l<AMMO_UP.length?money(AMMO_UP[l]):'Maxed';
  $('aUp').disabled=l>=AMMO_UP.length||s.cash<AMMO_UP[l];
  $('aUp').classList.toggle('pri',!$('aUp').disabled);
  const sl=s.strike||0,cost=sl===0?STRIKE_PRICE:sl===1?STRIKE_UP:0;
  $('aStrikeInfo').textContent=sl===0?'Calls a drone onto your crosshair: 120 damage, 30 s cooldown':sl===1?'Owned · upgrade: 1.5x faster (20 s cooldown), 1.5x damage (180) and 1.5x blast size':'Upgraded · 180 damage, 20 s cooldown, big blast';
- $('aStrike').textContent=cost?'$'+cost:'Maxed';
+ $('aStrike').textContent=cost?money(cost):'Maxed';
  $('aStrike').disabled=!cost||s.cash<cost;
  $('aStrike').classList.toggle('pri',!$('aStrike').disabled);
  $('aNote').textContent=AUTH.rec&&AUTH.rec.admin?'Admin test account: everything is unlocked. Admin scores stay off the leaderboard.':'Bosses wear armor: they take 25% less from bullets, except Spray, explosives, fire and Sniper or Crossbow headshots.';
@@ -206,7 +208,7 @@ function updateGear(s){
 
 function renderWeapons(){
  const s=AUTH.save;if(!s)return;
- $('aCash').textContent='Cash $'+s.cash;
+ $('aCash').textContent=money(s.cash);
  document.querySelectorAll('#wTabs button').forEach(b=>b.classList.toggle('on',b.dataset.wt===curTab));
  const isGear=curTab==='gear';
  $('wPaneGuns').hidden=isGear;$('wPaneGear').hidden=!isGear;$('wStage').hidden=isGear;
@@ -221,8 +223,7 @@ function renderWeapons(){
   const eq=s[curTab]===w.id,sel=w.id===selId;
   return '<button type="button" class="wrow'+(sel?' sel':'')+(eq?' eq':'')+(w.rarity?' '+w.rarity:'')+'" data-w="'+w.id+'">'+
    '<img class="wico" alt="" src="'+icon(w.id)+'">'+
-   '<span class="wnm">'+esc(w.name)+(w.rarity?'<i class="wrar">'+rar(w).name+'</i>':'')+'</span>'+
-   (eq?'<span class="wbadge">Equipped</span>':'<span></span>')+'</button>';
+   '<span class="wnm">'+esc(w.name)+'</span>'+(eq?'<span class="wbadge">Equipped</span>':'')+'</button>';
  }).join('');
 
  $('wLockBox').hidden=!locked.length;
@@ -230,19 +231,18 @@ function renderWeapons(){
   const sel=w.id===selId,can=s.cash>=w.price;
   return '<button type="button" class="wrow lk'+(sel?' sel':'')+(can?' can':'')+(w.rarity?' '+w.rarity:'')+'" data-w="'+w.id+'">'+
    '<img class="wico" alt="" src="'+icon(w.id)+'">'+
-   '<span class="wnm">'+LOCK_SVG+'<span>'+esc(w.name)+'</span>'+LOCK_SVG+'</span>'+
-   '<span class="wprice">'+(w.rarity?'<i class="wrar">'+(w.rarity==='legendary'?'★':rar(w).name)+'</i>':'')+'$'+w.price+'</span></button>';
+   '<span class="wnm">'+esc(w.name)+'</span><span class="wprice">'+LOCK_SVG+money(w.price)+'</span></button>';
  }).join('');
 
  const w=W(selId),own=s.owned.includes(w.id),eq=s[w.slot]===w.id,can=s.cash>=w.price;
- $('wType').textContent=w.type+(own?(eq?' · Equipped':' · Owned'):' · Locked');$('wCard').classList.toggle('leg',w.rarity==='legendary');
+ $('wType').textContent=kindOf(w);$('wCard').classList.toggle('leg',w.rarity==='legendary');
  $('wName').textContent=w.name;
  $('wInfo').textContent=typeof touchText==='function'?touchText(w.info):w.info;
  if(w.melee||w.util){$('wCard').classList.toggle('rare',w.rarity==='rare');const st=(a,b)=>'<div class="wstat"><small>'+a+'</small><b>'+b+'</b></div>';
   $('wStats').innerHTML=w.melee?st('Damage',w.dmg+(w.crit?' / '+w.crit:''))+st('Swing',w.cd+'s')+st('Reach',w.reach+' m')+st('Skill',w.ability)
    :st(w.dmg?'Damage':'Effect',w.dmg?w.dmg+(w.crit?' / '+w.crit:''):w.id==='medkit'?'+25 / +70':w.id==='smoke'?'30 s cloud':w.id==='flash'?'Blind 4 s':'Freeze 3.75 s')+st(w.charges?'Charges':'Cooldown',w.charges?w.charges+' · '+w.recharge+'s':w.cd+'s')+st('Radius',w.radius?w.radius+' m':'Self')+st('Skill',w.ability);
   const act=$('wAct');act.classList.remove('pri','unlock');
-  if(own&&eq){act.textContent='Equipped';act.disabled=true}else if(own){act.textContent='Equip '+w.name;act.disabled=false;act.classList.add('pri')}else if(can){act.textContent='Unlock · $'+w.price;act.disabled=false;act.classList.add('unlock')}else{act.textContent='Locked · Need $'+w.price;act.disabled=true}
+  if(own&&eq){act.textContent='Equipped';act.disabled=true}else if(own){act.textContent='Equip';act.disabled=false;act.classList.add('pri')}else if(can){act.textContent='Unlock for '+money(w.price);act.disabled=false;act.classList.add('unlock')}else{act.textContent='You need '+money(w.price);act.disabled=true}
   show3DGun(w.id);return}
  $('wCard').classList.toggle('rare',w.rarity==='rare');
  const dmgTxt=w.dmg+(w.pellets>1?'×'+w.pellets:'')+(w.burst?'×'+w.burst:'');
@@ -255,9 +255,9 @@ function renderWeapons(){
  const act=$('wAct');
  act.classList.remove('pri','unlock');
  if(own&&eq){act.textContent='Equipped';act.disabled=true}
- else if(own){act.textContent='Equip '+w.name;act.disabled=false;act.classList.add('pri')}
- else if(can){act.textContent='Unlock · $'+w.price;act.disabled=false;act.classList.add('unlock')}
- else{act.textContent='Locked · Need $'+w.price;act.disabled=true}
+ else if(own){act.textContent='Equip';act.disabled=false;act.classList.add('pri')}
+ else if(can){act.textContent='Unlock for '+money(w.price);act.disabled=false;act.classList.add('unlock')}
+ else{act.textContent='You need '+money(w.price);act.disabled=true}
  show3DGun(w.id);
 }
 
