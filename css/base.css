@@ -1,6 +1,6 @@
 /* Sarhad Siege · base styles: colours, type, buttons, inputs, tables.
-   IDEA: the painted trucks that cross these borders. Indigo cabins, vermilion and marigold panels, a painted
-   triangle border (.patti) and one rosette on the Play board. Everything around that stays plain so it reads fast.
+   IDEA: the painted trucks that cross these borders. Indigo cabins with flat vermilion and marigold boards.
+   No triangle borders or flowers (Amir asked for them to go).
    No backdrop blur anywhere: blurring over a live 3D picture costs frames.
    Body classes set by ui.js: vnarrow (portrait phone), vshort (phone held sideways), touchui (touch controls on). */
 :root{color-scheme:dark;
@@ -10,8 +10,7 @@
  --verm:#ef3e2e;--vermDk:#a81d1c;
  --ok:#1fc7b0;--okDk:#0c7f73;--rare:#5aa2ff;
  --bad:#ff5a45;
- --disp:Lalezar,Impact,sans-serif;--body:Rubik,system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);
- --patti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Crect width='28' height='14' fill='%23a81d1c'/%3E%3Cpath d='M0 14 7 1l7 13zM14 14 21 1l7 13z' fill='%23ffc21f'/%3E%3Cpath d='M3.5 14 7 7.5l3.5 6.5z' fill='%231fc7b0'/%3E%3Cpath d='M17.5 14 21 7.5l3.5 6.5z' fill='%23fff3d6'/%3E%3C/svg%3E")}
+ --disp:Lalezar,Impact,sans-serif;--body:Rubik,system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--cream);font:16px/1.45 var(--body);user-select:none;-webkit-user-select:none;touch-action:none}
@@ -20,7 +19,6 @@ canvas{display:block;position:fixed;inset:0}
 .scr{position:fixed;inset:0;display:none}.scr.on{display:block}
 .tt,.cash{font-family:var(--disp);font-weight:400;line-height:1}
 h1,h2,h3,p{margin:0}
-.patti{display:block;height:14px;background:var(--patti) 50% 0/28px 14px repeat-x}
 
 /* GUI size setting */
 .scr:not(#tc),#edBar{zoom:var(--gui,1)}

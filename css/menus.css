@@ -6,11 +6,15 @@
 /* ---------- intro ---------- */
 #intro{background:radial-gradient(circle at 50% 45%,#33246f,var(--night) 70%);display:none;place-items:center;z-index:50;cursor:pointer}
 #intro.on{display:grid}
-#logo{font-size:clamp(80px,18vw,200px);display:flex;white-space:nowrap;color:var(--cream);text-shadow:.035em .035em 0 var(--verm),.07em .07em 0 #0f0928;opacity:0;transition:font-size 1s cubic-bezier(.7,0,.2,1),opacity .5s}
+/* The full name is laid out from the start. main.js measures how far the two S must move to stand side by side in
+   the middle (--dx) and .open lets them slide home. Only transform and opacity move, so a busy page can't stall it. */
+#logo{font-size:clamp(48px,11vw,150px);display:flex;white-space:nowrap;color:var(--cream);text-shadow:.035em .035em 0 var(--verm),.07em .07em 0 #0f0928;opacity:0;transition:opacity .4s}
 #logo.show{opacity:1}
-#logo .x{display:inline-block;max-width:0;overflow:hidden;opacity:0;transition:max-width 1s cubic-bezier(.7,0,.2,1),opacity .8s}
-#logo.open{font-size:clamp(48px,11vw,150px)}
-#logo.open .x{max-width:5em;opacity:1;overflow:visible}
+#logo span{display:block;flex:none;transition:transform .8s cubic-bezier(.6,0,.15,1),opacity .45s .4s}
+#logo .s{transform:translateX(var(--dx,0)) scale(1.5)}
+#logo .x{opacity:0;transform:translateX(-.25em)}
+#logo.open span{transform:none;opacity:1}
+#logo.now,#logo.now span{transition:none}
 .shake{animation:shk .45s}
 @keyframes shk{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}}
 #studio{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:clamp(44px,8vw,84px);color:var(--go);opacity:0;transition:opacity .6s}
@@ -42,7 +46,6 @@ kbd{font:600 13px/1 var(--body);color:var(--cream);background:var(--raise);borde
 .lwrap{position:absolute;inset:0;display:grid;grid-template-columns:1fr minmax(0,420px);align-items:center;gap:40px;padding:24px clamp(24px,7vw,110px);overflow-y:auto;touch-action:pan-y}
 .lbrand h1{font-size:clamp(64px,9.5vw,136px);line-height:.86;max-width:5em}
 .lbrand p{font-size:19px;line-height:1.45;max-width:30ch;margin:22px 0 24px}
-.lbrand .patti{width:280px;border-radius:4px}
 .lcard{background:var(--night);border-radius:18px;padding:26px;display:grid;gap:14px}
 .lcard .tag{font:400 28px/1 var(--disp);margin:0}
 .lcard form{display:grid;gap:12px}
@@ -64,13 +67,9 @@ kbd{font:600 13px/1 var(--body);color:var(--cream);background:var(--raise);borde
 .btn svg,.tile svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mleft{grid-column:1;grid-row:2/4;align-self:end;display:grid;gap:12px}
 /* the Play board: the one loud thing on the screen */
-.truck{position:relative;display:grid;align-content:space-between;justify-items:start;height:218px;padding:0;overflow:hidden;text-align:left;cursor:pointer;color:var(--cream);background:var(--verm);border:5px solid var(--go);border-radius:18px;box-shadow:0 6px 0 var(--goDk);transition:transform .1s var(--ease),box-shadow .1s;touch-action:manipulation}
-.truck .patti{width:100%;z-index:1}
-.truck b{position:relative;font-size:112px;line-height:.8;padding:18px 0 0 20px;text-shadow:4px 4px 0 var(--vermDk)}
-.truck small{position:relative;font-size:16px;font-weight:600;padding:0 0 10px 22px}
-.gul{position:absolute;right:-58px;top:50%;width:196px;height:196px;margin-top:-98px;transition:transform .7s var(--ease);
- background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg id='p'%3E%3Cg fill='%23ffc21f'%3E%3Cellipse id='a' cy='-31' rx='11' ry='18'/%3E%3Cuse href='%23a' transform='rotate(45)'/%3E%3Cuse href='%23a' transform='rotate(90)'/%3E%3Cuse href='%23a' transform='rotate(135)'/%3E%3Cuse href='%23a' transform='rotate(180)'/%3E%3Cuse href='%23a' transform='rotate(225)'/%3E%3Cuse href='%23a' transform='rotate(270)'/%3E%3Cuse href='%23a' transform='rotate(315)'/%3E%3C/g%3E%3Cg fill='%23fff3d6'%3E%3Cellipse id='b' cy='-28' rx='5.5' ry='12' transform='rotate(0)'/%3E%3Cuse href='%23b' transform='rotate(45)'/%3E%3Cuse href='%23b' transform='rotate(90)'/%3E%3Cuse href='%23b' transform='rotate(135)'/%3E%3Cuse href='%23b' transform='rotate(180)'/%3E%3Cuse href='%23b' transform='rotate(225)'/%3E%3Cuse href='%23b' transform='rotate(270)'/%3E%3Cuse href='%23b' transform='rotate(315)'/%3E%3C/g%3E%3Ccircle r='17' fill='%231b1340'/%3E%3Ccircle r='13' fill='%231fc7b0'/%3E%3Ccircle r='6' fill='%23ffc21f'/%3E%3C/g%3E%3C/svg%3E") 50%/contain no-repeat}
-.truck:hover .gul,.truck:focus-visible .gul{transform:rotate(90deg)}
+.truck{position:relative;display:grid;align-content:space-between;justify-items:start;height:196px;padding:0;overflow:hidden;text-align:left;cursor:pointer;color:var(--cream);background:var(--verm);border:5px solid var(--go);border-radius:18px;box-shadow:0 6px 0 var(--goDk);transition:transform .1s var(--ease),box-shadow .1s;touch-action:manipulation}
+.truck b{position:relative;font-size:112px;line-height:.8;padding:26px 0 0 22px;text-shadow:4px 4px 0 var(--vermDk)}
+.truck small{position:relative;font-size:16px;font-weight:600;padding:0 0 18px 24px}
 .truck:hover{transform:translateY(-2px);box-shadow:0 8px 0 var(--goDk)}
 .truck:active{transform:translateY(5px);box-shadow:0 1px 0 var(--goDk)}
 .tile{position:relative;display:grid;align-content:end;justify-items:start;text-align:left;overflow:hidden;color:var(--cream);background:var(--board);border:0;border-radius:14px;padding:14px 16px 11px;cursor:pointer;box-shadow:inset 0 -5px 0 rgba(12,6,38,.45);transition:transform .1s var(--ease),background .12s;touch-action:manipulation}
@@ -113,7 +112,7 @@ kbd{font:600 13px/1 var(--body);color:var(--cream);background:var(--raise);borde
 .sheet.side{margin:0;inset:0 auto 0 0;width:min(430px,100%);height:auto;border-radius:0;animation-name:sideIn}
 @keyframes sideIn{from{opacity:0;transform:translateX(-24px)}}
 #set,#ctl,#lb,#admin,#duel{background:rgba(15,9,40,.5)}
-.top{flex:none;display:flex;align-items:center;gap:16px;padding:16px 20px 26px;background:var(--patti) 0 100%/28px 14px repeat-x,var(--board)}
+.top{flex:none;display:flex;align-items:center;gap:16px;padding:14px 20px;background:var(--board)}
 .top h2{font-size:38px;flex:1;padding-top:3px}
 .back{font:600 16px/1 var(--body);color:var(--cream);background:var(--raise);border:0;border-radius:9px;padding:0 16px 0 12px;height:44px;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:inset 0 -3px 0 rgba(12,6,38,.45);touch-action:manipulation}
 .back:before{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 0 3px 3px;transform:rotate(45deg);margin:0 2px 0 4px}
@@ -203,9 +202,8 @@ kbd{font:600 13px/1 var(--body);color:var(--cream);background:var(--raise);borde
 
 /* ---------- pause and results ---------- */
 #pause,#over{background:rgba(15,9,40,.62)}
-.pcard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,100% - 24px);max-height:calc(100% - 20px);overflow-y:auto;background:var(--night);border-radius:18px;padding:0 24px 24px;display:grid;gap:12px;animation:cardIn .2s var(--ease);touch-action:pan-y}
+.pcard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,100% - 24px);max-height:calc(100% - 20px);overflow-y:auto;background:var(--night);border-radius:18px;padding:24px;display:grid;gap:12px;animation:cardIn .2s var(--ease);touch-action:pan-y}
 @keyframes cardIn{from{opacity:0;transform:translate(-50%,-46%)}}
-.pcard>.patti{margin:0 -24px 8px}
 .pcard h2{font-size:58px}
 .pinfo{font-size:16px;color:var(--dim);margin-top:-6px}
 .pcard .keys{margin-top:6px;gap:8px 14px}
@@ -243,8 +241,7 @@ kbd{font:600 13px/1 var(--body);color:var(--cream);background:var(--raise);borde
 .vshort .mtop h1{font-size:36px}.vshort .mbar>*,.vshort .btn.ic{height:36px;min-height:36px;font-size:14px;padding-left:10px;padding-right:10px}.vshort .mbar>.cash{font-size:20px}
 .vshort .btn.ic span{display:none}
 .vshort .mleft,.vshort .mright{gap:8px}
-.vshort .truck{height:136px;border-width:4px;border-radius:14px}.vshort .truck b{font-size:70px;padding:8px 0 0 16px}.vshort .truck small{font-size:14px;padding:0 0 5px 18px}
-.vshort .truck .patti{height:10px;background-size:20px 10px}.vshort .gul{width:140px;height:140px;margin-top:-70px;right:-24px}
+.vshort .truck{height:124px;border-width:4px;border-radius:14px}.vshort .truck b{font-size:70px;padding:14px 0 0 16px}.vshort .truck small{font-size:14px;padding:0 0 11px 18px}
 .vshort .tile.duel{padding:9px 16px 11px;margin-top:3px}.vshort .tile.duel b{font-size:30px}.vshort .tile.duel small{font-size:13px}
 .vshort .tiles{gap:8px}.vshort .tiles .tile{height:82px;padding:6px 6px 9px}.vshort .tiles .tile b{font-size:17px}
 .vshort .tiles .tile img{height:50px;top:5px}.vshort .tiles .tile #mArtGun{height:72px;top:-7px}.vshort .tiles .tile svg{height:40px;top:9px}
@@ -252,7 +249,7 @@ kbd{font:600 13px/1 var(--body);color:var(--cream);background:var(--raise);borde
 .vshort .career{padding:11px 12px;gap:8px}.vshort .cnums b{font-size:21px}.vshort .cnums span{font-size:13px}.vshort .cmaps i{height:32px}
 .vshort .mload{gap:6px;max-width:100%}.vshort .lslot{flex:0 1 74px;height:58px}.vshort .lslot img{width:58px;height:58px;top:-6px}.vshort .lslot span{font-size:12px;bottom:4px}
 .vshort .sheet:not(.side){width:calc(100% - 16px);height:calc(100% - 12px);border-radius:12px}
-.vshort .top{padding:8px 14px 17px;background-size:20px 10px,auto}.vshort .top h2{font-size:28px}.vshort .back{height:36px}
+.vshort .top{padding:8px 14px}.vshort .top h2{font-size:28px}.vshort .back{height:36px}
 .vshort .sheet>.tabs{margin:8px 12px 0}.vshort .tabs button,.vshort .seg button{padding:9px 6px}
 .vshort .body{padding:10px 14px 14px}
 .vshort .btn{min-height:40px;padding:10px 14px;font-size:16px}.vshort .btn.big{min-height:48px;font-size:24px;padding:11px 14px 8px}.vshort .btn.sm{min-height:36px;font-size:14px;padding:8px 12px}
@@ -260,7 +257,7 @@ kbd{font:600 13px/1 var(--body);color:var(--cream);background:var(--raise);borde
 .vshort .wrow{height:88px}.vshort .wrow .wico{width:84px;height:84px;top:-10px}.vshort .wrow .wnm{font-size:14px;bottom:10px}
 .vshort .wcard{padding:10px 14px 12px;gap:8px;width:min(380px,100%)}.vshort .wmeta h3{font-size:26px;margin:0}.vshort .wmeta p{font-size:13px;line-height:1.3}.vshort .wstat b{font-size:18px}.vshort .wstat small{font-size:12px}
 .vshort .foot2{padding:8px 12px}.vshort .skc{padding:8px 4px 9px}.vshort .skc img{height:62px}
-.vshort .pcard{padding:0 18px 14px;gap:8px}.vshort .pcard>.patti{margin:0 -18px 2px}.vshort .pcard h2{font-size:38px}.vshort .pcard .keys{display:none}
+.vshort .pcard{padding:14px 18px;gap:8px}.vshort .pcard h2{font-size:38px}.vshort .pcard .keys{display:none}
 .vshort .ocard h2{font-size:44px;margin-top:0}.vshort .ostats div{padding:9px 6px 6px}.vshort .ostats b{font-size:24px}
 .vshort .lwrap{padding:10px 28px;gap:24px}.vshort .lbrand h1{font-size:76px}.vshort .lbrand p{font-size:16px;margin:12px 0}
 .vshort .lcard{padding:14px 18px;gap:8px}.vshort .lcard .tag{font-size:22px}.vshort .lcard form{gap:7px}.vshort .lcard .fld{gap:3px;font-size:14px}.vshort .fld input{min-height:40px;padding:7px 12px}.vshort #dbNote{display:none}
