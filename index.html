@@ -212,6 +212,7 @@
   <div class="row"><span>Sharpness</span><select id="sSharp" aria-label="Sharpness"><option value="auto">Auto</option><option value="full">Full</option><option value="fast">Faster</option></select><small>Auto stays sharp and only softens if the FPS falls.</small></div>
   <div class="row"><span>GUI size</span><select id="sGui" aria-label="GUI size"><option value="auto">Auto</option><option value="0.8">S</option><option value="1">M</option><option value="1.25">L</option><option value="1.5">XL</option></select></div>
   <label class="chk"><input type="checkbox" id="sFps"> Show FPS</label>
+  <label class="chk"><input type="checkbox" id="sChat"> Chat in Duels</label>
   <h3 class="tag">Touch screens</h3>
   <label class="chk"><input type="checkbox" id="sTouch"> Touch controls</label>
   <label class="chk"><input type="checkbox" id="sAA"> Aim assist</label>
@@ -253,6 +254,8 @@
 <div id="tc" class="scr"><div id="stick"><i></i></div>
   <div class="tb" id="tFire">FIRE</div><div class="tb" id="tJump">JUMP</div><div class="tb" id="tSlide">SLIDE</div><div class="tb" id="tAim">AIM</div><div class="tb" id="tRel">R</div><div class="tb" id="tSwap">SWAP</div><div class="tb" id="tMel">MELEE</div><div class="tb" id="tUtl">UTIL</div><div class="tb" id="tAlt">SKILL</div><div class="tb" id="tStrike" style="display:none">DRONE</div><div class="tb" id="tPause">II</div>
 </div>
+<div id="chat"><div id="chatLog" role="log" aria-label="Match chat"></div><form id="chatF"><input id="chatIn" maxlength="256" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="send" aria-label="Chat message" placeholder="Say something. Enter sends, Esc closes"><button type="submit" class="btn sm pri" id="chatGo">Send</button></form></div>
+<button type="button" class="tb" id="tChat">CHAT</button>
 <div id="inv" hidden><div id="invT"></div><div class="two"><button class="btn sm pri" id="invYes">Accept</button><button class="btn sm" id="invNo">Decline</button></div></div>
 <div id="wuPop" hidden><div class="wupop">
   <div class="wuhead"><span class="wupd-tag">New</span><h2 class="tt">Weapon update</h2><p>Two new slots join your loadout: <b>Melee</b> (key 3) and <b>Utility</b> (key 4). Left click attacks, right click uses the item's skill. Unlock them on the Weapons screen.</p></div>
@@ -287,6 +290,7 @@
 <script src="js/ui.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/chat.js"></script>
 <script src="js/perf.js"></script>
 <script src="js/duel.js"></script>
 <script src="js/rivalgun.js"></script>
