@@ -16,15 +16,15 @@
     if (skipped === ver + '@' + new Date().toDateString()) return; // "Later" hides it until tomorrow
     var d = document.createElement('div');
     d.id = 'ssUpd';
-    d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-family:Inter,sans-serif';
-    d.innerHTML = '<div style="max-width:420px;width:calc(100% - 40px);background:#141a21;border:1px solid rgba(255,200,90,.5);border-radius:14px;padding:22px;color:#e6ebf0;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)">' +
-      '<div style="font:600 30px/1 Teko,sans-serif;letter-spacing:.03em;color:#ffc85a">UPDATE AVAILABLE</div>' +
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-family:Rubik,sans-serif';
+    d.innerHTML = '<div style="max-width:420px;width:calc(100% - 40px);background:#1b1340;border-radius:18px;padding:22px;color:#fff3d6;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)">' +
+      '<div style="font:400 32px/1 Lalezar,sans-serif;color:#ffc21f">Update available</div>' +
       '<p style="margin:10px 0 4px">Sarhad Siege <b></b> is out. You have ' + app.version + '.</p>' +
-      '<p class="n" style="margin:0 0 16px;color:#9aa6b2;font-size:13px;max-height:90px;overflow:auto;white-space:pre-line"></p>' +
+      '<p class="n" style="margin:0 0 16px;color:#b9aee0;font-size:13px;max-height:90px;overflow:auto;white-space:pre-line"></p>' +
       '<div style="display:flex;gap:10px;justify-content:center">' +
-      '<button class="l" style="flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#e6ebf0;font-weight:700">Later</button>' +
-      '<button class="u" style="flex:1;padding:12px;border-radius:10px;border:0;background:linear-gradient(180deg,#ffc85a,#ff7a2f);color:#1a0f02;font-weight:700">Update</button></div>' +
-      '<p style="margin:12px 0 0;color:#9aa6b2;font-size:12px">After it downloads, open the file and tap Install. Your account and progress stay.</p></div>';
+      '<button class="l" style="flex:1;padding:12px;border-radius:10px;border:0;background:#382a78;color:#fff3d6;font-weight:700">Later</button>' +
+      '<button class="u" style="flex:1;padding:12px;border-radius:10px;border:0;background:#ffc21f;color:#2b1300;font-weight:700">Update</button></div>' +
+      '<p style="margin:12px 0 0;color:#b9aee0;font-size:12px">After it downloads, open the file and tap Install. Your account and progress stay.</p></div>';
     d.querySelector('b').textContent = ver;
     d.querySelector('.n').textContent = String(notes || '').slice(0, 400);
     d.querySelector('.l').onclick = function () { try { localStorage.setItem('ss_upd_later', ver + '@' + new Date().toDateString()); } catch (e) {} d.remove(); };

@@ -2,6 +2,7 @@
 const MODE={cur:'intro',setBack:'menu'};
 const SCREENS=['intro','load','login','menu','arm','lb','set','pause','over','hud','admin','ctl'];
 function show(id){for(const s of SCREENS)$(s).classList.toggle('on',s===id);$('tc').classList.toggle('on',id==='hud'&&!!SETTINGS.touch)}
+const num=n=>Math.round(+n||0).toLocaleString('en-US'),money=n=>'$'+num(n);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function feed(t){const d=document.createElement('div');d.textContent=t;$('feed').prepend(d);setTimeout(()=>d.remove(),1600)}
 let msgT=0;function bigMsg(t,s){const m=$('msg');m.textContent=t;if(s){const sm=document.createElement('small');sm.textContent=s;m.appendChild(sm)}m.style.opacity=1;msgT=2.2}
@@ -10,28 +11,33 @@ function hudAmmo(){const w=cw(),a=P.ammo[w.id];if(!a)return;if(w.infinite){$('hW
 let heatSig='';
 function hudHeat(w,force){const h=Math.round((P.heat||0)*20),sig=w.id+h+(P.vent>0);if(!force&&sig===heatSig)return;heatSig=sig;
  $('hAmmo').textContent='\u221e';$('hRes').innerHTML='<i class="heat'+(P.vent>0?' hot':'')+'"><b style="width:'+(P.vent>0?100:h*5)+'%"></b></i>';$('hRl').textContent=P.vent>0?'Overheated: cooling down':''}
-function hudTop(){if(!MATCH.map)return;$('hMap').textContent=MATCH.map.name;$('hWave').textContent=MATCH.state==='done'?'Border secured':'Wave '+Math.max(1,MATCH.wave)+' of '+WAVES+' · '+(ENEMIES.length+MATCH.queue.length)+' hostiles';$('hScore').textContent=MATCH.score;$('hCashN').textContent='+$'+MATCH.cash}
+function hudTop(){if(!MATCH.map)return;$('hMap').textContent=MATCH.map.name;$('hWave').textContent=MATCH.state==='done'?'Border secured':'Wave '+Math.max(1,MATCH.wave)+' of '+WAVES+' · '+(ENEMIES.length+MATCH.queue.length)+' left';$('hScore').textContent=num(MATCH.score);$('hCashN').textContent='+'+money(MATCH.cash);
+ const w=Math.max(1,MATCH.wave),done=MATCH.state==='done'||MATCH.state==='break'&&MATCH.wave>0,p=$('hPips').children;for(let i=0;i<p.length;i++)p[i].className=i<w-1||done&&i<w?'on':i===w-1&&!done?'now':''}
 let bossSig='';
 function hudBoss(){const bs=ENEMIES.filter(e=>e.boss);const sig=bs.map(e=>e.type+Math.ceil(e.hp)+'/'+Math.ceil(e.shield||0)).join();if(sig===bossSig)return;bossSig=sig;
  $('boss').innerHTML=bs.map(e=>'<div class="bb"><span>'+esc(e.T.name)+'</span>'+(e.shMax?'<div class="bar sh"><i style="width:'+Math.max(0,e.shield/e.shMax*100)+'%"></i></div>':'')+'<div class="bar"><i style="width:'+Math.max(0,e.hp/e.max*100)+'%"></i></div><b class="bhp">'+(e.shMax?'Shield '+Math.ceil(e.shield)+' · ':'')+Math.max(0,Math.ceil(e.hp))+' / '+e.max+' HP</b></div>').join('')}
 
 /* ---------- flow ---------- */
 function loading(title,sub,tips,dur,mid,done){
- MODE.cur='load';show('load');$('lmap').textContent=title;$('lsub').textContent=sub;$('ltip').textContent=pick(tips);
+ MODE.cur='load';show('load');$('lmap').textContent=title;$('lsub').textContent=sub;$('ltip').textContent=pick(tips);renderKeys();
+ const lm=MAPS.find(m=>title.startsWith(m.name))||MAPS.find(m=>title.includes(m.name));$('lpic').style.backgroundImage=lm?'url(images/maps/'+lm.id+'.jpg)':'';
  const t0=performance.now();let midDone=false;
  (function step(){const k=Math.min(1,(performance.now()-t0)/dur),e=1-Math.pow(1-k,2);$('lbar').style.width=(e*100)+'%';$('lpct').textContent=Math.round(e*100)+'%';
   if(k>.45&&!midDone){midDone=true;mid&&mid()}if(k<1)setTimeout(step,40);else setTimeout(done,200)})();
 }
 function startRun(m){
  loadout={pri:AUTH.save.pri,sec:AUTH.save.sec,mel:AUTH.save.mel||'fists',utl:AUTH.save.utl||'grenade'};
- loading(m.name,m.side,m.tips.concat(GENERAL_TIPS),1700,()=>{clearActors();buildMap(m);applyQuality()},()=>{
+ loading(m.name,m.side,m.tips.concat(GENERAL_TIPS),1700,()=>{clearActors();buildMap(m);applyQuality();if(window.GUNUI)for(const k in loadout)GUNUI.icon(loadout[k])},()=>{
   MATCH.start(m);STRIKE.cd=0;if(STRIKE.active){scene.remove(STRIKE.active.g);STRIKE.active=null}bossSig='';$('boss').innerHTML='';MODE.cur='play';show('hud');hudHp();hudAmmo();hudTop();bigMsg(m.name,m.side);
  });
 }
 let nextIsNew=false;
-function endScreen(t,s,btn,won){MODE.cur='over';nextIsNew=won;try{document.exitPointerLock()}catch(e){}mouseL=mouseR=false;$('oT').textContent=t;$('oS').textContent=s;$('oNext').textContent=btn;show('over');for(const k in VM)VM[k].visible=false}
+function endScreen(t,s,btn,won){MODE.cur='over';nextIsNew=won;try{document.exitPointerLock()}catch(e){}mouseL=mouseR=false;$('oT').textContent=t;$('oS').textContent=s;
+ {const w=MATCH.mode!=='duel',o=$('oStats');o.hidden=!w;$('over').classList.toggle('won',w&&won);$('over').classList.toggle('lost',w&&!won);
+  if(w)o.innerHTML=[['Score',num(MATCH.score)],['Kills',num(MATCH.kills)],['Damage',num(MATCH.dmg)],['Cash earned','+'+money(MATCH.cash),'money']].map(([k,v,c])=>'<div'+(c?' class="'+c+'"':'')+'><b>'+v+'</b><span>'+k+'</span></div>').join('')}
+ $('oNext').textContent=btn;show('over');for(const k in VM)VM[k].visible=false}
 function pauseGame(){if(MODE.cur!=='play')return;MODE.cur='pause';mouseL=mouseR=false;try{document.exitPointerLock()}catch(e){}renderPauseInfo();show('pause')}
-function renderPauseInfo(){$('pInfo').textContent=MATCH.map.name+' · Wave '+MATCH.wave+' · Score '+MATCH.score+' · Cash $'+cashAvail();$('pAmmo').textContent='Buy spare ammo · $'+AMMO_REFILL;$('pAmmo').disabled=cashAvail()<AMMO_REFILL}
+function renderPauseInfo(){$('pInfo').textContent=MATCH.map.name+', wave '+MATCH.wave+' of '+WAVES+'. Score '+num(MATCH.score)+'. You have '+money(cashAvail())+'.';$('pAmmo').textContent='Buy spare ammo for '+money(AMMO_REFILL);$('pAmmo').disabled=cashAvail()<AMMO_REFILL}
 function resume(){MODE.cur='play';show('hud');if(!SETTINGS.touch)tryLock();initAudio()}
 function toMenu(){MATCH.quit();AUTH.loadMotd();AUTH.syncGifts();clearActors();MODE.cur='menu';show('menu');renderMenu();for(const k in VM)VM[k].visible=false;camera.fov=70;camera.updateProjectionMatrix();camera.rotation.set(0,0,0);camera.position.set(0,0,0);menuCycleT=0}
 function toLogin(){MODE.cur='login';show('login');$('lMsg').textContent='';$('cs').hidden=true;
@@ -49,9 +55,21 @@ $('gClaude').onclick=async()=>{initAudio();$('lMsg').textContent='Checking your 
 $('csGo').onclick=()=>busy($('csGo'),()=>AUTH.loginClaude($('csName').value));
 
 /* ---------- menus ---------- */
-function renderMenu(){const s=AUTH.save;$('bAdmin').hidden=!AUTH.isOwner;{const t=[AUTH.motd,AUTH.giftNote].filter(Boolean).join(' · ');$('motd').hidden=!t;$('motd').textContent=t}$('mWho').innerHTML='Signed in as <b>'+esc(AUTH.name)+'</b> · '+(AUTH.rec&&AUTH.rec.admin?(AUTH.kind==='online'?'owner account · online':'admin test account · this device'):AUTH.kind==='online'?'online account':'local account · this device');
- $('mCash').textContent='Cash $'+s.cash+' · Best '+s.best;$('mProg').textContent='Borders secured: '+s.cleared.length+' of '+MAPS.length+' · Kills: '+s.kills;
- const k=a=>keyName(BINDS[a]);$('mCtl').textContent=SETTINGS.touch?'Touch: left side moves, right side looks.':k('fwd')+k('left')+k('back')+k('right')+' move · '+k('sprintToggle')+' toggle sprint · '+k('sprint')+' sprint · '+k('crouch')+' slide · '+k('jump')+' jump · '+k('reload')+' reload · '+k('strike')+' drone strike · '+k('ammo')+' buy ammo · '+k('pri')+'/'+k('sec')+'/'+k('mel')+'/'+k('utl')+' guns, melee, utility · '+k('qmel')+'/'+k('qutl')+' quick melee/utility · Right click aim or skill'}
+function renderMenu(){const s=AUTH.save;$('bAdmin').hidden=!AUTH.isOwner;{const t=[AUTH.motd,AUTH.giftNote].filter(Boolean).join(' · ');$('motd').hidden=!t;$('motd').textContent=t}$('mWho').textContent=AUTH.name;$('mWho').title=AUTH.rec&&AUTH.rec.admin?(AUTH.kind==='online'?'Owner account, online':'Admin test account, saved on this device'):AUTH.kind==='online'?'Online account':'Account saved on this device only';
+ $('mCash').textContent=money(s.cash);
+ $('mProg').innerHTML='<div class="cnums">'+[['Best score',s.best],['Kills',s.kills],['Wins',s.maps||0]].map(([k,v])=>'<div><b>'+num(v)+'</b><span>'+k+'</span></div>').join('')+'</div><div class="cmaps">'+MAPS.map(m=>'<i title="'+esc(m.name)+'"'+(s.cleared.includes(m.id)?' class="ok"':'')+' style="background-image:url(images/maps/'+m.id+'.jpg)"></i>').join('')+'</div><p>'+s.cleared.length+' of '+MAPS.length+' borders secured</p>';
+ renderKeys();renderLobbyArt()}
+/* the four things you carry, plus the pictures on the Weapons and Skins tiles */
+let artSig='';
+function renderLobbyArt(){const s=AUTH.save,U=window.GUNUI,skin=window.SKINS?SKINS.mine():'',sig=[s.pri,s.sec,s.mel,s.utl,skin].join();if(!U||sig===artSig)return;artSig=sig;
+ $('mLoad').innerHTML=['pri','sec','mel','utl'].map(k=>{const w=W(s[k]);return w?'<button type="button" class="lslot" data-slot="'+k+'" title="Change it on the Weapons screen"><img alt="" src="'+U.icon(w.id)+'"><span>'+esc(w.name)+'</span></button>':''}).join('');
+ $('mArtGun').src=U.icon(s.pri);$('mArtGun').hidden=false;
+ if(skin&&SKINS.face){$('mArtSkin').src=SKINS.face(skin);$('mArtSkin').hidden=false}}
+$('mLoad').addEventListener('click',e=>{const b=e.target.closest('.lslot');if(!b)return;$('bArm').click();const t=document.querySelector('#wTabs [data-wt="'+b.dataset.slot+'"]');if(t)t.click()});
+/* key hints on the loading screen and the pause menu */
+function renderKeys(){const k=(t,...a)=>'<span>'+a.map(x=>'<kbd>'+esc(x)+'</kbd>').join('')+t+'</span>',b=a=>BINDS[a]?keyName(BINDS[a]):'none';
+ const h=SETTINGS.touch?'<span>Left side of the screen moves, right side looks around.</span>':k('Move',b('fwd'),b('left'),b('back'),b('right'))+k('Sprint',b('sprint'))+k('Slide',b('crouch'))+k('Jump',b('jump'))+k('Reload',b('reload'))+k('Weapons',b('pri'),b('sec'),b('mel'),b('utl'))+k('Quick melee',b('qmel'))+k('Quick utility',b('qutl'))+k('Drone strike',b('strike'))+k('Buy ammo',b('ammo'))+k('Aim or skill','Right click');
+ $('mCtl').innerHTML=h;$('pKeys').innerHTML=h}
 function renderArmory(){
  const s=AUTH.save;$('aCash').textContent='Cash $'+s.cash;
  for(const slot of['pri','sec'])$(slot==='pri'?'aPri':'aSec').innerHTML=WEAPONS.filter(w=>w.slot===slot).map(w=>{const own=s.owned.includes(w.id),eq=s[slot]===w.id;
@@ -73,10 +91,17 @@ function renderLB(rows,err){
  const me=AUTH.kind==='online'?AUTH.uid:AUTH.key;
  body.innerHTML=rows.map((r,i)=>'<tr'+(r.id===me?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+esc(r.name||'Player')+'</td>'+['best','dmg','kills','maps','cash'].map(k=>'<td'+(k===by?' class="hl"':'')+'>'+(k==='cash'?'$':'')+(Math.round(+r[k]||0)).toLocaleString()+'</td>').join('')+'</tr>').join('');
 }
+/* a row of buttons in front of each short <select>; the select keeps the value and fires the change */
+for(const sel of document.querySelectorAll('#set select')){const g=document.createElement('div');g.className='seg';g.setAttribute('role','group');g.setAttribute('aria-label',sel.getAttribute('aria-label')||'');
+ for(const o of sel.options){const b=document.createElement('button');b.type='button';b.textContent=o.textContent;b.dataset.v=o.value;g.appendChild(b)}
+ g.onclick=e=>{const b=e.target.closest('button');if(!b||sel.value===b.dataset.v)return;sel.value=b.dataset.v;sel.dispatchEvent(new Event('change',{bubbles:true}));syncSegs()};sel.before(g)}
+function syncSegs(){for(const g of document.querySelectorAll('.seg')){const v=g.nextElementSibling.value;for(const b of g.children){const on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}}}
 const SETS=[['sSens','oSens','sens',v=>v.toFixed(1)+'×'],['sFov','oFov','fov',v=>v+'°'],['sVol','oVol','vol',v=>Math.round(v*100)+'%']];
 /* GUI size: scales every menu and the HUD (not the touch buttons, which have their own layout editor) */
 function guiScale(){const g=SETTINGS.gui||'auto';if(g!=='auto')return +g;const m=Math.min(innerWidth,innerHeight);return m<420?.85:innerWidth>1700&&m>900?1.2:1}
-function applyGui(){document.documentElement.style.setProperty('--gui',guiScale())}
+function applyGui(){const g=guiScale(),w=innerWidth/g,h=innerHeight/g,c=document.body.classList;document.documentElement.style.setProperty('--gui',g);
+ /* layout classes follow the size of the screen in GUI units, so a big GUI on a small window gets the compact layout too */
+ const narrow=innerWidth<760&&h>w;c.toggle('vnarrow',narrow);c.toggle('vshort',!narrow&&(h<620||w<1080))}
 addEventListener('resize',applyGui);applyGui();
 $('sGui').onchange=()=>{SETTINGS.gui=$('sGui').value;saveSettings();applyGui()};
 function renderSettings(){for(const[i,o,k,f]of SETS){$(i).value=SETTINGS[k];$(o).textContent=f(+SETTINGS[k])}$('sQ').value=SETTINGS.gfx;$('sGui').value=String(SETTINGS.gui||'auto');$('sTouch').checked=!!SETTINGS.touch;$('sAA').checked=!!SETTINGS.aimAssist}

@@ -1,0 +1,153 @@
+/* Sarhad Siege · in-game HUD, scope, touch buttons and the HUD layout editor.
+   .pl panels are placed by left/top/right/bottom only (#hTop also centres itself), because a layout saved in the
+   editor sets those as inline styles. Animations run on the children, never on a .pl itself. */
+#hud{z-index:10;pointer-events:none;font-family:var(--disp)}
+#hud:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 58%,rgba(15,9,40,.34) 100%)}
+.pl{position:absolute;background:rgba(27,19,64,.8);border-radius:12px;padding:10px 14px 8px;line-height:1}
+/* score */
+#hCash{left:14px;top:14px}
+#hScore{display:block;font-size:34px}
+#hCashN{display:block;font-size:22px;color:var(--go)}
+/* map, wave, four wave marks */
+#hTop{left:50%;top:12px;transform:translateX(-50%);text-align:center;white-space:nowrap;padding:9px 18px 10px}
+#hMap{font:600 15px/1.2 var(--body);color:var(--dim)}
+#hWave{font-size:25px;margin-top:3px}
+#hPips{display:flex;gap:5px;margin-top:5px}
+#hPips i{flex:1;height:6px;border-radius:3px;background:rgba(255,243,214,.2)}
+#hPips i.on{background:var(--go)}#hPips i.now{background:var(--verm)}
+/* health */
+#hHp{left:14px;bottom:14px;width:min(330px,42vw);display:grid;grid-template-columns:26px auto 1fr;align-items:center;gap:7px 9px}
+#hHp svg{width:26px;height:26px;fill:var(--verm)}
+#hHpN{font-size:42px;line-height:.8;padding-top:5px}
+#hSpr{font:600 14px/1 var(--body);color:var(--ok);text-align:right}
+#hHp .bar{grid-column:1/4;grid-row:2;height:18px;border-radius:6px;position:relative}
+#hHp .bar i{position:relative;z-index:1;border-radius:6px;background:var(--ok);transition:width .15s}
+#hHp .bar .trail{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:6px;background:var(--cream);transition:width .45s ease-in .35s}
+#hHp .bar:after{content:"";position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 3px),rgba(18,12,48,.8) calc(20% - 3px) 20%)}
+#hHp.low .bar i{background:var(--verm)}
+#hHp.low #hHpN{color:var(--bad);animation:lowp .9s ease-in-out infinite}
+@keyframes lowp{50%{opacity:.45}}
+#hHpN.hit{animation:hpHit .25s ease-out}
+@keyframes hpHit{0%{color:var(--bad);transform:translateX(5px)}}
+#hHp.heal #hHpN{animation:hl .5s}@keyframes hl{0%{color:var(--ok)}}
+/* weapon and ammo */
+#hAm{right:14px;bottom:14px;text-align:right;min-width:212px}
+#hSlots{display:flex;gap:5px;justify-content:flex-end;margin-bottom:9px}
+#hSlots span{position:relative;width:46px;height:38px;border-radius:8px;background:rgba(18,12,48,.7);opacity:.62;overflow:hidden}
+#hSlots span.on{opacity:1;background:var(--raise);box-shadow:inset 0 -4px 0 var(--go)}
+#hSlots img{position:absolute;left:2px;top:-3px;width:42px;height:42px;object-fit:contain}
+#hSlots b{position:absolute;left:5px;top:4px;font:600 11px/1 var(--body);color:var(--cream)}
+#hWep{font:600 16px/1.2 var(--body);white-space:nowrap}
+#hAmmo{display:inline-block;font-size:54px;line-height:.86;padding-top:6px}
+#hRes{font-size:26px;color:var(--dim)}
+#hRl{font:600 14px/1.3 var(--body);color:#ffb39f}
+#hStrike{font:500 14px/1.3 var(--body);color:var(--dim)}#hStrike.ready{color:var(--ok)}
+#hMag{display:flex;gap:2px;justify-content:flex-end;height:8px;margin:3px 0 5px}
+#hMag i{flex:0 1 9px;max-width:9px;background:var(--go);border-radius:2px}
+#hMag i.e{background:rgba(255,243,214,.18)}
+#hMag.bar2{display:block;border-radius:4px;background:rgba(255,243,214,.18);overflow:hidden}
+#hMag.bar2 b{display:block;height:100%;margin-left:auto;background:var(--go)}
+#hAm.low #hAmmo{color:var(--bad)}
+#hAm.low #hMag i:not(.e),#hAm.low #hMag b{background:var(--bad)}
+#hAmmo:empty{display:none}
+#hAmmo.tick{animation:tick .1s ease-out}@keyframes tick{0%{transform:translateY(-3px)}}
+#hWep.swap{animation:wswap .3s var(--ease)}@keyframes wswap{from{opacity:0;transform:translateX(16px)}}
+#hWave.pulse,#hScore.pulse{animation:wpulse .6s var(--ease)}@keyframes wpulse{30%{color:var(--go)}}
+.heat{display:inline-block;width:72px;height:10px;margin-left:6px;vertical-align:middle;border-radius:5px;background:rgba(255,243,214,.18);overflow:hidden}
+.heat b{display:block;height:100%;background:linear-gradient(90deg,#46e8ff,#ffb02e,#ff4a2a);background-size:72px 100%}
+.heat.hot b{animation:lowp .5s ease-in-out infinite}
+/* bosses */
+#boss{position:absolute;left:50%;top:100px;transform:translateX(-50%);width:min(520px,60vw);display:grid;gap:8px}
+.bb{background:rgba(27,19,64,.8);border-radius:12px;padding:9px 14px 10px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:end;line-height:1}
+.bb span{font-size:25px}.bb .bhp{grid-row:1;grid-column:2;font:600 14px/1.2 var(--body);color:var(--dim)}
+.bb .bar{grid-column:1/3;height:14px}.bb .bar i{background:var(--verm);transition:width .15s}
+.bb .bar.sh{height:7px}.bb .bar.sh i{background:var(--rare)}
+/* crosshair, hit marks, damage */
+#xh{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%)}
+#xh i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+#xh i:nth-child(1){left:12px;top:0;width:2px;height:8px}#xh i:nth-child(2){left:12px;bottom:0;width:2px;height:8px}
+#xh i:nth-child(3){top:12px;left:0;height:2px;width:8px}#xh i:nth-child(4){top:12px;right:0;height:2px;width:8px}
+#rdot{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#ff2a1a;box-shadow:0 0 6px 2px rgba(255,40,20,.75),0 0 0 1px rgba(0,0,0,.5);opacity:0;transition:opacity .08s}
+#hm{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
+#hm:before,#hm:after{content:"";position:absolute;background:currentColor}
+#hm:before{left:13.5px;top:0;width:3px;height:30px;clip-path:polygon(0 0,100% 0,100% 30%,0 30%,0 70%,100% 70%,100% 100%,0 100%)}
+#hm:after{top:13.5px;left:0;height:3px;width:30px;clip-path:polygon(0 0,30% 0,30% 100%,0 100%,0 0,70% 0,100% 0,100% 100%,70% 100%)}
+#hm.pop{animation:hmPop .12s ease-out}@keyframes hmPop{from{transform:translate(-50%,-50%) rotate(45deg) scale(1.7)}}
+#dmg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(239,40,20,.62));opacity:0;transition:opacity .3s}
+#dir{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px;opacity:0;transition:opacity .6s}
+#dir:before{content:"";position:absolute;left:50%;top:0;width:60px;height:14px;margin-left:-30px;background:var(--bad);clip-path:polygon(0 100%,50% 0,100% 100%)}
+#dnums{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dnum{position:absolute;left:0;top:0;font-size:30px;line-height:1;color:#fff;text-shadow:0 2px 0 #1b1340,0 0 3px #1b1340;white-space:nowrap;will-change:transform}
+.dnum.hd{color:var(--go);font-size:38px}
+.dnum.red{color:#ff4a3a!important;font-size:38px}
+.dnum.pop{animation:dpop .18s ease-out}@keyframes dpop{from{font-size:46px}}
+/* banners and the score feed */
+#msg{position:absolute;left:50%;top:21%;transform:translateX(-50%);font-size:clamp(46px,7.5vw,88px);line-height:.95;color:var(--cream);text-shadow:.04em .04em 0 var(--verm),.07em .07em 0 var(--night);opacity:0;transition:opacity .4s;white-space:nowrap;text-align:center}
+#msg small{display:block;width:max-content;max-width:90vw;margin:10px auto 0;font:600 18px/1.2 var(--body);color:var(--cream);text-shadow:none;background:rgba(27,19,64,.8);border-radius:8px;padding:7px 14px}
+/* boss bars on screen: the banner drops below them and shrinks, so neither covers the other */
+#boss:not(:empty)~#msg{top:290px;font-size:52px}
+#msg.pop{animation:msgPop .35s var(--ease)}@keyframes msgPop{0%{transform:translateX(-50%) scale(1.5);opacity:0}}
+#feed{position:absolute;right:14px;top:14px;display:grid;justify-items:end;gap:5px}
+#feed div{font-size:21px;line-height:1;background:rgba(27,19,64,.8);color:var(--go);border-radius:8px;padding:8px 11px 5px;animation:feedIn .2s var(--ease),fd 1.6s forwards}
+@keyframes feedIn{from{transform:translateX(30px)}}@keyframes fd{70%{opacity:1}100%{opacity:0}}
+/* scope */
+#scope{position:absolute;inset:0;display:none;--r:min(36vh,36vw)}#scope.on{display:block}
+#scope .blur{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 0 var(--r),rgba(10,7,26,.62) calc(var(--r) + 1px))}
+#scope .lens{position:absolute;left:50%;top:50%;width:calc(var(--r)*2);height:calc(var(--r)*2);transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 4px #0f0928,inset 0 0 40px rgba(0,0,0,.25)}
+#scope .lens:before,#scope .lens:after{content:"";position:absolute;background:rgba(10,12,14,.85)}
+#scope .lens:before{left:50%;top:0;bottom:0;width:2px;margin-left:-1px}#scope .lens:after{top:50%;left:0;right:0;height:2px;margin-top:-1px}
+#scope .dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#ff3a2a}
+/* full-screen effects */
+#slideFx{position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,.1),transparent 20%,transparent 80%,rgba(255,255,255,.1));opacity:0;transition:opacity .2s}
+#smokeFx,#iceFx,#flashFx{position:absolute;inset:0;pointer-events:none;opacity:0}
+#smokeFx{background:radial-gradient(circle at 50% 50%,rgba(214,218,222,.82),rgba(196,201,206,.97));transition:opacity .25s}
+#iceFx{background:radial-gradient(circle at 50% 50%,rgba(190,240,255,0) 38%,rgba(170,230,255,.55) 78%,rgba(220,250,255,.85));box-shadow:inset 0 0 120px rgba(150,225,255,.9);transition:opacity .2s}
+#iceFx.on{opacity:1}
+#flashFx{background:#fff;z-index:6}
+#bsFx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .18s;box-shadow:inset 0 0 70px rgba(255,200,60,.55);background:radial-gradient(circle at 50% 50%,rgba(255,210,80,0) 55%,rgba(255,190,50,.16))}
+#bsFx.on{opacity:1;animation:bsPulse .9s ease-in-out infinite}
+#bsFx.hit{opacity:0;animation:bsHit .55s ease-out;box-shadow:inset 0 0 160px rgba(255,80,40,.75);background:radial-gradient(circle at 50% 50%,rgba(255,210,80,.18),rgba(255,60,30,.35))}
+@keyframes bsPulse{0%,100%{opacity:.75}50%{opacity:1}}@keyframes bsHit{0%{opacity:1}100%{opacity:0}}
+#abar{position:absolute;left:50%;top:62%;width:190px;height:12px;margin-left:-95px;background:rgba(27,19,64,.8);border:2px solid var(--night);border-radius:6px;display:none;overflow:hidden}
+#abar i{display:block;height:100%;width:0;background:var(--verm)}
+#abar.heal i{background:var(--ok)}#abar.bs i{background:var(--go)}
+
+/* ---------- touch controls ---------- */
+#tc{z-index:12;display:none}#tc.on{display:block}
+#stick{position:absolute;width:110px;height:110px;border-radius:50%;background:rgba(27,19,64,.35);border:3px solid rgba(255,243,214,.4);display:none;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,243,214,.6)}
+.tb{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(27,19,64,.62);border:3px solid rgba(255,243,214,.4);color:var(--cream);font:400 17px/1 var(--disp);padding-top:3px;display:grid;place-items:center}
+.tb.dn{background:var(--go);color:var(--ink);border-color:var(--go)}
+#tFire{right:28px;bottom:120px;width:84px;height:84px;font-size:24px;background:rgba(239,62,46,.72);border-color:var(--go)}
+#tFire.dn{background:var(--go)}
+#tJump{right:126px;bottom:40px}#tSlide{right:200px;bottom:110px}#tAim{right:126px;bottom:200px}
+#tRel{right:28px;bottom:24px;width:54px;height:54px;font-size:20px}#tSwap{right:28px;bottom:220px;width:54px;height:54px;font-size:15px}
+#tMel{right:28px;bottom:290px;width:54px;height:54px;font-size:14px}
+#tUtl{right:90px;bottom:290px;width:54px;height:54px;font-size:15px}
+#tAlt{right:126px;bottom:200px;border-color:var(--go);font-size:15px;display:none}
+body.holdItem #tAlt{display:grid}body.holdItem #tAim,body.holdItem #tRel{display:none}
+#tStrike{left:28px;bottom:150px;border-color:var(--ok);font-size:15px}
+#tPause{left:14px;top:14px;width:48px;height:48px}
+/* with touch controls the ammo box sits bottom middle, clear of both thumbs; the slots are buttons already */
+.touchui #hAm{right:auto;left:calc(50% - 84px);width:168px;bottom:10px;min-width:0;text-align:center;padding:7px 10px 7px}
+.touchui #hSlots{display:none}
+.touchui #hAmmo{font-size:36px}.touchui #hRes{font-size:21px}.touchui #hWep{font-size:14px}
+.touchui #hRl,.touchui #hStrike{font-size:13px;line-height:1.25}
+.touchui #hMag{justify-content:center;height:6px}
+.touchui #hCash{left:78px;padding:7px 12px 5px}.touchui #hScore{font-size:26px}.touchui #hCashN{font-size:18px}
+.touchui #feed{right:170px}
+.vshort #hTop{padding:6px 14px 8px;top:8px}.vshort #hMap{font-size:13px}.vshort #hWave{font-size:21px}
+.vshort #hHp{width:240px;padding:8px 12px;gap:5px 8px}.vshort #hHpN{font-size:32px}.vshort #hHp .bar{height:14px}
+.vshort #boss{top:80px;width:min(580px,58%);grid-auto-flow:column;grid-auto-columns:1fr}.vshort .bb .bhp{font-size:12px}.vshort #boss:not(:empty)~#msg{top:164px;font-size:38px}.vshort .bb{padding:6px 10px 7px}.vshort .bb span{font-size:17px}.vshort .bb .bar{height:10px}
+.vshort #msg{font-size:56px;top:23%}.vshort #msg small{font-size:15px;padding:5px 12px}
+.vnarrow #hTop{top:76px}.vnarrow #boss{top:160px;width:calc(100% - 28px)}
+.vnarrow #hHp{left:auto;right:14px;top:14px;bottom:auto;width:210px;padding:6px 12px 8px;gap:3px 8px}.vnarrow #hHpN{font-size:28px}.vnarrow #hAm{left:14px}.vnarrow #feed{right:14px;top:150px}.vnarrow #boss:not(:empty)~#msg{top:334px;font-size:44px}.vnarrow #msg{font-size:48px;white-space:normal;width:94vw}
+
+/* ---------- HUD layout editor ---------- */
+body.hudedit #edBar{display:flex}
+body.hudedit #hud{display:block;pointer-events:none}
+body.hudedit #tc{display:block;pointer-events:none}
+body.hudedit #tc .tb{display:grid!important}
+body.hudedit .edt{pointer-events:auto;cursor:move;outline:2px dashed var(--go);outline-offset:3px;touch-action:none}
+body.hudedit .edt.sel{outline:3px solid var(--ok)}
+body.holdItem #hMag{display:none}

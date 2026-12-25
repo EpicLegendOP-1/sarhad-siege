@@ -877,7 +877,7 @@ duelHooks();
 /* ================= main menu: Weapon Update announcement ================= */
 const WU_KEY='ss_wu_melee1';
 function fillUpdate(){const ic=id=>{try{return window.GUNUI?GUNUI.icon(id):''}catch(e){return ''}};
- const li=w=>'<li class="'+(w.rarity||'')+'"><img alt="" src="'+ic(w.id)+'"><b>'+esc(w.name)+(w.rarity&&w.rarity!=='common'?'<i>'+(w.rarity==='legendary'?'LEGENDARY':'RARE')+'</i>':'')+'</b><small>'+(w.price?'$'+w.price+' · ':'Free · ')+esc(w.info.replace(/^Legendary · /,''))+'</small></li>';
+ const li=w=>'<li class="'+(w.rarity||'')+'"><img alt="" src="'+ic(w.id)+'"><b>'+esc(w.name)+(w.rarity&&w.rarity!=='common'?'<i>'+(w.rarity==='legendary'?'Legendary':'Rare')+'</i>':'')+'</b><small>'+(w.price?money(w.price)+'. ':'Free. ')+esc(w.info.replace(/^Legendary · /,''))+'</small></li>';
  $('wuMel').innerHTML=WEAPONS.filter(w=>w.slot==='mel').map(li).join('');$('wuUtl').innerHTML=WEAPONS.filter(w=>w.slot==='utl').map(li).join('')}
 function openUpdate(){fillUpdate();$('wuPop').hidden=false;try{localStorage.setItem(WU_KEY,'1')}catch(e){}}
 $('wUpd').onclick=()=>{initAudio();openUpdate()};

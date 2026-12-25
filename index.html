@@ -8,14 +8,12 @@
 <link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#0b0e11">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/ui2.css">
+<meta name="theme-color" content="#1b1340">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/menus.css">
+<link rel="stylesheet" href="css/hud.css">
 <link rel="stylesheet" href="css/duel.css">
-<link rel="stylesheet" href="css/skins.css">
-<link rel="stylesheet" href="css/weapons.css">
-<link rel="stylesheet" href="css/arsenal.css">
-<link rel="stylesheet" href="css/mobile.css">
 </head><body>
 <div id="intro" class="scr on">
   <div id="studio" class="tt">Epic Studios<small>presents</small></div>
@@ -23,67 +21,80 @@
   <div id="iload"><div class="bar"><i id="ibar"></i></div><div id="istat">Loading</div></div>
   <div id="skip">Click to skip</div>
 </div>
-<div id="load" class="scr"><div class="mid"><div id="lmap" class="tt">Sarhad Siege</div><div id="lsub"></div><div class="bar"><i id="lbar"></i></div><div id="lpct">0%</div><div id="ltip"></div></div><div class="brand">Made by Epic Studios</div></div>
-<div id="login" class="scr"><div class="col">
-  <h1 class="tt"><small>EPIC STUDIOS</small>Sarhad Siege</h1>
+<div id="load" class="scr"><div id="lpic"></div><div class="mid"><div id="lmap" class="tt">Sarhad Siege</div><div id="lsub"></div><div id="ltip"></div><div class="lrow"><div class="bar"><i id="lbar"></i></div><div id="lpct">0%</div></div><div class="keys" id="mCtl"></div></div></div>
+<div id="login" class="scr"><div class="lwrap">
+  <div class="lbrand"><h1 class="tt logo">Sarhad Siege</h1><p>Hold the border posts, wave after wave. Or settle it in a duel.</p><div class="patti"></div></div>
+  <div class="lcard">
   <div id="onlineBox" style="display:contents">
-  <div class="tag">Online account</div>
+  <h2 class="tag">Online account</h2>
   <button class="btn pri" id="gClaude">Continue with Claude account</button>
   <div id="cs" hidden><label class="fld">Pick a callsign<input id="csName" maxlength="16" autocomplete="nickname" placeholder="e.g. Shaheen_07"></label><button class="btn sm pri" id="csGo">Create profile</button></div>
   </div>
-  <div class="tag" id="localTag">Local account</div>
+  <h2 class="tag" id="localTag">Local account</h2>
   <form id="lf" autocomplete="on">
    <label class="fld">Username<input id="lu" maxlength="16" autocomplete="username"></label>
    <label class="fld">Password<input id="lp" type="password" autocomplete="current-password"></label>
-   <div class="two"><button class="btn sm pri" id="lIn" type="submit">Sign in</button><button class="btn sm" id="lNew" type="button">Create account</button></div>
+   <p class="msg" id="lMsg" role="status"></p>
+   <div class="two"><button class="btn pri" id="lIn" type="submit">Sign in</button><button class="btn" id="lNew" type="button">Create account</button></div>
   </form>
-  <p class="msg" id="lMsg" role="status"></p>
   <p class="note" id="dbNote"></p>
+  </div>
 </div></div>
-<div id="menu" class="scr"><div class="col">
-  <h1 class="tt"><small>EPIC STUDIOS PRESENTS</small>Sarhad Siege</h1>
-  <div class="who" id="mWho"></div>
-  <div class="cash" id="mCash"></div>
-  <button class="btn pri" id="bPlay">Play</button>
-  <button class="btn" id="bDuel">Duels</button>
-  <button class="btn" id="bArm">Weapons</button>
-  <button class="btn" id="bSkin">Skins</button>
-  <button class="btn" id="bLb">Leaderboard</button>
-  <button class="btn" id="bSet">Settings</button>
-  <button class="btn" id="bAdmin" hidden>Control panel</button>
-  <button class="btn" id="bOut">Sign out</button>
-  <div class="motd" id="motd" hidden></div>
-  <button type="button" class="wupd" id="wUpd"><span class="wupd-tag">NEW</span><b>Weapon Update</b><small>Melee &amp; Utility are here · 12 new items</small></button>
-  <button class="onl" id="mOnline" hidden></button>
-  <div class="spacer"></div>
-  <div class="foot" id="mProg"></div><div class="foot" id="mCtl"></div><div class="foot">Made by Epic Studios</div>
-</div><div id="mapName" class="tt"></div></div>
+<div id="menu" class="scr"><div class="lobby">
+  <header class="mtop">
+    <h1 class="tt logo">Sarhad Siege</h1>
+    <div class="mbar">
+      <button class="onl" id="mOnline" hidden></button>
+      <div class="cash" id="mCash"></div>
+      <div class="who" id="mWho"></div>
+      <button class="btn sm" id="bAdmin" hidden>Control panel</button>
+      <button class="btn sm ic" id="bSet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><span>Settings</span></button>
+      <button class="btn sm ic" id="bOut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg><span>Sign out</span></button>
+    </div>
+  </header>
+  <nav class="mleft">
+    <button class="truck" id="bPlay"><i class="patti"></i><i class="gul"></i><b class="tt">Play</b><small>Hold a border for 4 waves</small><i class="patti"></i></button>
+    <button class="tile duel" id="bDuel"><b class="tt">Duels</b><small>1v1, 2v2, 3v3 and 1v1v1 against real players</small></button>
+    <div class="tiles">
+      <button class="tile" id="bArm"><img id="mArtGun" alt="" hidden><b class="tt">Weapons</b></button>
+      <button class="tile" id="bSkin"><img id="mArtSkin" alt="" hidden><b class="tt">Skins</b></button>
+      <button class="tile" id="bLb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.5c0 3.5 1.5 5 3.7 5.2M17 6h3.5c0 3.5-1.5 5-3.7 5.2M12 15v4M8 20h8"/></svg><b class="tt">Leaderboard</b></button>
+    </div>
+  </nav>
+  <aside class="mright">
+    <div class="motd" id="motd" hidden></div>
+    <button type="button" class="wupd" id="wUpd"><span class="wupd-tag">New</span><b class="tt">Weapon update</b><small>Melee and Utility are here: 12 new items</small></button>
+    <div class="career" id="mProg"></div>
+  </aside>
+  <div class="mload" id="mLoad"></div>
+  <div id="mapName" class="tt"></div>
+</div></div>
 <div id="arm" class="scr">
-  <div class="col wcol">
-    <div class="wtop"><h2 class="tt">Weapons</h2><div class="cash" id="aCash"></div></div>
-    <div class="wtabs" id="wTabs">
+  <div class="sheet side">
+    <header class="top"><button class="back" id="aBack">Back</button><h2 class="tt">Weapons</h2><div class="cash" id="aCash"></div></header>
+    <div class="tabs" id="wTabs">
       <button type="button" data-wt="pri" class="on">Primary</button>
       <button type="button" data-wt="sec">Secondary</button>
-      <button type="button" data-wt="mel">Melee<i class="wnew">NEW</i></button>
-      <button type="button" data-wt="utl">Utility<i class="wnew">NEW</i></button>
+      <button type="button" data-wt="mel">Melee</button>
+      <button type="button" data-wt="utl">Utility</button>
       <button type="button" data-wt="gear">Gear</button>
     </div>
+    <div class="body">
     <div id="wPaneGuns">
       <div class="wslist" id="wOwned"></div>
       <div class="wlockbox" id="wLockBox" hidden>
-        <div class="wlockhd">Locked · unlock with cash</div>
+        <h3 class="tag">Locked</h3>
         <div class="wslist" id="wLocked"></div>
       </div>
     </div>
     <div id="wPaneGear" hidden>
-      <div class="tag">Ability</div><div class="w"><b>Drone Strike</b><div class="act"><button class="btn sm" id="aStrike">$2000</button></div><span class="st" id="aStrikeInfo"></span></div>
-      <div class="tag">Spare ammo</div><div class="w"><b>Ammo pouch upgrade</b><div class="act"><button class="btn sm" id="aUp">$2000</button></div><span class="st" id="aUpInfo"></span></div>
+      <div class="w"><b>Drone Strike</b><div class="act"><button class="btn sm" id="aStrike">$2000</button></div><span class="st" id="aStrikeInfo"></span></div>
+      <div class="w"><b>Ammo pouch</b><div class="act"><button class="btn sm" id="aUp">$2000</button></div><span class="st" id="aUpInfo"></span></div>
       <p class="note">In a wave match, press B (or open the pause menu) to refill spare ammo for $670.</p>
       <p class="note" id="aNote"></p>
     </div>
     <div id="aPri" hidden></div><div id="aSec" hidden></div>
-    <div class="spacer"></div>
-    <button class="btn" id="aBack">Back</button>
+    </div>
   </div>
   <div class="wstage" id="wStage">
     <div class="wdrag" id="wDragHint">Drag to rotate</div>
@@ -94,36 +105,41 @@
     </div>
   </div>
 </div>
-<div id="skins" class="scr"><div class="col wide skcol">
-  <h2 class="tt">Skins</h2>
-  <p class="note">Pick how you look. In Duels your opponent sees you as a blocky fighter wearing this skin. All skins are free, except exclusive ones (gold frame).</p>
-  <div class="skhead"><b id="skName"></b><small id="skInfo"></small></div>
+<div id="skins" class="scr"><div class="sheet side skcol">
+  <header class="top"><button class="back" id="skBack">Back</button><h2 class="tt">Skins</h2></header>
+  <div class="body">
+  <p class="note">This is how other players see you in Duels.</p>
   <div class="sklist" id="skList"></div>
-  <button class="btn pri" id="skWear">Wear</button>
-  <button class="btn" id="skBack">Back</button>
+  </div>
+  <footer class="foot2"><div class="skhead"><b class="tt" id="skName"></b><small id="skInfo"></small></div><button class="btn pri" id="skWear">Wear</button></footer>
 </div></div>
-<div id="lb" class="scr"><div class="col wide">
-  <h2 class="tt">Leaderboard</h2><div class="tabs" id="lbTabs"><button data-by="best" class="on">Best score</button><button data-by="dmg">Damage</button><button data-by="kills">Kills</button><button data-by="maps">Wins</button><button data-by="cash">Money</button><button data-by="duel">Duels</button></div><div class="note" id="lbNote"></div>
-  <div class="scroll"><table class="lbt" id="lbTable"><thead><tr><th>#</th><th>Player</th><th data-c="best">Best</th><th data-c="dmg">Damage</th><th data-c="kills">Kills</th><th data-c="maps">Wins</th><th data-c="cash">Money</th></tr></thead><tbody id="lbBody"></tbody></table></div>
-  <button class="btn" id="lbBack">Back</button>
+<div id="lb" class="scr"><div class="sheet">
+  <header class="top"><button class="back" id="lbBack">Back</button><h2 class="tt">Leaderboard</h2></header>
+  <div class="tabs" id="lbTabs"><button data-by="best" class="on">Best score</button><button data-by="dmg">Damage</button><button data-by="kills">Kills</button><button data-by="maps">Wins</button><button data-by="cash">Money</button><button data-by="duel">Duels</button></div>
+  <div class="body"><div class="note" id="lbNote"></div>
+  <div class="scroll"><table class="lbt" id="lbTable"><thead><tr><th>#</th><th>Player</th><th data-c="best">Best</th><th data-c="dmg">Damage</th><th data-c="kills">Kills</th><th data-c="maps">Wins</th><th data-c="cash">Money</th></tr></thead><tbody id="lbBody"></tbody></table></div></div>
 </div></div>
-<div id="admin" class="scr"><div class="col wide xwide">
-  <h2 class="tt">Control panel</h2><p class="note">Only you, the owner, can see this. Changes save to the game database straight away.</p>
+<div id="admin" class="scr"><div class="sheet">
+  <header class="top"><button class="back" id="adBack">Back</button><h2 class="tt">Control panel</h2></header>
+  <div class="body">
+  <p class="note">Only you, the owner, can see this. Changes save to the game database straight away.</p>
   <div class="stats" id="adStats"></div>
   <p class="msg" id="adMsg" role="status"></p>
-  <div class="tag">Players</div>
+  <h3 class="tag">Players</h3>
   <div class="scroll"><table class="lbt"><thead><tr><th>#</th><th>Player</th><th>Best</th><th>Damage</th><th>Kills</th><th>Wins</th><th>Money</th><th></th></tr></thead><tbody id="adBody"></tbody></table></div>
-  <div class="tag">Banned players</div><div class="wlist" id="adBans"></div>
-  <div class="tag">Find a player: ban or give weapons</div>
-  <form id="adFindF" class="two"><label class="fld" style="margin:0"><input id="adName" maxlength="16" placeholder="Player username" autocomplete="off"></label><button class="btn sm pri" id="adFind" type="submit">Find player</button></form>
+  <h3 class="tag">Banned players</h3><div class="wlist" id="adBans"></div>
+  <h3 class="tag">Find a player: ban or give weapons</h3>
+  <form id="adFindF" class="two"><label class="fld"><input id="adName" maxlength="16" placeholder="Player username" autocomplete="off"></label><button class="btn sm pri" id="adFind" type="submit">Find player</button></form>
   <div class="wlist" id="adGive"></div>
-  <div class="tag">Main menu announcement</div>
+  <h3 class="tag">Main menu announcement</h3>
   <textarea id="adMotd" maxlength="200" rows="2" placeholder="e.g. Double cash weekend!"></textarea>
   <div class="two"><button class="btn sm pri" id="adSave">Save announcement</button><button class="btn sm" id="adClear">Clear</button></div>
-  <button class="btn" id="adBack">Back</button>
+  </div>
 </div></div>
-<div id="duel" class="scr"><div class="col wide">
-  <h2 class="tt">Duels</h2>
+<div id="duel" class="scr"><div class="sheet">
+  <header class="top"><button class="back" id="dBack">Back</button><h2 class="tt">Duels</h2></header>
+  <div class="body dcols">
+  <section>
   <div class="dmodes" id="dModes">
     <button type="button" data-fmt="1v1" class="on">1v1</button>
     <button type="button" data-fmt="2v2">2v2</button>
@@ -132,20 +148,23 @@
   </div>
   <p class="note" id="dModeNote">One real player, first to 5 rounds. You vote for the map when the match is found.</p>
   <input type="hidden" id="dMap" value="any">
-  <div class="dload"><div class="tag">Your guns</div><p class="dguns"><b id="dGuns"></b><small>Your starting Weapons loadout. Pick all 4 slots at match start, and press M between rounds to swap.</small></p></div>
-  <button class="btn pri" id="dFind">Find 1v1 match</button>
-  <div class="tag" id="dOnTag">Online now</div>
-  <div class="wlist" id="dOnline"></div>
-  <div class="tag">Play a friend</div>
+  <button class="btn pri big" id="dFind">Find 1v1 match</button>
+  <button class="btn" id="dCancel" hidden>Stop searching</button>
+  <p class="msg" id="dMsg" role="status"></p>
+  <div class="dload"><b id="dGuns"></b><small>Your starting guns. You pick all 4 slots when the match starts, and can swap between rounds.</small></div>
+  </section>
+  <section>
+  <h3 class="tag">Play a friend</h3>
   <button class="btn" id="dHost">Make a private room</button>
   <div id="dRoom" class="tt"></div>
-  <form id="dJoinF" class="two" onsubmit="return false"><label class="fld" style="margin:0"><input id="dCode" maxlength="5" placeholder="Room code" autocomplete="off" style="text-transform:uppercase"></label><button class="btn sm" id="dJoin" type="button">Join room</button></form>
-  <p class="msg" id="dMsg" role="status"></p>
-  <button class="btn" id="dCancel" hidden>Stop searching</button>
-  <button class="btn" id="dBack">Back</button>
+  <form id="dJoinF" class="two" onsubmit="return false"><label class="fld"><input id="dCode" maxlength="5" placeholder="Room code" autocomplete="off" style="text-transform:uppercase"></label><button class="btn" id="dJoin" type="button">Join room</button></form>
+  <h3 class="tag" id="dOnTag">Online now</h3>
+  <div class="wlist" id="dOnline"></div>
+  </section>
+  </div>
 </div></div>
 <div id="dvote" class="scr"><div class="vwrap">
-  <div class="vtop"><div id="vMe"></div><div class="vvs">VS</div><div id="vOp"></div></div>
+  <div class="vtop"><div id="vMe"></div><div class="vvs tt">vs</div><div id="vOp"></div></div>
   <h2 class="tt">Vote for the map</h2>
   <div class="vtimer"><b id="vTime"></b><div class="vbar"><i id="vBar"></i></div></div>
   <div id="vMaps"></div>
@@ -175,49 +194,61 @@
     <button class="btn sm pri" id="dpReady" type="button" hidden>Done (M)</button>
   </div>
 </div></div>
-<div id="set" class="scr"><div class="col">
-  <h2 class="tt">Settings</h2>
+<div id="set" class="scr"><div class="sheet">
+  <header class="top"><button class="back" id="sBack">Back</button><h2 class="tt">Settings</h2></header>
+  <div class="body scols">
+  <section>
+  <h3 class="tag">Aim and sound</h3>
   <label class="row">Look sensitivity <output id="oSens"></output><input type="range" id="sSens" min="0.2" max="3" step="0.1"></label>
   <label class="row">Field of view <output id="oFov"></output><input type="range" id="sFov" min="60" max="110" step="1"></label>
   <label class="row">Sound volume <output id="oVol"></output><input type="range" id="sVol" min="0" max="1" step="0.05"></label>
-  <label class="row">GUI size <select id="sGui"><option value="auto">Auto</option><option value="0.8">Small</option><option value="1">Normal</option><option value="1.25">Large</option><option value="1.5">Extra large</option></select></label>
-  <label class="row">Graphics <select id="sQ"><option value="low">Low (best for phones)</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option><option value="ultra">Ultra</option></select></label>
-  <label class="chk"><input type="checkbox" id="sTouch"> Touch controls</label>
-  <label class="chk"><input type="checkbox" id="sAA"> Aim assist on touch screens</label>
-  <label class="chk"><input type="checkbox" id="sAuto"> Auto-shoot on touch screens (fires when your crosshair is on an enemy)</label>
-  <label class="chk"><input type="checkbox" id="sFps"> Show FPS</label>
-  <label class="row">Sharpness <select id="sSharp"><option value="auto">Auto (sharp, lowers only if FPS falls)</option><option value="full">Always full sharpness</option><option value="fast">Faster (softer picture)</option></select></label>
+  <h3 class="tag">Controls</h3>
+  <button class="btn" id="sCtl">Change keys and HUD layout</button>
   <p class="note">Ctrl toggles sprint on and off. Holding Shift also sprints.</p>
-  <button class="btn" id="sCtl">Controls &amp; HUD layout</button>
-  <button class="btn" id="sBack">Back</button>
+  </section>
+  <section>
+  <h3 class="tag">Picture</h3>
+  <div class="row"><span>Graphics</span><select id="sQ" aria-label="Graphics"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option><option value="ultra">Ultra</option></select><small>Low is best for phones.</small></div>
+  <div class="row"><span>Sharpness</span><select id="sSharp" aria-label="Sharpness"><option value="auto">Auto</option><option value="full">Full</option><option value="fast">Faster</option></select><small>Auto stays sharp and only softens if the FPS falls.</small></div>
+  <div class="row"><span>GUI size</span><select id="sGui" aria-label="GUI size"><option value="auto">Auto</option><option value="0.8">S</option><option value="1">M</option><option value="1.25">L</option><option value="1.5">XL</option></select></div>
+  <label class="chk"><input type="checkbox" id="sFps"> Show FPS</label>
+  <h3 class="tag">Touch screens</h3>
+  <label class="chk"><input type="checkbox" id="sTouch"> Touch controls</label>
+  <label class="chk"><input type="checkbox" id="sAA"> Aim assist</label>
+  <label class="chk"><input type="checkbox" id="sAuto"> Auto-shoot when your crosshair is on an enemy</label>
+  </section>
+  </div>
 </div></div>
-<div id="ctl" class="scr"><div class="col wide">
-  <h2 class="tt">Controls</h2>
-  <p class="note">Click a key, then press the new key you want. Esc cancels. If the key is already used, the two actions swap.</p>
-  <div class="wlist" id="ctlList"></div>
-  <button class="btn sm" id="ctlReset">Reset keys to default</button>
-  <div class="tag">HUD layout</div>
-  <p class="note">Move and resize health, ammo, score, wave and the touch buttons. Works with mouse or finger.</p>
-  <div class="two"><button class="btn sm pri" id="ctlEdit">Edit HUD layout</button><button class="btn sm" id="ctlLayReset">Reset layout</button></div>
+<div id="ctl" class="scr"><div class="sheet">
+  <header class="top"><button class="back" id="ctlBack">Back</button><h2 class="tt">Controls</h2></header>
+  <div class="body">
+  <div class="ctlhud"><div><b>HUD layout</b><small>Move and resize health, ammo, score, wave and the touch buttons.</small></div><button class="btn sm pri" id="ctlEdit">Edit layout</button><button class="btn sm" id="ctlLayReset">Reset layout</button></div>
   <p class="msg" id="ctlMsg" role="status"></p>
-  <button class="btn" id="ctlBack">Back</button>
+  <h3 class="tag">Keys</h3>
+  <p class="note">Click a key, then press the new one. Esc cancels. If that key is already used, the two actions swap.</p>
+  <div class="wlist" id="ctlList"></div>
+  <button class="btn sm" id="ctlReset">Reset keys</button>
+  </div>
 </div></div>
 <div id="edBar"><b>Edit HUD</b><span>Drag anything to move it. Tap one, then use the slider to resize it.</span><label>Size <input type="range" id="edSize" min="0.6" max="1.8" step="0.05" value="1"></label><button class="btn sm pri" id="edSave">Save</button><button class="btn sm" id="edReset">Reset</button><button class="btn sm" id="edCancel">Cancel</button></div>
-<div id="pause" class="scr"><div class="col">
-  <h2 class="tt">Paused</h2><div class="cash" id="pInfo"></div>
-  <button class="btn pri" id="pRes">Resume</button><button class="btn" id="pAmmo">Buy spare ammo</button><button class="btn" id="pSet">Settings</button><button class="btn" id="pQuit">Quit to menu</button>
+<div id="pause" class="scr"><div class="pcard">
+  <i class="patti"></i>
+  <h2 class="tt">Paused</h2><div class="pinfo" id="pInfo"></div>
+  <button class="btn pri big" id="pRes">Resume</button><button class="btn" id="pAmmo">Buy spare ammo</button><div class="two"><button class="btn" id="pSet">Settings</button><button class="btn" id="pQuit">Quit to menu</button></div>
+  <div class="keys" id="pKeys"></div>
 </div></div>
-<div id="over" class="scr"><div class="col">
-  <h2 class="tt" id="oT">Down</h2><div id="oDuel" hidden></div><div id="oS" class="lead"></div>
-  <button class="btn pri" id="oNext">Continue</button><button class="btn" id="oMenu">Main menu</button>
+<div id="over" class="scr"><div class="pcard ocard">
+  <i class="patti"></i>
+  <h2 class="tt" id="oT">Down</h2><div id="oDuel" hidden></div><div id="oStats" class="ostats" hidden></div><div id="oS" class="lead"></div>
+  <div class="two"><button class="btn pri" id="oNext">Continue</button><button class="btn" id="oMenu">Main menu</button></div>
 </div></div>
 <div id="hud" class="scr">
   <div id="scope"><div class="blur"></div><div class="lens"></div><div class="dot"></div></div><div id="dnums"></div>
   <div class="pl" id="hCash"><span id="hScore">0</span><small id="hCashN"></small></div>
-  <div class="pl" id="hTop"><div id="hMap"></div><div id="hWave"></div></div>
+  <div class="pl" id="hTop"><div id="hMap"></div><div id="hWave"></div><div id="hPips"><i></i><i></i><i></i><i></i></div></div>
   <div id="boss"></div><div id="dbar"></div>
-  <div class="pl" id="hHp"><span id="hHpN">150</span><div class="bar"><i id="hHpB" style="width:100%"></i></div><small id="hSpr"></small></div>
-  <div class="pl" id="hAm"><div id="hWep"></div><span id="hAmmo">0</span> <span id="hRes"></span><div id="hRl"></div><div id="hStrike" style="display:none"></div></div>
+  <div class="pl" id="hHp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span id="hHpN">150</span><div class="bar"><i id="hHpB" style="width:100%"></i></div><small id="hSpr"></small></div>
+  <div class="pl" id="hAm"><div id="hSlots"></div><div id="hWep"></div><span id="hAmmo">0</span> <span id="hRes"></span><div id="hRl"></div><div id="hStrike" style="display:none"></div></div>
   <div id="slideFx"></div><div id="smokeFx"></div><div id="iceFx"></div><div id="flashFx"></div><div id="abar"><i></i></div>
   <div id="xh"><i></i><i></i><i></i><i></i></div><div id="rdot"></div><div id="hm"></div><div id="dmg"></div><div id="dir"></div><div id="msg"></div><div id="feed"></div>
 </div>
@@ -226,7 +257,7 @@
 </div>
 <div id="inv" hidden><div id="invT"></div><div class="two"><button class="btn sm pri" id="invYes">Accept</button><button class="btn sm" id="invNo">Decline</button></div></div>
 <div id="wuPop" hidden><div class="wupop">
-  <div class="wuhead"><span class="wupd-tag">NEW</span><h2 class="tt">Weapon Update</h2><p>Two new slots join your loadout: <b>Melee</b> (key 3) and <b>Utility</b> (key 4). Left click attacks, right click uses the item's skill. Unlock them on the Weapons screen.</p></div>
+  <div class="wuhead"><span class="wupd-tag">New</span><h2 class="tt">Weapon update</h2><p>Two new slots join your loadout: <b>Melee</b> (key 3) and <b>Utility</b> (key 4). Left click attacks, right click uses the item's skill. Unlock them on the Weapons screen.</p></div>
   <div class="wucols">
    <div><h3>Melee</h3><ul id="wuMel"></ul></div>
    <div><h3>Utility</h3><ul id="wuUtl"></ul></div>
