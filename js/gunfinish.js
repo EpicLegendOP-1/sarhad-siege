@@ -87,6 +87,11 @@ vec3 studio(vec3 r,float ro){
 `;
 const V_PARS='attribute vec4 aC;attribute vec4 aM;attribute vec3 aP;varying vec4 vC;varying vec4 vM;varying vec3 vP;varying vec3 vN0;\n',V_MAIN='\nvC=aC;vM=aM;vP=aP;vN0=normal;\n';
 function patch(mat,F,low){
+ if(low){ /* Low graphics: colour, worn edges and contact shadows are worked out per corner, so a pixel costs no more than plain paint */
+  mat.onBeforeCompile=sh=>{if(F.tex)sh.uniforms.gF={value:F.tex};sh.uniforms.gSz={value:F.size};
+   sh.vertexShader='attribute vec4 aC;attribute vec4 aM;attribute vec3 aP;varying vec3 vC;uniform vec3 gSz;\n'+(F.tex?'uniform mediump sampler3D gF;\n':'')+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat gao='+(F.tex?'1.-smoothstep(.06,.66,texture(gF,aP+normal*.022/gSz).r)':'1.')+';vC=aC.rgb*mix(.86,1.05,smoothstep(.1,.75,aP.y));vC=mix(vC,vC*1.3+.09,aC.a*aM.z*.75)*mix(.35,1.,gao);\n');
+   sh.fragmentShader='varying vec3 vC;\n'+sh.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=vC;')};
+  mat.customProgramCacheKey=()=>'gunfinishL'+(F.tex?1:0);return mat}
  mat.onBeforeCompile=sh=>{
   sh.uniforms.gSz={value:F.size};sh.uniforms.gT={value:PATT};if(F.tex)sh.uniforms.gF={value:F.tex};
   sh.vertexShader=V_PARS+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+V_MAIN);
@@ -104,7 +109,6 @@ function patch(mat,F,low){
  gc=mix(gc,gc*1.3+.09,gE*(.55+.45*gt1.g));
  diffuseColor.rgb*=gc*mix(.3,1.,gao);
 `);
-  if(!low){
    f=f.replace('void main() {',STUDIO+'void main() {')
     .replace('#include <lights_fragment_maps>',`
  vec3 wn=inverseTransformDirection(normal,viewMatrix);iblIrradiance+=PI*(vec3(.6,.565,.52)+vec3(.30,.33,.36)*wn.y);
@@ -112,10 +116,10 @@ function patch(mat,F,low){
 `)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(vM.y+(gt1.r-.5)*.2+gGrip*(.5-gt1.b)*.2-gE*.06,.08,1.);')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x;')
-    .replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=gao;reflectedLight.indirectDiffuse*=mix(.72,1.,gao);reflectedLight.directSpecular*=mix(.35,1.,gao);')}
+    .replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=gao;reflectedLight.indirectDiffuse*=mix(.72,1.,gao);reflectedLight.directSpecular*=mix(.35,1.,gao);');
   f=f.replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\n{vec3 g=gl_FragColor.rgb;float t=max(g.r,max(g.g,g.b));if(t>.66){float q=.66+.34*(1.-exp((.66-t)/.34));g*=q/t;g=mix(g,vec3(q),clamp((t-1.)*.16,0.,.3));gl_FragColor.rgb=g;}}');
   sh.fragmentShader=f};
- mat.customProgramCacheKey=()=>'gunfinish'+(low?'L':'H')+(F.tex?1:0);
+ mat.customProgramCacheKey=()=>'gunfinishH'+(F.tex?1:0);
  return mat}
 function finishMat(F){const m=patch(new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:1,envMap:G.ENV,envMapIntensity:1}),F,false);m.userData.fin=F;return m}
 /* the Low graphics version: same colours and contact shadows, cheaper light */

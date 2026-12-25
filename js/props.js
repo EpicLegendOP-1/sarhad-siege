@@ -69,6 +69,39 @@ truck=function(x,z,rotZ,c){
  const g=buildTruck(c);g.position.set(x,0,z);if(rotZ)g.rotation.y=-Math.PI/2;world.add(g);g.updateMatrixWorld(true);
  for(const o of g.children.slice()){if(o.isGroup){for(const k of o.children.slice())world.attach(k);g.remove(o)}else world.attach(o)}world.remove(g)};
 
+/* a parked patrol car along +x in its own space: pressed body with real wheel arches, sloped glass, flared trim,
+   bumpers, lamps, mirrors, a loaded roof rack and a spare wheel. The cabin leans in, so it never sticks out of its boxes much. */
+const CAR=(()=>{const ex=(pts,d,b,n=1,cs=6)=>{const s=new THREE.Shape();let first=1;for(const q of pts){if(q.length===5){s.absarc(q[0],q[1],q[2],q[3],q[4],true);continue} /* wheel arch */
+   first?s.moveTo(q[0],q[1]):q.length===4?s.quadraticCurveTo(q[0],q[1],q[2],q[3]):s.lineTo(q[0],q[1]);first=0}s.closePath();
+  const g=new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:n,curveSegments:cs});return g.translate(0,0,-(d-2*b)/2)};
+ const PI=Math.PI,slab=(w,h,d,b=.03)=>ex([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]],d,b);
+ const flare=(()=>{const s=new THREE.Shape();s.absarc(0,0,.53,-.18,PI+.18,false);s.absarc(0,0,.445,PI+.18,-.18,true);s.closePath();return new THREE.ExtrudeGeometry(s,{depth:.08,bevelEnabled:false,curveSegments:8})})();
+ return{body:ex([[-2.08,.5],[-1.78,.44],[-1.32,.38,.45,PI,0],[.87,.4],[1.32,.38,.45,PI,0],[1.8,.44],[2.06,.5],[2.1,.86],[2.09,.98,1.96,1.0],[.98,1.08],[-1.98,1.08],[-2.1,1.07,-2.1,.95]],1.9,.07,2),
+  cabin:ex([[-1.46,1.04],[1.0,1.04],[.5,1.62],[.44,1.69,.34,1.69],[-1.12,1.69],[-1.22,1.69,-1.26,1.62]],1.66,.09,2,4),
+  side:ex([[-1.24,1.13],[.76,1.13],[.4,1.55],[-1.1,1.55]],.03,.006),flare,bump:slab(.22,.24,1.98,.05),screen:slab(.04,.6,1.4,.012),rear:slab(.04,.5,1.36,.012),
+  mirror:slab(.1,.15,.22,.03),lamp:slab(.06,.17,.36,.02),tlamp:slab(.06,.26,.16,.02),box:slab(.7,.26,.62,.04),box2:slab(.5,.2,.9,.04)}})();
+function buildCar(c){const g=new THREE.Group(),dk=0x24272b,K=0x17191b,GL=0x9fd0ff,steel=0x9aa2aa;
+ part(g,CAR.body,c,0,0,0);part(g,CAR.cabin,c,0,0,0);part(g,B,K,0,.42,0,3.6,.2,1.5,false);
+ for(const s of[-1,1]){part(g,CAR.side,GL,0,0,s*.826,1,1,1,false);for(const x of[-.42])part(g,B,c,x,1.34,s*.838,.09,.46,.03,false);
+  for(const x of[-1.32,1.32]){const f=part(g,CAR.flare,dk,x,.38,s*.93,1,1,1,false);if(s<0)f.rotation.y=Math.PI;
+   const t=part(g,TYRE,K,x,.37,s*.82,.74,.74,.78);if(s<0)t.rotation.y=Math.PI;part(g,RIM,steel,x,.37,s*.905,.78,.78,1,false);part(g,HUB,0x4a4f55,x,.37,s*.93,1.1,1.1,.7,false)}
+  part(g,B,dk,0,.46,s*.955,1.6,.1,.06,false); /* sill */
+  for(const x of[.62,-.42])part(g,B,0x1c1e21,x,.8,s*.952,.022,.5,.012,false);for(const x of[.42,-.6])part(g,B,steel,x-.1,.92,s*.965,.2,.035,.03,false);
+  part(g,CAR.mirror,dk,.72,1.2,s*1.0,1,1,1,false);
+  part(g,CAR.lamp,0xfff6d8,2.07,.83,s*.7,1,1,1,false);part(g,B,0xffa030,2.08,.68,s*.72,.05,.06,.26,false);part(g,CAR.tlamp,0xe0301f,-2.08,.84,s*.82,1,1,1,false);
+  part(g,B,dk,-.4,1.78,s*.62,1.5,.045,.05);for(const x of[-1,-.4,.2])part(g,B,dk,x,1.73,s*.62,.05,.1,.05,false)}
+ const w=part(g,CAR.screen,GL,.775,1.34,0,1,1,1,false);w.rotation.z=.71;const r=part(g,CAR.rear,GL,-1.385,1.36,0,1,1,1,false);r.rotation.z=-.33;
+ /* front: grille with bars, bumper with a winch plate; back: spare wheel, step, number plates */
+ part(g,B,K,2.07,.82,0,.06,.24,.96,false);for(let i=0;i<4;i++)part(g,B,steel,2.105,.74+i*.055,0,.02,.02,.94,false);
+ part(g,CAR.bump,dk,2.12,.52,0);part(g,CAR.bump,dk,-2.12,.52,0);part(g,B,0xe9e4d2,2.245,.53,0,.02,.12,.44,false);part(g,B,0xe9e4d2,-2.245,.53,.5,.02,.12,.44,false);
+ for(const s of[-.42,.42])part(g,C,steel,2.2,.7,s,.022,.36,.022,false);
+ const sp=part(g,TYRE,K,-2.2,.92,-.12,.66,.66,.7);sp.rotation.y=Math.PI/2;const sr=part(g,RIM,steel,-2.3,.92,-.12,.7,.7,1,false);sr.rotation.y=Math.PI/2;
+ for(const y of[-.45,.45])part(g,B,0x1c1e21,1.5,1.055,y,.8,.02,.03,false);part(g,B,dk,.98,1.085,0,.1,.03,1.3,false);
+ /* roof rack load */
+ for(const x of[-1.05,-.62,-.18,.25])part(g,B,dk,x,1.77,0,.04,.03,1.24,false);part(g,CAR.box,0x6b7440,-.78,1.84,-.2,1,.42,1);part(g,CAR.box2,0x8a7752,-.08,1.84,.05,1,.5,1); /* flat, so what you see stays inside the boxes that stop bullets */
+ return g}
+window.placeCar=function(x,z,rotZ,c,solidsM){for(const m of solidsM)hideSolid(m);const g=buildCar(c);g.position.set(x,0,z);if(rotZ)g.rotation.y=-Math.PI/2;world.add(g);g.updateMatrixWorld(true);for(const o of g.children.slice())world.attach(o);world.remove(g)};
+
 /* train cars (they float 0.3 m up): bogies with wheels, couplers, sliding doors and end ladders */
 const WH=new THREE.CylinderGeometry(.42,.42,.12,16).rotateX(Math.PI/2);
 for(const id of['khokhrapar']){const base=BUILD[id];BUILD[id]=function(){base();
