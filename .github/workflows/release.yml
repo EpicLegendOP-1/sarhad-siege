@@ -99,6 +99,10 @@ jobs:
           cd app && npm ci --no-audit --no-fund
           node scripts/prepare-web.mjs www android "$V"
           npx cap sync android
+          # the secret may hold the whole KEY-PASSWORD.txt or stray spaces: keep only the password itself
+          case "$KEY_PW" in *Password*:*) KEY_PW="$(printf '%s\n' "$KEY_PW" | sed -n 's/^.*Password[^:]*: *//p' | head -n 1)";; esac
+          KEY_PW="$(printf '%s' "$KEY_PW" | tr -d '[:space:]')"
+          echo "::add-mask::$KEY_PW"
           echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$KEY_PW" "$KEY_PW" > android/keystore.properties
           cd android && ./gradlew assembleRelease -PappVersion="$V" --no-daemon

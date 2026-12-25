@@ -47,9 +47,9 @@ function nearFirst(p,ix){const n=ix.length/3|0,d=new Float32Array(n),b=new Uint8
 
 /* ---------- solidity map: every closed piece is filled into a small grid, then blurred ---------- */
 const OPEN={CircleGeometry:1,PlaneGeometry:1,RingGeometry:1};
-function field(pieces,box){
+function field(pieces,box,cells=100000,want3D=true){
  const s=box.max.clone().sub(box.min),PADDING=.03;s.addScalar(PADDING*2);const mn=box.min.clone().subScalar(PADDING);
- const cell=Math.max(.0075,Math.cbrt(s.x*s.y*s.z/100000)),nx=Math.ceil(s.x/cell),ny=Math.ceil(s.y/cell),nz=Math.ceil(s.z/cell),a=new Float32Array(nx*ny*nz);
+ const cell=Math.max(.0075,Math.cbrt(s.x*s.y*s.z/cells)),nx=Math.ceil(s.x/cell),ny=Math.ceil(s.y/cell),nz=Math.ceil(s.z/cell),a=new Float32Array(nx*ny*nz);
  const size=new THREE.Vector3(nx*cell,ny*cell,nz*cell);
  for(const g of pieces){const p=g.attributes.position.array;const cols=new Map();
   for(let i=0;i<p.length;i+=9){
@@ -64,8 +64,8 @@ function field(pieces,box){
  const line=new Float32Array(Math.max(nx,ny,nz)),blur=(n,st,m1,s1,m2,s2)=>{for(let i=0;i<m1;i++)for(let j=0;j<m2;j++){const o=i*s1+j*s2;for(let r=0;r<2;r++){for(let k=0;k<n;k++)line[k]=a[o+k*st];for(let k=0;k<n;k++)a[o+k*st]=((k?line[k-1]:0)+line[k]+(k<n-1?line[k+1]:0))/3}}};
  blur(nx,1,ny,nx,nz,nx*ny);blur(ny,nx,nx,1,nz,nx*ny);blur(nz,nx*ny,nx,1,ny,nx);
  const d=new Uint8Array(a.length);for(let i=0;i<d.length;i++)d[i]=Math.min(255,a[i]*255);
- let tex=null;if(renderer.capabilities.isWebGL2){tex=new THREE.DataTexture3D(d,nx,ny,nz);tex.format=THREE.RedFormat;tex.type=THREE.UnsignedByteType;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.unpackAlignment=1;tex.needsUpdate=true}
- return{mn,size,tex}}
+ let tex=null;if(want3D&&renderer.capabilities.isWebGL2){tex=new THREE.DataTexture3D(d,nx,ny,nz);tex.format=THREE.RedFormat;tex.type=THREE.UnsignedByteType;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.unpackAlignment=1;tex.needsUpdate=true}
+ return want3D?{mn,size,tex}:{mn,size,d,nx,ny,nz,cell}}
 
 /* ---------- surface patterns in one texture: r smudges, g scratches, b grip stipple, a wood grain ---------- */
 const PATT=(()=>{const N=256,sm=fbm(N,6,3,411),fi=fbm(N,64,1,412),w=fbm(N,4,2,413),d=new Uint8Array(N*N*4);
@@ -127,6 +127,7 @@ G.finishLow=m=>patch(new THREE.MeshLambertMaterial({color:0xffffff}),m.userData.
 
 /* ---------- finish a model: groups = every group that shares one gun space (body and moving parts at rest) ----------
    Each group ends up with one painted mesh plus one mesh per special material (glow, glass, decals). */
+G.kit={crease,field,PATT}; /* shared with the enemy models */
 const canPaint=m=>!m.userData.fin&&m.isMeshStandardMaterial&&!m.transparent&&!m.map&&m.emissive.getHex()===0;
 G.finish=function(groups,space){
  const all=[],bx=new THREE.Box3(),solid=[],m4=new THREE.Matrix4(),v=new THREE.Vector3();space.updateMatrixWorld(true);
