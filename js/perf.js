@@ -1,8 +1,7 @@
 /* Sarhad Siege · speed. Same picture, much less work for the computer.
    1. Each map is drawn as a few big meshes instead of hundreds of small ones (one per crate, post, rock...).
-   2. Each enemy's armour pieces are joined into a few meshes per body part.
-   3. Shaders are prepared on the loading screen, so the first enemy of each kind does not cause a hitch.
-   4. Settings: FPS counter, and auto resolution that renders slightly fewer pixels only while the frame rate is low.
+   2. Shaders are prepared on the loading screen, so the first enemy of each kind does not cause a hitch.
+   3. Settings: FPS counter, and auto resolution that renders slightly fewer pixels only while the frame rate is low.
    The original meshes stay where they were, hidden: hidden meshes still block bullets and sight lines,
    so hitboxes, cover and line of sight work exactly as before. */
 'use strict';
@@ -70,27 +69,7 @@ const _bd=buildDecor;buildDecor=function(){
  if(DECOR.g)DECOR.g.traverse(o=>{if(o.userData.ownGeo)o.geometry.dispose()});
  _bd();try{joinDecor()}catch(e){console.warn('decor',e)}};
 
-/* ---------- 2. enemies: armour joined per body part ---------- */
-function joinEnemy(e){
- const rig=e.type==='drone'?[e.g]:[e.body,...e.legs,...e.arms];e.g.updateMatrixWorld(true);e._jg=[];
- const keep=new Set([e.visor,e.edge,e.bubble,e.headBox,...(e.rotor||[])].filter(Boolean));
- for(const R of rig){const groups=new Map();
-  R.traverse(o=>{if(o===R||!o.isMesh||keep.has(o))return;let p=o.parent;while(p&&!rig.includes(p))p=p.parent;if(p!==R)return;
-   const m=o.material;if(!m||Array.isArray(m)||m.visible===false||m.transparent||!m.isMeshStandardMaterial)return;
-   const glow=!!m.userData.glow,lod=o.userData.lod||'',key=(glow?m.uuid:m.metalness>=.55?'vc|metal':'vc|armour')+(o.castShadow?'c':'')+lod; /* plain armour and bare steel: two looks per body part */
-   if(!groups.has(key))groups.set(key,{m,glow,lod,key:glow?m.uuid:m.metalness>=.55?'vc|metal':'vc|armour',cast:o.castShadow,list:[]});groups.get(key).list.push(o)});
-  for(const gr of groups.values()){if(gr.list.length<2)continue;
-   let mat=gr.m;if(!gr.glow){mat=e._mc[gr.key];if(!mat){mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:gr.m.roughness,metalness:gr.m.metalness});mat.userData.baseEm=0;e._mc[gr.key]=mat}}
-   const me=new THREE.Mesh(joinGeos(gr.list,R,!gr.glow),mat);me.castShadow=gr.cast;me.receiveShadow=true;if(gr.lod)me.userData.lod=gr.lod;R.add(me);e._jg.push(me.geometry);
-   for(const o of gr.list){o.visible=false;o.userData.jo=1}}}
- if(window.EMODEL&&e._lodNear!==undefined){e._lodInit=0;EMODEL.setLod(e,e._lodNear)}
-}
-function freeEnemy(e){if(e._jg){for(const g of e._jg)g.dispose();e._jg=null}}
-const _me=makeEnemy;makeEnemy=function(type,x,z){const e=_me(type,x,z);try{if(e._mc)joinEnemy(e)}catch(err){console.warn('join enemy',err)}return e};
-const _ke=killEnemy;killEnemy=function(e,head){_ke(e,head);freeEnemy(e)};
-const _ca=clearActors;clearActors=function(){for(const e of ENEMIES)freeEnemy(e);_ca()};
-
-/* ---------- 3. prepare shaders on the loading screen ---------- */
+/* ---------- 2. prepare shaders on the loading screen ---------- */
 const WARM=new Set();
 function warmUp(){
  const k=SETTINGS.gfx;if(WARM.has(k)||!MAP)return;WARM.add(k);
@@ -99,12 +78,12 @@ function warmUp(){
   eShot(new V3(0,-40,0),new V3(0,1,0),1,0,0xff8a20,{});renderer.compile(scene,camera)}catch(err){console.warn('warm',err)}
  finally{SFX.boss=sb;bigMsg=bm;
   /* the materials are kept (not disposed) on purpose: disposing them would also throw away the shaders just prepared */
-  for(const e of made){scene.remove(e.g);const i=ENEMIES.indexOf(e);if(i>=0)ENEMIES.splice(i,1);freeEnemy(e)}
+  for(const e of made){scene.remove(e.g);const i=ENEMIES.indexOf(e);if(i>=0)ENEMIES.splice(i,1)}
   for(const s of SHOTS)scene.remove(s.g);SHOTS.length=0;rebuildTargets()}
 }
 const _aq=applyQuality;applyQuality=function(){_aq();if(MODE.cur==='load')warmUp()};
 
-/* ---------- 4. FPS counter + auto resolution ---------- */
+/* ---------- 3. FPS counter + auto resolution ---------- */
 if(SETTINGS.fps===undefined)SETTINGS.fps=false;
 if(SETTINGS.sharp===undefined)SETTINGS.sharp=SETTINGS.autoRes===false?'full':'auto';
 const st=document.createElement('style');
