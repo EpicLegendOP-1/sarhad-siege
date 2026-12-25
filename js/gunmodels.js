@@ -125,7 +125,7 @@ function paintK(id,grp){const P=SCHEME[id]||{};grp.traverse(o=>{if(!o.isMesh)ret
 const DEC={};const DEC_T=(()=>{const W=1024,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,W,H);let cx=6,cy=6,rh=0;
  const slot=(n,w,h,draw)=>{if(cx+w+6>W){cx=6;cy+=rh+8;rh=0}x.save();x.beginPath();x.rect(cx,cy,w,h);x.clip();x.translate(cx,cy);x.fillStyle=x.strokeStyle='#fff';draw(w,h);x.restore();DEC[n]=[cx/W,1-(cy+h)/H,(cx+w)/W,1-cy/H,w/h];cx+=w+8;rh=Math.max(rh,h)};
  const txt=(n,s,h=44,f='900')=>{x.font=f+' '+h+'px Arial, sans-serif';const w=Math.ceil(x.measureText(s).width)+8;slot(n,w,h,()=>{x.font=f+' '+h+'px Arial, sans-serif';x.textBaseline='middle';x.fillText(s,4,h*.54)})};
- txt('ar','SIEGE-7',56);txt('carbine','BR·3',56);txt('shotgun','BREACHER',56);txt('sniper','LONGWATCH',56);txt('gl','THUMPER',60);txt('wildcat','WILDCAT',60);txt('smg','VIPER',56);txt('pistol','SIEGE-9',52);txt('spray','TRI-SHOT',52);txt('revolver','.44 SARHAD',44);txt('flare','SIGNAL',56);txt('energy','ION',56);
+ txt('ar','SIEGE-7',56);txt('carbine','BR·3',56);txt('shotgun','BREACHER',56);txt('sniper','LONGWATCH',56);txt('gl','THUMPER',60);txt('wildcat','WILDCAT',60);txt('smg','VIPER',56);txt('pistol','SIEGE-9',52);txt('spray','TRI-SHOT',52);txt('revolver','.44 SARHAD',44);txt('flare','SIGNAL',56);txt('energy','ION',56);txt('chainsaw','RIPPER',56);txt('smoke','SMOKE',52);txt('c4','M-3 CHARGE',48);txt('freeze','CRYO',52);
  txt('serial','SS 0417-K',30,'600');txt('serial2','EPIC STUDIOS',28,'600');txt('cal','5.56',40,'700');txt('fire','SAFE  ·  FIRE',24,'700');txt('caution','CAUTION',30,'800');txt('n40','40 mm',40,'800');txt('n1','01',72);txt('n7','07',72);
  slot('haz',200,40,(w,h)=>{for(let i=-1;i<8;i++){x.beginPath();x.moveTo(i*32,h);x.lineTo(i*32+16,h);x.lineTo(i*32+16+h,0);x.lineTo(i*32+h,0);x.fill()}});
  slot('chev',120,60,(w,h)=>{for(let i=0;i<3;i++){const o=i*36;x.beginPath();x.moveTo(o,0);x.lineTo(o+16,0);x.lineTo(o+40,h/2);x.lineTo(o+16,h);x.lineTo(o,h);x.lineTo(o+24,h/2);x.fill()}});
@@ -229,13 +229,18 @@ const HAND={
   thumb:[[-.032,.0,.034],[-.05,.026,.018],[-.054,.042,-.012],[-.048,.05,-.036]],pad:[-42,-.022],wrist:[.03,-.064,.092]},
  knife:{palm:[-138,18],pr:[.022,.048],ph:[-.06,.03],R:.036,fing:[[.017,.012],[-.006,.012],[-.029,.0118],[-.05,.0108]],arc:[[6,.043],[48,.04],[92,.039],[132,.038],[152,.033]],
   thumb:[[-.026,.008,.03],[-.04,.03,.014],[-.042,.046,-.01],[-.036,.055,-.032]],pad:[-42,-.02],wrist:[.026,-.06,.085]},
+ fist:{palm:[-138,24],pr:[.004,.047],ph:[-.06,.029],R:.03,fing:[[.017,.0128],[-.006,.0128],[-.029,.0125],[-.05,.0115]],arc:[[2,.043],[40,.043],[86,.039],[128,.034],[172,.024],[215,.014]],
+  thumb:[[-.02,.02,.034],[-.043,.032,.012],[-.045,.024,-.018],[-.02,.012,-.049]],pad:[-42,-.02],wrist:[-.044,-.016,.082]},
  cup:{palm:[68,212],pr:[.046,.07],ph:[-.052,.058],R:.062,fing:[[-.034,.0128],[-.009,.0128],[.016,.0125],[.04,.0115]],arc:[[64,.068],[30,.065],[-4,.064],[-34,.062],[-52,.056]],
   thumb:[[-.06,-.034,-.03],[-.068,.0,-.016],[-.066,.034,-.008],[-.06,.062,-.004]],pad:[138,.0],wrist:[-.06,-.1,-.045]},
  support:{palm:[-75,35],pr:[.05,.074],ph:[-.1,-.006],R:.077,fing:[[-.022,.013],[-.046,.0128],[-.07,.0125],[-.092,.0112]],arc:[[35,.08],[70,.079],[110,.078],[145,.074],[160,.068]],
   thumb:[[.055,-.03,.035],[.07,.0,.012],[.066,.02,-.025],[.058,.03,-.055]],pad:[-20,-.05],wrist:[.03,-.12,.07]},
 };
+const HANDS=new Map(); /* the same glove is built once and shared by every weapon that uses it */
 function hand(kind,s,trig){
- const H=HAND[kind],g=new THREE.Group(),raw=new THREE.Group();g.add(raw);
+ const key=kind+s+(trig?'|'+[trig.x,trig.y,trig.z].map(v=>v.toFixed(3)).join():''),old=HANDS.get(key),H=HAND[kind],g=new THREE.Group();
+ if(old){for(const m of old.meshes)g.add(new THREE.Mesh(m.geometry,m.material));for(const m of g.children)m.renderOrder=-.8;const wr=new THREE.Object3D();wr.position.copy(old.w);g.add(wr);g.userData.wrist=wr;g.userData.dir=old.dir.clone();return g}
+ const raw=new THREE.Group();g.add(raw);
  const P=(th,h,r)=>V(s*r*Math.cos(th*D2R),h,-r*Math.sin(th*D2R)),M=MT.glove;
  /* palm: a thick curved shell that wraps the bar */
  const[a0,a1]=H.palm,[ri,ro]=H.pr,[h0,h1]=H.ph,pts=[];
@@ -257,7 +262,7 @@ function hand(kind,s,trig){
  const w=V(s*H.wrist[0],H.wrist[1],H.wrist[2]),pb=P(pt,(h0+h1)/2,ro-.01),mid=pb.clone().lerp(w,.5),heel=new THREE.Mesh(sph(1),M);
  heel.scale.set(.036,.032,pb.distanceTo(w)*.62);heel.position.copy(mid);heel.lookAt(w);raw.add(heel);
  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.036,.034,.05,14),MT.cuff);cuff.position.copy(w);cuff.quaternion.setFromUnitVectors(V(0,1,0),w.clone().sub(pb).normalize());raw.add(cuff);
- G.finish([raw],raw);const wr=new THREE.Object3D();wr.position.copy(w);g.add(wr);g.userData.wrist=wr;g.userData.dir=w.clone().sub(pb).normalize();return g}
+ G.finish([raw],raw);HANDS.set(key,{meshes:raw.children.slice(),w:w.clone(),dir:w.clone().sub(pb).normalize()});const wr=new THREE.Object3D();wr.position.copy(w);g.add(wr);g.userData.wrist=wr;g.userData.dir=w.clone().sub(pb).normalize();return g}
 /* forearm in a camo sleeve: drawn each frame from the wrist back to an elbow point off screen */
 const ARM_G=new THREE.CylinderGeometry(.068,.046,1,16,1,true).translate(0,.5,0),CUFF_G=new THREE.CylinderGeometry(.05,.05,.04,16).translate(0,.04,0);
 function forearm(){const g=new THREE.Group(),sl=new THREE.Mesh(ARM_G,MT.sleeve),cf=new THREE.Mesh(CUFF_G,MT.cuff);sl.position.y=.03;g.add(sl,cf);g.userData.sleeve=sl;return g}
@@ -665,7 +670,7 @@ function build(w){
 for(const w of WEAPONS){if(!B[w.id])continue;try{build(w)}catch(e){console.error('gun model',w.id,e)}}
 G.bake=bake;
 /* building blocks for js/arsenal.js (melee and utility models share the same hands, sleeves and paint) */
-G.H={hand,forearm,ext,lathe,tube,box,disc,ring,A,rod,bake,sm,shape,toy,V,D2R,MT};
+G.H={hand,forearm,box,disc,A,bake,sm,V,D2R,MT,K,km,DEC,bod,sec,plan,turn,cyl,pipe,oct,rr,crossG,screw,slot,dec,both,edge};
 /* Low graphics (phones): the same guns with cheaper per-vertex lighting */
 const LOWM=new Map();
 function lowMat(m){if(!m.isMeshStandardMaterial)return m;if(m.userData.fin){if(!LOWM.has(m))LOWM.set(m,G.finishLow(m));return LOWM.get(m)}if(!LOWM.has(m)){const c=m.color.clone();if(m.metalness>.5)c.multiplyScalar(1.25);

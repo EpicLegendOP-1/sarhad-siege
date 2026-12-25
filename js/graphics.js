@@ -16,15 +16,16 @@ const gq=()=>GFX[SETTINGS.gfx]||GFX.medium;
 
 /* ---------- procedural textures (seamless, made in code, no downloads) ---------- */
 function gRand(seed){let s=seed>>>0||1;return()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)}
-function vnoise(N,cells,rnd){const g=new Float32Array(cells*cells);for(let i=0;i<g.length;i++)g[i]=rnd();
- const o=new Float32Array(N*N),k=cells/N;
- for(let y=0;y<N;y++){const fy=y*k,iy=fy|0,ty=fy-iy,sy=ty*ty*(3-2*ty),r0=(iy%cells)*cells,r1=((iy+1)%cells)*cells;
-  for(let x=0;x<N;x++){const fx=x*k,ix=fx|0,tx=fx-ix,sx=tx*tx*(3-2*tx),c0=ix%cells,c1=(ix+1)%cells;
-   const a=g[r0+c0]+(g[r0+c1]-g[r0+c0])*sx,b=g[r1+c0]+(g[r1+c1]-g[r1+c0])*sx;o[y*N+x]=a+(b-a)*sy}}
- return o}
+/* adds one layer of smooth noise to o; the sideways steps are the same on every row, so they are worked out once */
+function vnoise(N,cells,rnd,o,amp){const g=new Float32Array(cells*cells);for(let i=0;i<g.length;i++)g[i]=rnd();
+ const k=cells/N,C0=new Int32Array(N),SX=new Float32Array(N),row=new Float32Array(cells+1);
+ for(let x=0;x<N;x++){const fx=x*k,ix=fx|0,tx=fx-ix;C0[x]=ix;SX[x]=tx*tx*(3-2*tx)}
+ for(let y=0,i=0;y<N;y++){const fy=y*k,iy=fy|0,ty=fy-iy,sy=ty*ty*(3-2*ty),a=(iy%cells)*cells,b=((iy+1)%cells)*cells;
+  for(let c=0;c<cells;c++)row[c]=(g[a+c]+(g[b+c]-g[a+c])*sy)*amp;row[cells]=row[0];
+  for(let x=0;x<N;x++,i++){const c=C0[x],v=row[c];o[i]+=v+(row[c+1]-v)*SX[x]}}}
 function fbm(N,base,oct,seed,pers=.5){const rnd=gRand(seed),o=new Float32Array(N*N);let amp=1,tot=0;
- for(let i=0;i<oct;i++){const c=base<<i;if(c>N)break;const n=vnoise(N,c,rnd);for(let j=0;j<o.length;j++)o[j]+=n[j]*amp;tot+=amp;amp*=pers}
- for(let j=0;j<o.length;j++)o[j]/=tot;return o}
+ for(let i=0;i<oct;i++){const c=base<<i;if(c>N)break;vnoise(N,c,rnd,o,amp);tot+=amp;amp*=pers}
+ const q=1/tot;for(let j=0;j<o.length;j++)o[j]*=q;return o}
 function texAniso(){const mx=renderer.capabilities.getMaxAnisotropy();return Math.min(mx,SETTINGS.gfx==='ultra'?16:SETTINGS.gfx==='epic'?12:SETTINGS.gfx==='high'?8:4)}
 function texFrom(N,fill){const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N);fill(im.data);x.putImageData(im,0,0);
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=texAniso();return t}

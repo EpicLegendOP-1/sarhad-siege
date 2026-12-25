@@ -37,11 +37,19 @@ function weld(g){const A=['position','normal','aC','aM','aP'],n=g.attributes.pos
  for(const k of A){const a=g.attributes[k],w=a.itemSize,s=a.array,d=new s.constructor(u*w);for(let i=0;i<u;i++)for(let e=0;e<w;e++)d[i*w+e]=s[first[i]*w+e];r.setAttribute(k,new THREE.BufferAttribute(d,w,a.normalized))}
  r.setIndex(new THREE.BufferAttribute(u<65536?new Uint16Array(id):new Uint32Array(id),1));return r}
 
+/* the camera always looks at a held item from behind, so its triangles are stored nearest first: hidden faces are then
+   skipped before they are lit. 48 distance steps keep neighbours together (cheap for the corner cache too). */
+const EYE=[-.25,.3,.75],BINS=48;
+function nearFirst(p,ix){const n=ix.length/3|0,d=new Float32Array(n),b=new Uint8Array(n),st=new Int32Array(BINS+1),ex=EYE[0],ey=EYE[1],ez=EYE[2];let lo=1e9,hi=0;
+ for(let t=0,i=0;t<n;t++,i+=9){const x=p[i]+p[i+3]-2*ex,y=p[i+1]+p[i+4]-2*ey,z=p[i+2]+p[i+5]-2*ez,l=Math.sqrt(x*x+y*y+z*z);d[t]=l;if(l<lo)lo=l;if(l>hi)hi=l}
+ const k=(BINS-.01)/(hi-lo||1);for(let t=0;t<n;t++){b[t]=(d[t]-lo)*k;st[b[t]+1]++}for(let i=0;i<BINS;i++)st[i+1]+=st[i];
+ const o=new ix.constructor(ix.length);for(let t=0;t<n;t++){const q=st[b[t]]++*3;o[q]=ix[t*3];o[q+1]=ix[t*3+1];o[q+2]=ix[t*3+2]}ix.set(o)}
+
 /* ---------- solidity map: every closed piece is filled into a small grid, then blurred ---------- */
 const OPEN={CircleGeometry:1,PlaneGeometry:1,RingGeometry:1};
 function field(pieces,box){
  const s=box.max.clone().sub(box.min),PADDING=.03;s.addScalar(PADDING*2);const mn=box.min.clone().subScalar(PADDING);
- const cell=Math.max(.0075,Math.cbrt(s.x*s.y*s.z/150000)),nx=Math.ceil(s.x/cell),ny=Math.ceil(s.y/cell),nz=Math.ceil(s.z/cell),a=new Float32Array(nx*ny*nz);
+ const cell=Math.max(.0075,Math.cbrt(s.x*s.y*s.z/100000)),nx=Math.ceil(s.x/cell),ny=Math.ceil(s.y/cell),nz=Math.ceil(s.z/cell),a=new Float32Array(nx*ny*nz);
  const size=new THREE.Vector3(nx*cell,ny*cell,nz*cell);
  for(const g of pieces){const p=g.attributes.position.array;const cols=new Map();
   for(let i=0;i<p.length;i+=9){
@@ -64,9 +72,19 @@ const PATT=(()=>{const N=256,sm=fbm(N,6,3,411),fi=fbm(N,64,1,412),w=fbm(N,4,2,41
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,cx=x%32-16,cy=(y+((x>>5)&1)*16)%32-16,dot=Math.max(0,1-Math.hypot(cx,cy)/13);
   d[i*4]=clamp(sm[i],0,1)*255;d[i*4+1]=clamp(fi[(y*N)+(x>>3)]*1.1,0,1)*255;d[i*4+2]=Math.min(1,dot*1.6)*255;
   const gr=.5+.5*Math.sin((y/N*14+w[i]*3.2)*Math.PI*2);d[i*4+3]=clamp(.25+gr*.55+(fi[y*N+(x>>4)]-.5)*.5,0,1)*255}
- const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t})();
+ const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
 
 /* ---------- the paint ---------- */
+/* the studio light round the guns (see studioEnv in gunmodels.js) as a formula: sky-to-floor colours plus four soft lamps.
+   It stands in for about 16 picture lookups per pixel, which was the slowest part of drawing a gun. */
+const STUDIO=`
+vec3 stSky(float y){return y>0.?mix(vec3(.70,.64,.55),vec3(.87,.89,.92),pow(y,.6)):mix(vec3(.70,.64,.55),vec3(.15,.13,.115),min(1.,-y*3.));}
+vec3 studio(vec3 r,float ro){
+ vec4 d=vec4(dot(r,vec3(-.319,.894,-.319)),dot(r,vec3(.932,.311,-.186)),dot(r,vec3(.119,.296,-.948)),dot(r,vec3(-.843,.241,-.482)));
+ float s=mix(26.,2.2,sqrt(ro));vec4 l=exp((d-1.)*s*vec4(1.2,1.,1.3,2.));
+ vec3 g=mix(stSky(r.y),vec3(.6,.565,.52)+vec3(.30,.33,.36)*r.y,ro*.85);
+ return g+vec3(1.,1.,.97)*dot(l,vec4(1.9,1.35,.95,.6))*mix(1.,.34,ro);}
+`;
 const V_PARS='attribute vec4 aC;attribute vec4 aM;attribute vec3 aP;varying vec4 vC;varying vec4 vM;varying vec3 vP;varying vec3 vN0;\n',V_MAIN='\nvC=aC;vM=aM;vP=aP;vN0=normal;\n';
 function patch(mat,F,low){
  mat.onBeforeCompile=sh=>{
@@ -78,16 +96,21 @@ function patch(mat,F,low){
  vec3 gn=normalize(vN0),gab=abs(gn),gp=vP*gSz;
  ${F.tex?'float gao=1.-smoothstep(.06,.66,texture(gF,vP+gn*.022/gSz).r);':'float gao=1.;'}
  vec2 guv=gab.x>.6?gp.zy:gab.y>.6?gp.zx:gp.xy;
- vec4 gt1=texture2D(gT,guv*2.7),gt2=texture2D(gT,guv*17.);
  float gE=vC.a*vM.z,gGrip=step(.2,vM.w)*step(vM.w,.5),gWood=step(.5,vM.w)*step(vM.w,.8);
+ vec4 gt1=texture2D(gT,guv*(gGrip>.5?17.:2.7)); /* one lookup holds every pattern; grips read it smaller */
  vec3 gc=vC.rgb*(.93+.14*gt1.r);
- gc*=mix(1.,mix(.62,1.16,gt2.b),gGrip)*mix(1.,mix(.6,1.14,gt1.a),gWood);
+ gc*=mix(1.,mix(.62,1.16,gt1.b),gGrip)*mix(1.,mix(.6,1.14,gt1.a),gWood);
  gc*=mix(.86,1.05,smoothstep(.1,.75,vP.y));
- gc=mix(gc,gc*1.3+.09,gE*(.55+.45*gt2.g));
+ gc=mix(gc,gc*1.3+.09,gE*(.55+.45*gt1.g));
  diffuseColor.rgb*=gc*mix(.3,1.,gao);
 `);
   if(!low){
-   f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(vM.y+(gt1.r-.5)*.2+gGrip*(.5-gt2.b)*.2-gE*.06,.08,1.);')
+   f=f.replace('void main() {',STUDIO+'void main() {')
+    .replace('#include <lights_fragment_maps>',`
+ vec3 wn=inverseTransformDirection(normal,viewMatrix);iblIrradiance+=PI*(vec3(.6,.565,.52)+vec3(.30,.33,.36)*wn.y);
+ radiance+=studio(inverseTransformDirection(reflect(-geometry.viewDir,normal),viewMatrix),material.specularRoughness);
+`)
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(vM.y+(gt1.r-.5)*.2+gGrip*(.5-gt1.b)*.2-gE*.06,.08,1.);')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x;')
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=gao;reflectedLight.indirectDiffuse*=mix(.72,1.,gao);reflectedLight.directSpecular*=mix(.35,1.,gao);')}
   f=f.replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\n{vec3 g=gl_FragColor.rgb;float t=max(g.r,max(g.g,g.b));if(t>.66){float q=.66+.34*(1.-exp((.66-t)/.34));g*=q/t;g=mix(g,vec3(q),clamp((t-1.)*.16,0.,.3));gl_FragColor.rgb=g;}}');
@@ -100,7 +123,7 @@ G.finishLow=m=>patch(new THREE.MeshLambertMaterial({color:0xffffff}),m.userData.
 
 /* ---------- finish a model: groups = every group that shares one gun space (body and moving parts at rest) ----------
    Each group ends up with one painted mesh plus one mesh per special material (glow, glass, decals). */
-const canPaint=m=>m.isMeshStandardMaterial&&!m.transparent&&!m.map&&m.emissive.getHex()===0;
+const canPaint=m=>!m.userData.fin&&m.isMeshStandardMaterial&&!m.transparent&&!m.map&&m.emissive.getHex()===0;
 G.finish=function(groups,space){
  const all=[],bx=new THREE.Box3(),solid=[],m4=new THREE.Matrix4(),v=new THREE.Vector3();space.updateMatrixWorld(true);
  const inv=new THREE.Matrix4().copy(space.matrixWorld).invert();
@@ -108,6 +131,7 @@ G.finish=function(groups,space){
   gr.traverse(o=>{if(!o.isMesh||!canPaint(o.material))return;const type=o.geometry.type;let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
    g.applyMatrix4(m4.multiplyMatrices(inv,o.matrixWorld));if(!OPEN[type]){crease(g);solid.push(g)}g.computeBoundingBox();bx.union(g.boundingBox);list.push({o,g})});
   all.push({gr,list,back:new THREE.Matrix4().multiplyMatrices(gi,space.matrixWorld)})}
+ if(!solid.length&&bx.isEmpty()){for(const{gr}of all)G.bake(gr);return null}
  /* wide thin arms (crossbow limbs) would waste the grid */
  bx.min.x=Math.max(bx.min.x,-.22);bx.max.x=Math.min(bx.max.x,.22);
  const F=field(solid,bx),mat=finishMat(F),c=new THREE.Color();
@@ -123,7 +147,7 @@ G.finish=function(groups,space){
    k+=cnt;g.dispose();o.parent.remove(o);o.geometry.dispose()}
   let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
   g.setAttribute('aC',new THREE.BufferAttribute(aC,4,true));g.setAttribute('aM',new THREE.BufferAttribute(aM,4,true));g.setAttribute('aP',new THREE.BufferAttribute(aP,3));
-  g.applyMatrix4(back);g=weld(g);g.computeBoundingSphere();
+  const pos0=pos.slice();g.applyMatrix4(back);g=weld(g);nearFirst(pos0,g.index.array);g.computeBoundingSphere();
   G.bake(gr); /* whatever is left: glow, glass, decals */
   const me=new THREE.Mesh(g,mat);me.renderOrder=-.8;gr.add(me)}
  return mat};
