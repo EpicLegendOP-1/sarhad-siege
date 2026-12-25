@@ -135,7 +135,7 @@ body.holdItem #tAlt{display:grid}body.holdItem #tAim,body.holdItem #tRel{display
 .touchui #hRl,.touchui #hStrike{font-size:13px;line-height:1.25}
 .touchui #hMag{justify-content:center;height:6px}
 .touchui #hCash{left:78px;padding:7px 12px 5px}.touchui #hScore{font-size:26px}.touchui #hCashN{font-size:18px}
-.touchui #feed{right:170px}
+.touchui #feed{right:190px}
 .vshort #hTop{padding:6px 14px 8px;top:8px}.vshort #hMap{font-size:13px}.vshort #hWave{font-size:21px}
 .vshort #hHp{width:240px;padding:8px 12px;gap:5px 8px}.vshort #hHpN{font-size:32px}.vshort #hHp .bar{height:14px}
 .vshort #boss{top:80px;width:min(580px,58%);grid-auto-flow:column;grid-auto-columns:1fr}.vshort .bb .bhp{font-size:12px}.vshort #boss:not(:empty)~#msg{top:164px;font-size:38px}.vshort .bb{padding:6px 10px 7px}.vshort .bb span{font-size:17px}.vshort .bb .bar{height:10px}

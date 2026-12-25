@@ -283,3 +283,4 @@ kbd{font:600 13px/1 var(--body);color:var(--cream);background:var(--raise);borde
 .vnarrow .wcard{width:100%;padding:12px 14px;display:flex;align-items:center;justify-content:space-between}.vnarrow .wmeta h3{font-size:27px}.vnarrow .wmeta p,.vnarrow .wstats{display:none}
 .vnarrow .lwrap{grid-template-columns:1fr;align-content:center;padding:20px 16px;gap:22px}.vnarrow .lbrand h1{font-size:72px}.vnarrow .lbrand p{margin:12px 0;font-size:16px}
 .vnarrow .ctlhud .btn{flex:1}
+#wAct.unlock{background:var(--go);color:var(--ink);box-shadow:inset 0 -4px 0 var(--goDk);font-weight:700}
