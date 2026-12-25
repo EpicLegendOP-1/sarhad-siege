@@ -275,7 +275,7 @@ function tick(dt){
  if(id==='shotgun'&&A.cyc&&s<.6){const pd=.1*bump(s,.14,.5);M.parts.pump.position.z+=pd;O.Lpump=pd;O.gr.z-=.06*bump(s,.12,.5);if(!A.pumpCas&&s>=.3){A.pumpCas=true;root.updateMatrixWorld(true);if(M.portO)casing('shell',M.portO.getWorldPosition(V(0,0,0)))}
   if(s-dt<.16&&s>=.16)snd('pumpBack');if(s-dt<.36&&s>=.36)snd('pumpFwd')}else O.Lpump=0;
  if(id==='sniper'&&A.cyc&&s<1&&P.rl<=0){if(s<.18)A.lastS=.18;boltCycle(M,Math.min(.92,Math.max(.18,s)),O)}
- if(id==='gl'&&M.parts.drum){A.drumA=A.drumA===undefined?0:A.drumA;A.drumA+=(A.drumN*Math.PI/2-A.drumA)*Math.min(1,dt*18);M.parts.drum.rotation.z+=A.drumA}
+ if(id==='gl'&&M.parts.drum){A.drumA=A.drumA===undefined?0:A.drumA;A.drumA+=(A.drumN*Math.PI/3-A.drumA)*Math.min(1,dt*18);M.parts.drum.rotation.z+=A.drumA}
  if(id==='revolver'){const ham=M.parts.hammer,cy=M.parts.cyl;const cock=a.mag>0?(A.fan?(s<.02?0:seg(s,.02,.1)):(s<.02?0:seg(s,.05,.2))):(s<.02?0:0);
   if(ham)ham.rotation.x+=.5*(A.shotN?cock:1);if(cy){const tgt=-A.cylN*Math.PI/3,prev=tgt+Math.PI/3,c=A.fan?seg(s,.02,.1):seg(s,.05,.2);cy.rotation.z+=A.shotN?mix(prev,tgt,c):0}
   if(A.fan&&s<.3&&P.rl<=0){track([[0,M.LP.fan],[.12,M.LP.fan2],[.24,M.LP.fan]],s,tmpL);O.L=tmpL}

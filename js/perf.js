@@ -10,7 +10,7 @@
 const _m4=new THREE.Matrix4(),_inv=new THREE.Matrix4(),_c=new THREE.Color();
 
 /* join many meshes into one geometry (positions, normals, uvs, and optional per-mesh colour) */
-function joinGeos(list,root,withColor,uvOf){
+function joinGeos(list,root,withColor,uvOf,shade){
  root.updateMatrixWorld(true);_inv.copy(root.matrixWorld).invert();
  const parts=[];let n=0,uvOk=true;
  for(const o of list){let g=o.geometry;g=g.index?g.toNonIndexed():g.clone();_m4.multiplyMatrices(_inv,o.matrixWorld);g.applyMatrix4(_m4);
@@ -18,7 +18,10 @@ function joinGeos(list,root,withColor,uvOf){
  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=uvOk?new Float32Array(n*2):null,col=withColor?new Float32Array(n*3):null;let k=0;
  for(const{g,o}of parts){const c=g.attributes.position.count;pos.set(g.attributes.position.array,k*3);nor.set(g.attributes.normal.array,k*3);
   if(uv){const a=g.attributes.uv.array,s=uvOf?uvOf(o):null;if(s){for(let i=0;i<c;i++){uv[(k+i)*2]=a[i*2]*s[0];uv[(k+i)*2+1]=a[i*2+1]*s[1]}}else uv.set(a,k*2)}
-  if(col){_c.copy(o.material.color);for(let i=0;i<c;i++){col[(k+i)*3]=_c.r;col[(k+i)*3+1]=_c.g;col[(k+i)*3+2]=_c.b}}
+  if(col&&shade){ /* a soft gradient from the foot to the top of each piece grounds it, and undersides are darker (free: it lives in the corners) */
+   const P=g.attributes.position.array,Q=g.attributes.normal.array;let lo=1e9,hi=-1e9;for(let i=1;i<P.length;i+=3){if(P[i]<lo)lo=P[i];if(P[i]>hi)hi=P[i]}const H=hi-lo,am=H<.25?0:Math.min(1,H/1.2);
+   _c.copy(o.material.color);for(let i=0;i<c;i++){const t=(P[i*3+1]-lo)/(H||1),f=(1-am*.24*(1-t)+am*.03*t)*(Q[i*3+1]<-.6?.78:1);col[(k+i)*3]=_c.r*f;col[(k+i)*3+1]=_c.g*f;col[(k+i)*3+2]=_c.b*f}}
+  else if(col){_c.copy(o.material.color);for(let i=0;i<c;i++){col[(k+i)*3]=_c.r;col[(k+i)*3+1]=_c.g;col[(k+i)*3+2]=_c.b}}
   k+=c;g.dispose()}
  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setAttribute('normal',new THREE.BufferAttribute(nor,3));
  if(uv)G.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)G.setAttribute('color',new THREE.BufferAttribute(col,3));
@@ -42,7 +45,7 @@ function joinWorld(){
   if(!groups.has(key))groups.set(key,{mat:vc?vcMat(m):m,vc,cast:o.castShadow,recv:o.receiveShadow,list:[]});groups.get(key).list.push(o)});
  const J=new THREE.Group();J.userData.joined=1;
  for(const gr of groups.values()){if(gr.list.length<2&&!gr.vc)continue;
-  const me=new THREE.Mesh(joinGeos(gr.list,world,gr.vc),gr.mat);me.castShadow=gr.cast;me.receiveShadow=gr.recv;me.userData.joined=1;me.userData.gfxSkip=1;J.add(me);
+  const me=new THREE.Mesh(joinGeos(gr.list,world,gr.vc,null,true),gr.mat);me.castShadow=gr.cast;me.receiveShadow=gr.recv;me.userData.joined=1;me.userData.gfxSkip=1;J.add(me);
   for(const o of gr.list){o.visible=false;o.userData.hid=1}}
  world.add(J);world.userData.joined=J;
 }

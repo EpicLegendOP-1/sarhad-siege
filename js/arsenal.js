@@ -10,34 +10,42 @@ const ss=t=>{t=cl(t,0,1);return t*t*(3-2*t)},bump=(k,a,b)=>{const t=(k-a)/(b-a);
 const ITEMS=WEAPONS.filter(w=>w.melee||w.util);
 
 /* ================= models ================= */
-/* item space: the grip runs along +y through the hand centre (thumb at the top), fingers wrap the front (-z) */
-const cyl=(r0,r1,y0,y1,x=0,z=0,seg=16)=>new THREE.CylinderGeometry(r1,r0,y1-y0,seg).translate(x,(y0+y1)/2,z);
-const latheY=(pts,seg=22,x=0,z=0)=>new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(Math.max(p[0],1e-4),p[1])),seg).translate(x,0,z);
-const bx=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z);
-const rbx=(w,h,d,x,y,z,r)=>H.box(w,h,d,x,y,-z,r); /* rounded box (z is plain z here) */
+/* item space: the grip runs along +y through the hand centre (thumb at the top), fingers wrap the front (-z).
+   Shapes, paint and markings come from gunmodels.js, so these match the guns. */
+const{K,km,bod,sec,plan,turn,pipe,oct,rr,crossG,screw,dec,both,edge}=H,A=(p,g,m)=>H.A(p,g,m),PI=Math.PI;
 const sph=(r,x=0,y=0,z=0,a=18,b=12)=>new THREE.SphereGeometry(r,a,b).translate(x,y,z);
-const tor=(R,r,x,y,z,rx=0,ry=0,seg=24)=>{const g=new THREE.TorusGeometry(R,r,8,seg);g.rotateX(rx);g.rotateY(ry);return g.translate(x,y,z)};
-/* blade/plate profile drawn as [forward, up] points, t thick across x */
-const prof=(pts,t,x=0,b)=>H.ext(pts,t,{x,b:b===undefined?Math.min(.003,t*.3):b});
-const A=(p,g,m)=>H.A(p,g,m);
+/* turned upright: profile points are [radius,height] */
+const vt=(pts,x=0,z=0,seg=24)=>turn(pts,0,0,seg).rotateX(PI/2).translate(x,0,z);
+const vc=(r,y0,y1,x=0,z=0,c=.002,seg=22)=>vt([[0,y0],[r-c,y0],[r,y0+c],[r,y1-c],[r-c,y1],[0,y1]],x,z,seg);
+const vp=(r0,r1,y0,y1,x=0,z=0,c=.0015,seg=24)=>pipe(r0,r1,y0,y1,0,0,c,seg).rotateX(PI/2).translate(x,0,z);
+/* spread n copies of a piece round the upright axis */
+const around=(p,n,f,m,a0=0)=>{for(let i=0;i<n;i++)A(p,f(i).rotateY(a0+i/n*PI*2),m)};
+const loop=(R,r,x,y,z,seg=22)=>new THREE.TorusGeometry(R,r,10,seg).rotateY(PI/2).translate(x,y,z); /* ring seen from the side */
+const wire=(p,pts,r,m,n=14)=>A(p,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q=>V(q[0],q[1],q[2]))),n,r,8),m);
+/* a flat strap wound round an oval handle from y0 to y1 */
+function strap(y0,y1,turns,rx,rz,w,t,dir=1,a0=0){const N=Math.ceil(turns*16),pos=[],q=(a,b,c,d)=>pos.push(...a,...b,...c,...a,...c,...d);let P0=null;
+ for(let i=0;i<=N;i++){const k=i/N,a=a0+dir*k*turns*PI*2,y=y0+(y1-y0)*k,c=Math.cos(a),s=Math.sin(a),at=(e,h)=>[c*(rx+e),y+h,s*(rz+e)],P=[at(0,-w/2),at(t,-w*.36),at(t,w*.36),at(0,w/2)];
+  if(P0)for(let j=0;j<3;j++)dir>0?q(P0[j],P0[j+1],P[j+1],P[j]):q(P[j],P[j+1],P0[j+1],P0[j]);P0=P}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));return g}
+/* a ground blade: each station is [spine u,y, ridge u,y, edge u,y]; flats between spine and ridge, then a bevel down to a sharp edge */
+function blade(p,st,h,mf,mb){const F=[],B=[],a=V(),b=V(),n=V(),tri=(L,p0,p1,p2,d)=>{a.set(p1[0]-p0[0],p1[1]-p0[1],p1[2]-p0[2]);b.set(p2[0]-p0[0],p2[1]-p0[1],p2[2]-p0[2]);n.crossVectors(a,b);if(n.lengthSq()<1e-16)return;n.dot(d)<0?L.push(...p0,...p2,...p1):L.push(...p0,...p1,...p2)};
+ const quad=(L,p0,p1,p2,p3,d)=>{tri(L,p0,p1,p2,d);tri(L,p0,p2,p3,d)},at=(s,k,x)=>[x,s[k+1],-s[k]],N=st.length-1,T=i=>typeof h==='function'?h(i/N):h;
+ for(let i=0;i<N;i++){const s=st[i],e=st[i+1],h0=T(i),h1=T(i+1);
+  for(const q of[1,-1]){const d=V(q,0,0);quad(F,at(s,0,q*h0),at(e,0,q*h1),at(e,2,q*h1),at(s,2,q*h0),d);quad(B,at(s,2,q*h0),at(e,2,q*h1),at(e,4,0),at(s,4,0),d)}
+  quad(F,at(s,0,h0),at(e,0,h1),at(e,0,-h1),at(s,0,-h0),V(0,s[1]-s[5],-(s[0]-s[4])))}
+ const mk=(L,m)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(L,3));A(p,g,m)};mk(F,mf);mk(B,mb)}
+/* a marking wrapped round an upright can */
+function wrapDec(p,n,r,y,ang,h,m){const d=H.DEC[n],w=h*d[4]/r,g=new THREE.CylinderGeometry(r+.0006,r+.0006,h,14,1,true,ang-w/2,w),v=g.attributes.uv;for(let i=0;i<v.count;i++)v.setXY(i,d[0]+(d[2]-d[0])*v.getX(i),v.getY(i)>.5?d[3]:d[1]);g.translate(0,y,0);return A(p,g,m)}
+
 const S_=(c,m,r,x,e)=>H.sm(c,m,r,x||{},e===undefined?1:e);
-const MM={
- steel:S_(0xd3dbe2,1,.16,{},1.35),edge:S_(0xf4f8fb,1,.08,{},1.6),dsteel:S_(0x3b4149,.85,.32),gun:S_(0x2a2e34,.6,.4),
- gold:S_(0xffc640,1,.22,{},1.35),brass:S_(0xd9a441,1,.3),
- black:S_(0x1e2125,0,.5),rubber:S_(0x17181b,0,.92),white:S_(0xf1f4f7,0,.38),cream:S_(0xe9e0c8,0,.6),
- red:S_(0xe0332b,0,.42),orange:S_(0xff7d1c,0,.42),yellow:S_(0xffc823,0,.42),green:S_(0x58b947,0,.48),olive:S_(0x667a38,0,.55),
- teal:S_(0x19b9a9,0,.42),blue:S_(0x2f6fd8,0,.4),purple:S_(0x4b2a78,0,.42),grey:S_(0x8b939b,.2,.5),
- wood:MT.wood,woodD:MT.woodD,cord:MT.cord,glove:MT.glove,
- wrap:S_(0x2a1f3d,0,.8,{normalMap:MT.cord.normalMap}),
- brick:null,
- ice:S_(0xc6f2ff,.05,.06,{transparent:true,opacity:.62,depthWrite:false},1.8),
- glowC:new THREE.MeshBasicMaterial({color:0x76f4ff}),glowP:new THREE.MeshBasicMaterial({color:0xc77dff}),glowR:new THREE.MeshBasicMaterial({color:0xff3a24}),
- glowG:new THREE.MeshBasicMaterial({color:0x6dff97}),glowY:new THREE.MeshBasicMaterial({color:0xffd34a}),glowO:new THREE.MeshBasicMaterial({color:0xff8a2a}),
-};
-/* chainsaw chain: a scrolling stripe texture on a thin loop round the bar */
-const CHAIN_T=canvasTex(64,(c,s)=>{c.fillStyle='#2a2d31';c.fillRect(0,0,s,s);for(let i=0;i<8;i++){c.fillStyle=i%2?'#c9d1d8':'#7d868e';c.fillRect(0,i*s/8,s,s/16)}});
-CHAIN_T.wrapS=CHAIN_T.wrapT=THREE.RepeatWrapping;CHAIN_T.repeat.set(1,6);
-MM.chain=S_(0xffffff,.9,.3,{map:CHAIN_T});
+/* special materials: world effects and glows (everything else is painted by gunfinish.js) */
+const MM={brick:null,ice:S_(0xc6f2ff,.05,.06,{transparent:true,opacity:.62,depthWrite:false},1.8),
+ glowC:new THREE.MeshBasicMaterial({color:0x76f4ff}),glowP:new THREE.MeshBasicMaterial({color:0xc77dff}),glowR:new THREE.MeshBasicMaterial({color:0xff3a24}),glowG:new THREE.MeshBasicMaterial({color:0x6dff97})};
+/* paint */
+const C_={steel:km(0xc3ccd4,.68,.24,.6),bright:km(0xeef4f8,.6,.16,.9),blade:km(0x8e99a6,.7,.24,.7),dsteel:km(0x4d5560,.75,.32,.8),gold:km(0xffc02e,.62,.26,.7),
+ red:km(0xd6322a,.05,.36,.7),crimson:km(0xa51f32,0,.55,.5),orange:km(0xff7d1c,.05,.34,.75),yellow:km(0xffc52a,.05,.36,.7),green:km(0x4fae43,.05,.42,.7),dgreen:km(0x2f6f35,.05,.5,.5),
+ olive:km(0x6d8040,.05,.5,.6),teal:km(0x17bfae,.05,.36,.7),blue:km(0x2f74e6,.05,.34,.7),purple:km(0x5b34a0,.1,.36,.8),dpurple:km(0x2b1f45,.1,.45,.6),white:km(0xe4eaf0,.03,.34,.7),grey:km(0x7d8792,.2,.42,.7),cream:km(0xe7dcc0,0,.6,.4),
+ wood:km(0xa8602c,0,.42,.6,'wood'),woodD:km(0x4b2a1e,0,.45,.6,'wood'),strap:km(0x2a2238,0,.75,.3),tape:km(0xe9e4d8,0,.75,.3)};
 /* colourful building block texture: bright white base with clean bevel & stud highlights so instanceColor pops vibrantly */
 const BRICK_T=canvasTex(128,(c,s)=>{c.fillStyle='#ffffff';c.fillRect(0,0,s,s);
  c.fillStyle='rgba(0,0,0,.22)';c.fillRect(0,0,s,s*.07);c.fillRect(0,s*.93,s,s*.07);c.fillRect(0,0,s*.05,s);c.fillRect(s*.95,0,s*.05,s);
@@ -45,184 +53,191 @@ const BRICK_T=canvasTex(128,(c,s)=>{c.fillStyle='#ffffff';c.fillRect(0,0,s,s);
  c.fillStyle='rgba(0,0,0,.1)';c.fillRect(s*.06,s*.83,s*.88,s*.09);
  c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=3;c.strokeRect(s*.14,s*.22,s*.72,s*.56)});
 MM.brick=S_(0xffffff,0,.55,{map:BRICK_T});
-/* katana grip: diamond wrap pattern */
-const WRAP_T=canvasTex(64,(c,s)=>{c.fillStyle='#d9a441';c.fillRect(0,0,s,s);c.fillStyle='#1d1a24';for(let k=-1;k<3;k++){c.beginPath();c.moveTo(s/2,k*s/2);c.lineTo(s,k*s/2+s/4);c.lineTo(s/2,k*s/2+s/2);c.lineTo(0,k*s/2+s/4);c.fill()}});
-WRAP_T.wrapS=WRAP_T.wrapT=THREE.RepeatWrapping;WRAP_T.repeat.set(3,5);
-MM.tsuka=S_(0xffffff,0,.7,{map:WRAP_T});
-/* medkit and smoke labels */
-const CROSS_T=canvasTex(128,(c,s)=>{c.fillStyle='#f3f5f7';c.fillRect(0,0,s,s);c.fillStyle='#e0332b';c.fillRect(s*.38,s*.14,s*.24,s*.72);c.fillRect(s*.14,s*.38,s*.72,s*.24);c.strokeStyle='#ffc640';c.lineWidth=s*.06;c.strokeRect(s*.04,s*.04,s*.92,s*.92)});
-MM.cross=S_(0xffffff,0,.4,{map:CROSS_T});
 
-function newItem(id){const root=new THREE.Group(),S=new THREE.Group();root.add(S);return{id,root,S,parts:{},hands:[],arms:[],custom:1,trig:[0,0,0]}}
+function newItem(id){const root=new THREE.Group(),S=new THREE.Group();root.add(S);return{id,root,S,parts:{},hands:[],arms:[],late:[],custom:1,trig:[0,0,0]}}
 function addHand(M,kind,s,at,rot,trig){const h=H.hand(kind,s,trig||null);h.position.copy(at);if(rot)h.rotation.set(rot[0],rot[1],rot[2]);M.root.add(h);M.hands.push(h);return h}
+/* a separate piece with its own hand: painted alone, then the hand joins it (so the hand keeps its wrist point) */
+function sidePart(M,name,hand){const g=new THREE.Group(),b=new THREE.Group();g.add(b);M.root.add(g);M.parts[name]=g;M.late.push(()=>{G.finish([b],b);g.add(hand)});M.hands.push(hand);return b}
+/* fists: knuckles forward, back of the hand up (the grip bar runs across, thumb inward) */
+const FQR=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0,.74,-.67),V(-1,0,0),V(0,.67,.74)));
+const FQL=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0,-.74,.67),V(1,0,0),V(0,.67,.74)));
 const B={};
-/* ---- Fists: taped knuckles and a bright cuff band ---- */
-B.fists=M=>{for(const s of[1,-1]){const f=new THREE.Group();M.root.add(f);M.parts[s>0?'fR':'fL']=f;
-  const h=H.hand('knife',s);f.add(h);M.hands.push(h);
-  A(f,cyl(.027,.027,-.058,.035,0,-.004,14),MT.glove);
-  /* item copy for the menu icon: two taped fists */
-  {const g=new THREE.Group(),mk=(geo,m)=>g.add(new THREE.Mesh(geo,m));
-   mk(rbx(.075,.07,.055,0,0,0,.016),MT.glove);
-   for(let i=0;i<4;i++){const x=-.028+i*.0187;mk(rbx(.017,.026,.03,x,.044,.01,.007),MM.white);mk(rbx(.016,.022,.024,x,.03,.036,.007),MT.glove)}
-   mk(rbx(.02,.05,.022,s*.045,.01,.03,.009),MT.glove);
-   mk(cyl(.031,.031,-.085,-.03,0,0,16),MM.white);mk(cyl(.033,.033,-.068,-.058,0,0,16),MM.red||MM.white);
-   g.position.set(s*.05,0,0);g.rotation.set(-.25,s*.25,s*-.12);M.S.add(g)}}
+/* ---- Fists: padded knuckle guards, finger plates, a back plate and a bright wrist strap ---- */
+B.fists=M=>{for(const s of[1,-1]){const f=new THREE.Group(),b=new THREE.Group();f.add(b);M.root.add(f);M.parts[s>0?'fR':'fL']=f;const h=H.hand('fist',s);M.hands.push(h);
+  const put=(g,th,y,r,m)=>{const a=th*PI/180,me=A(b,g,m);me.position.set(s*r*Math.cos(a),y,-r*Math.sin(a));me.rotation.y=s>0?a+PI/2:-a-PI/2;return me}; /* piece built facing out along +z */
+  [.017,-.006,-.029,-.05].forEach((y,i)=>{const w=i>2?.018:.0205;put(sec(oct(.034,w,.005),-.013,.002,.004),2,y,.051,C_.red);put(sec(oct(.016,w*.5,.003),-.0165,-.01,.002),2,y,.051,K.gd);put(sec(oct(.022,w*.94,.004),-.009,.002,.003),52,y,.0465,C_.tape)});
+  put(sec(oct(.052,.07,.014),-.012,.002,.005),-44,-.02,.0545,K.gd);put(sec(oct(.036,.05,.01),-.0165,-.008,.003),-44,-.02,.0545,C_.red);put(sec([[-.013,.004],[0,.017],[.013,.004],[.013,-.004],[0,.009],[-.013,-.004]],-.0185,-.014,.001),-44,-.016,.0545,C_.tape);
+  const d=h.userData.dir,w=h.userData.wrist.position,q=new THREE.Quaternion().setFromUnitVectors(V(0,0,-1),d);
+  for(const[r0,r1,u0,u1,m]of[[.033,.0425,-.016,.026,C_.tape],[.04,.0455,-.004,.014,C_.red]]){const me=A(b,pipe(r0,r1,u0,u1,0,0,.003,26),m);me.position.copy(w);me.quaternion.copy(q)}
+  M.late.push(()=>{G.finish([b],b);f.add(h);
+   /* the menu picture: the same pair of gloves, side by side */
+   const c=new THREE.Group();for(const o of[h,b])o.traverse(k=>{if(k.isMesh)c.add(new THREE.Mesh(k.geometry,k.material))});c.quaternion.copy(s>0?FQR:FQL);const e=new THREE.Group();e.add(c);e.rotation.set(.5,PI+s*.3,0);e.position.set(-s*.075,0,0);M.S.add(e)})}
  M.S.visible=false;M.fist=1};
-/* ---- Knife: sleek classic combat knife — contoured black grip with steel pins, dark crossguard & gleaming clip-point blade ---- */
+/* ---- Knife: ground clip-point blade with a dark fuller and saw notches, red grip scales over a steel tang ---- */
 B.knife=M=>{const S=M.S;
- /* ergonomic contoured black grip + steel pommel cap & side rivets */
- A(S,rbx(.026,.145,.04,0,-.012,-.002,.011),MM.black);
- for(let i=0;i<3;i++)A(S,rbx(.028,.012,.043,0,-.054+i*.036,-.003,.005),MM.rubber);
- for(const y of[-.048,.024])A(S,cyl(.0045,.0045,-.014,.014,0,0,10).rotateZ(Math.PI/2).translate(0,y,-.002),MM.steel);
- A(S,rbx(.028,.02,.044,0,-.092,-.002,.007),MM.dsteel);
- A(S,tor(.014,.0035,0,-.108,-.002,0,Math.PI/2,18),MM.dsteel);
- /* swept tactical crossguard */
- A(S,rbx(.034,.018,.098,0,.068,-.005,.006),MM.dsteel);
- A(S,rbx(.028,.012,.052,0,.079,-.002,.004),MM.black);
- /* bold clip-point combat blade: satin steel body, razor bevel edge, spine clip & dark fuller groove */
- A(S,prof([[-.02,.082],[.022,.082],[.028,.17],[.025,.255],[.01,.325],[-.008,.355],[-.018,.29],[-.02,.22]],.0075),MM.steel);
- A(S,prof([[.012,.085],[.023,.085],[.029,.17],[.026,.255],[.011,.325],[-.007,.353],[-.002,.32],[.015,.25],[.018,.17]],.008,0,.0008),MM.edge);
- A(S,prof([[-.014,.105],[-.005,.105],[-.005,.255],[-.014,.255]],.0084,0,.0005),MM.dsteel);
- for(let i=0;i<3;i++)A(S,rbx(.0082,.007,.008,0,.095+i*.015,.02,.002),MM.dsteel);
+ const hp=[[-.021,.066],[.019,.066],[.0235,.044,.01],[.018,.024,.012],[.0225,.003,.012],[.0175,-.019,.012],[.0225,-.042,.012],[.019,-.064,.012],[.025,-.094,.006],[-.02,-.094,.006],[-.0245,-.05,.03],[-.022,.0,.04]];
+ A(S,bod(hp,.011,.0025),C_.steel);both(sx=>{A(S,bod(hp.map(([u,y,r])=>[u*.9-.0005,y*.965-.001,r]),.0125,.0055,{x:sx*.0112,bs:3}),C_.red);
+  for(let i=0;i<4;i++)A(S,bod(rr(-.0135,.0125,-.058+i*.026,-.045+i*.026,.004),.003,.0012,{x:sx*.0172}),K.gr);for(const y of[-.075,.05])screw(S,sx,.0172,y,-.001,.0052)});
+ /* pommel with a glass-breaker point, guard with swept ends */
+ A(S,bod([[-.024,-.09],[.027,-.09],[.024,-.106,.004],[.006,-.111],[0,-.122],[-.006,-.111],[-.022,-.106,.004]],.031,.005),K.gm);A(S,loop(.0085,.0028,0,-.117,.014,18),C_.steel);
+ A(S,bod([[-.05,.055,.004],[-.044,.066],[.045,.066],[.056,.052,.004],[.061,.057,.003],[.052,.077,.006],[.026,.083],[-.03,.083],[-.05,.074,.006]],.033,.005),K.gm);A(S,bod(rr(-.026,.026,.079,.088,.002),.022,.003),C_.gold);
+ const st=[[-.02,.085,.012,.085,.0135,.085],[-.02,.104,.012,.104,.0135,.104],[-.02,.112,.011,.112,.026,.112],[-.02,.17,.0115,.17,.0295,.17],[-.02,.222,.01,.222,.028,.222],[-.0205,.25,.0065,.255,.0235,.262],[-.0195,.278,.001,.29,.0155,.3],[-.0165,.312,-.0055,.322,.0055,.33],[-.012,.35,-.011,.351,-.0095,.353]];
+ blade(S,st,t=>.0042*(1-.55*t*t),C_.blade,C_.bright);
+ A(S,bod([[-.0125,.1,.003],[-.0035,.1,.003],[-.0045,.232,.003],[-.0125,.244,.003]],.0091,.0006),K.dk);
+ for(let i=0;i<5;i++)A(S,bod([[-.0175,.122+i*.0135],[-.0262,.128+i*.0135],[-.0175,.1335+i*.0135]],.0066,.0012),K.gm);
+ for(let i=0;i<3;i++)A(S,bod(rr(-.0222,-.0165,.0915+i*.0075,.0955+i*.0075,.001),.0084,.0008),K.gd);
  addHand(M,'knife',1,V(0,-.006,0))};
-/* ---- Chainsaw: orange body, rear grip (right hand) and top handle (left hand), long bar with a running chain ---- */
-B.chainsaw=M=>{const S=M.S;
- A(S,rbx(.05,.13,.05,0,0,.01,.012),MM.black);                       /* rear grip */
- A(S,rbx(.06,.04,.2,0,.09,-.06,.012),MM.black);                      /* grip top rail */
- A(S,rbx(.13,.17,.26,0,.16,-.2,.03),MM.orange);                      /* engine body */
- A(S,rbx(.135,.05,.2,0,.075,-.2,.015),MM.black);
- for(let i=0;i<5;i++)A(S,bx(.136,.012,.012,0,.2,-.13-i*.032),MM.dsteel); /* cooling fins */
- A(S,cyl(.045,.045,.07,.12,.075,-.24,18).rotateZ(Math.PI/2).translate(.0,.0,0),MM.dsteel);
- A(S,latheY([[0,0],[.035,0],[.038,.02],[0,.02]],18).rotateZ(-Math.PI/2).translate(.07,.17,-.22),MM.black); /* starter cover */
- A(S,rbx(.02,.02,.05,.085,.17,-.22,.006),MM.yellow);
- const top=new THREE.Group();S.add(top);
- for(const[a,b]of[[V(-.06,.24,-.12),V(-.06,.33,-.2)],[V(-.06,.33,-.2),V(.06,.33,-.2)],[V(.06,.33,-.2),V(.06,.2,-.32)]])H.rod(top,a,b,.014,MM.black,10);
- A(S,rbx(.06,.06,.06,0,.15,-.36,.01),MM.dsteel);                   /* clutch housing */
- const bar=new THREE.Group();S.add(bar);
- A(bar,rbx(.014,.075,.62,0,.13,-.66,.03),MM.steel);
- A(bar,rbx(.018,.088,.64,0,.13,-.66,.04),MM.chain);M.chainMat=MM.chain;
- A(S,rbx(.016,.03,.04,0,.13,-.99,.012),MM.steel);
- A(S,bx(.002,.04,.5,.0105,.13,-.66),MM.yellow);
- A(S,cyl(.012,.012,-.02,.02,0,0,10).rotateX(Math.PI/2).translate(-.07,.21,-.12),MM.red);
+/* ---- Chainsaw: chamfered orange body, wrap handle, guard, pull starter, and a bar with a chain of real teeth ---- */
+B.chainsaw=M=>{const S=M.S,b=(p,t,c,o)=>bod(p,t,c,o);
+ /* rear grip and throttle loop */
+ A(S,b([[.022,.07],[.026,.03,.01],[.021,-.02,.02],[.026,-.066,.012],[-.028,-.066,.014],[-.03,-.01,.03],[-.026,.07]],.044,.012,{bs:3}),K.bk);both(sx=>A(S,b(rr(-.016,.014,-.05,.045,.006),.004,.0015,{x:sx*.0218}),K.gr));
+ A(S,b([[-.036,.066,.008],[.13,.07],[.13,.108],[.02,.112,.01],[-.03,.104,.012]],.052,.008),K.bk);A(S,b([[-.034,-.06,.008],[.1,-.062,.02],[.13,-.03,.012],[.13,.075],[.108,.075],[.106,-.028,.01],[.088,-.044,.012],[-.034,-.044,.006]],.034,.005),K.gd);
+ A(S,b([[.018,.074],[.034,.074],[.044,.036,.006],[.032,.032,.004]],.014,.003),C_.red);
+ /* engine: main body, dark lower tray, raised top cover */
+ A(S,b([[.09,.076],[.09,.2,.02],[.13,.236,.012],[.29,.236,.02],[.335,.196,.012],[.335,.076]],.128,.014,{bs:2}),C_.orange);A(S,b([[.085,.05,.008],[.345,.05,.012],[.345,.092],[.085,.092]],.138,.008),K.gd);
+ A(S,b([[.14,.232],[.156,.252,.006],[.262,.252,.006],[.29,.232]],.078,.006),K.bk);for(let i=0;i<5;i++)A(S,b(rr(.162+i*.02,.171+i*.02,.247,.258,.002),.062,.002),K.gd);
+ both(sx=>{A(S,b([[.108,.104],[.108,.186,.012],[.142,.216,.01],[.2,.216],[.184,.104]],.006,.002,{x:sx*.0645}),C_.white);for(let i=0;i<5;i++)H.slot(S,sx,.0675,.122+i*.016,.142,.044,.0075,.004);screw(S,sx,.0645,.206,.31,.007);screw(S,sx,.0645,.1,.32,.006)});
+ dec(S,'chainsaw',-1,.0645,.17,.248,.021,H.MT.decD);dec(S,'haz',1,.0695,.071,.215,.018,H.MT.decO);
+ /* pull starter (left), clutch cover (right), fuel cap, muffler */
+ A(S,crossG(.046,-.082,-.06,.15,.255,.005,28),K.bk);A(S,crossG(.034,-.086,-.08,.15,.255,.002,24),K.gd);for(let i=0;i<8;i++){const a=i/8*PI*2;A(S,b(rr(-.003,.003,.014,.03,.002),.003,0,{x:-.0865}).rotateX(a).translate(0,.15,-.255),K.dk)}A(S,b(rr(.19,.216,.112,.128,.005),.02,.004,{x:-.074}),C_.red);
+ A(S,b([[.25,.075,.014],[.36,.092,.012],[.38,.13,.02],[.36,.168,.014],[.26,.17,.02]],.03,.006,{x:.062}),K.gm);both(q=>screw(S,1,.077,.13,.31+q*.022,.008));A(S,crossG(.019,-.084,-.064,.1,.13,.003,18),K.rb);
+ A(S,b([[.2,.11,.01],[.29,.11,.01],[.29,.19,.01],[.2,.19,.01]],.001,0,{x:0}),K.dk);A(S,b(rr(.285,.325,.202,.226,.006),.03,.004,{x:-.07}),C_.steel);
+ /* front guard and the wrap-round handle */
+ A(S,b([[.31,.196],[.336,.2],[.35,.3,.01],[.334,.324,.008],[.324,.318,.006],[.332,.29,.01]],.118,.004),K.bk);
+ wire(S,[[-.07,.09,-.15],[-.074,.2,-.14],[-.066,.3,-.165],[-.045,.335,-.19],[0,.338,-.2],[.05,.332,-.205],[.07,.29,-.21],[.071,.2,-.21]],.0125,K.gm,40);A(S,crossG(.0165,-.08,.034,.336,.196,.003,18),K.rb);
+ /* bar with cut-outs, drive rail and nose wheel; the teeth run along it (moved in animate) */
+ A(S,b([[.33,.101],[.95,.0975],[.986,.112,.016],[.99,.13],[.986,.148,.016],[.95,.1625],[.33,.159]],.0085,.0015,{holes:[[[.45,.122,.007],[.56,.122,.007],[.56,.138,.007],[.45,.138,.007]],[[.62,.122,.007],[.73,.122,.007],[.73,.138,.007],[.62,.138,.007]],[[.79,.123,.006],[.87,.123,.006],[.87,.137,.006],[.79,.137,.006]]]}),C_.steel);
+ A(S,crossG(.014,-.0065,.0065,.13,.95,.001,18),K.gd);dec(S,'chev',-1,.0043,.13,.59,.013,H.MT.decO);dec(S,'chev',1,.0043,.13,.59,.013,H.MT.decO);
+ const loopP=(o)=>[[.33,.101-o],[.95,.0975-o],[.986+o*.8,.11-o*.5,.018],[.99+o,.13],[.986+o*.8,.15+o*.5,.018],[.95,.1625+o],[.33,.159+o]];
+ A(S,b(loopP(.0065),.0055,.001,{holes:[loopP(-.0015)]}),K.gd);
+ M.teeth=[];for(const q of[1,-1]){const g=new THREE.Group();S.parent.add(g);M.teeth.push(g);for(let i=0;i<17;i++){const u=.352+i*.035,y=q>0?.164:.0962;A(g,b([[u,y],[u+.02*1,y],[u+(q>0?.02:.0),y+q*.0125],[u+(q>0?.013:.007),y+q*.0085,.002]],.0105,.002),C_.bright);A(g,b(rr(u+.022,u+.033,y-.001*q-.001,y+q*.0035+.001,.001),.009,.0015),C_.dsteel)}M.late.push(()=>G.finish([g],g))}
+ for(let i=0;i<4;i++){const a=(-54+i*36)*PI/180;A(S,b([[0,0],[.016,0],[.012,.0115]],.0105,.002).translate(0,.031,0).rotateX(-PI/2+a+.0).translate(0,.13,-.962),C_.bright)}
  M.exhaust=V(-.08,.22,-.3);
  addHand(M,'grip',1,V(0,0,.01),null,V(0,.045,-.05));
- addHand(M,'knife',-1,V(-.045,.33,-.2),[0,0,Math.PI/2]);M.elL=[-.24,-.16,.1]};
-/* ---- Katana: long curved blade with a pale edge line, round gold guard, wrapped grip, two hands ---- */
+ addHand(M,'knife',-1,V(-.045,.33,-.2),[0,0,PI/2]);M.elL=[-.3,-.3,.12]};
+/* ---- Katana: curved ground blade with a wavy temper line, pierced gold guard, crimson cord wrap ---- */
 B.katana=M=>{const S=M.S;
- A(S,cyl(.019,.017,-.2,.08,0,0,16),MM.tsuka);
- A(S,latheY([[0,-.225],[.02,-.225],[.022,-.2],[0,-.2]]),MM.gold);
- A(S,cyl(.024,.024,.08,.098,0,0,20),MM.gold);
- A(S,cyl(.052,.052,.098,.108,0,0,28),MM.black);A(S,tor(.052,.004,0,.103,0,Math.PI/2,0,32),MM.gold);
- A(S,cyl(.02,.018,.108,.128,0,0,16),MM.gold);
- const pts=[],edge=[];for(let i=0;i<=12;i++){const t=i/12,y=.12+t*.72,c=.05*t*t;pts.push([-.012+c,y]);edge.push([.016+c-.004*t,y])}
- const tip=[[.006+.05,.86],[-.006+.05,.845]];
- A(S,prof(pts.concat(tip,edge.slice().reverse()),.006),MM.steel);
- A(S,prof(edge.map(([u,y],i)=>[u-.008,y]).concat([[.05,.85]],edge.slice().reverse().map(([u,y])=>[u+.0015,y])),.0064,0,.0006),MM.edge);
+ A(S,vt([[0,-.2],[.0165,-.2],[.0155,-.06],[.0175,.08],[0,.08]],0,0,18).scale(1,1,1.2),C_.cream);
+ for(const d of[1,-1])A(S,strap(-.196,.078,6.5,.0163,.0196,.0205,.0034,d,PI/4),C_.crimson);both(sx=>A(S,bod([[-.007,-.045],[.0,-.02],[.007,.005],[.0,.03]],.004,.0015,{x:sx*.0185}),C_.gold));
+ A(S,vt([[0,-.224],[.014,-.224],[.0195,-.219],[.021,-.2],[.0185,-.194],[0,-.194]],0,0,20).scale(1,1,1.2),C_.gold);A(S,loop(.006,.002,-.021,-.206,0,14).rotateY(0),C_.gold);
+ A(S,vt([[0,.074],[.019,.074],[.021,.08],[.021,.093],[0,.093]],0,0,20).scale(1,1,1.2),C_.gold);
+ /* guard: four soft lobes with cut-outs and a raised rim */
+ const lobe=(R,k,n=40)=>Array.from({length:n},(_,i)=>{const a=i/n*PI*2,r=R*(1+k*Math.cos(4*a));return[r*Math.cos(a),r*Math.sin(a)]}),cut=[0,1,2,3].map(i=>{const a=i*PI/2+PI/4,p=[];for(let j=0;j<12;j++){const t=j/12*PI*2;const r=.0365+.0062*Math.sin(t),q=a+.42*Math.cos(t);p.push([r*Math.cos(q),r*Math.sin(q)])}return p});
+ A(S,plan(lobe(.05,.055),.0065,.094,.0016,{holes:cut}),K.gd);A(S,plan(lobe(.0545,.055),.0095,.0925,.002,{holes:[lobe(.0485,.055)]}),C_.gold);A(S,vc(.022,.099,.1035,0,0,.001,20).scale(1,1,1.25),C_.gold);
+ A(S,bod([[-.0165,.1],[.0195,.1],[.0195,.13],[-.0165,.13]],.0125,.003),C_.gold);
+ const st=[],N=26;for(let i=0;i<=N;i++){const t=i/N,y=.126+t*.7,c=.05*t*t,w=1-.18*t;st.push([-.0125*w+c,y,.0025+c+.001*Math.sin(i*2.3),y,.0165*w+c,y])}
+ st.push([.0405,.842,.046,.845,.057,.836],[.0465,.858,.0485,.859,.0535,.856]);
+ blade(S,st,t=>.0037*(1-.35*t*t),C_.blade,C_.bright);
  addHand(M,'knife',1,V(0,.02,0));addHand(M,'knife',-1,V(0,-.13,0))};
-/* ---- Scythe: dark wood shaft, steel collar, big crescent blade with a violet glowing edge ---- */
+/* ---- Scythe: dark carved shaft, a crystal set in the head, and a huge crescent blade with a glowing line ---- */
 B.scythe=M=>{const S=M.S;
- A(S,cyl(.019,.017,-.42,.95,0,0,14),MM.woodD);
- for(const y of[-.43,.4,.9])A(S,cyl(.024,.024,y-.02,y+.02,0,0,16),MM.dsteel);
- A(S,cyl(.026,.026,.2,.26,0,0,16),MM.wrap);A(S,cyl(.026,.026,-.04,.08,0,0,16),MM.wrap);
- A(S,rbx(.05,.08,.07,0,.95,-.01,.012),MM.dsteel);
- const spine=[],edge=[],N=16;for(let i=0;i<=N;i++){const t=i/N,u=.02+.62*t,y=.99+.05*Math.sin(t*Math.PI*.8)-.2*t*t,w=.13*Math.pow(1-t,.75)+.004;spine.push([u,y]);edge.push([u+.03*t*(1-t),y-w])}
- A(S,prof(spine.concat(edge.slice().reverse()),.009),MM.steel);
- A(S,prof(edge.map(([u,y])=>[u,y+.012]).concat(edge.slice().reverse().map(([u,y])=>[u,y-.002])),.0096,0,.0008),MM.glowP);
- A(S,prof(spine.slice(0,N-3).map(([u,y])=>[u,y+.004]).concat(spine.slice(0,N-3).reverse().map(([u,y])=>[u,y-.022])),.0098,0,.0006),MM.purple);
+ A(S,vt([[0,-.42],[.0165,-.42],[.0165,-.3],[.0185,-.28],[.0165,-.26],[.0165,.3],[.0185,.32],[.0165,.34],[.0165,.6],[.0195,.62],[.0165,.64],[.018,.93],[0,.93]],0,0,14),C_.woodD);
+ A(S,vt([[0,-.478],[.006,-.462],[.016,-.44],[.022,-.43],[.022,-.41],[.018,-.4],[0,-.4]],0,0,18),K.gm);
+ for(const[a,c]of[[-.05,.09],[.18,.28]]){A(S,strap(a,c,4.5,.0165,.0165,.021,.0035,1),C_.purple);for(const y of[a-.012,c+.012])A(S,vp(.015,.0228,y-.006,y+.006),C_.gold)}
+ for(const y of[.45,.74]){A(S,vp(.015,.0235,y-.018,y+.018,0,0,.003),K.gm);A(S,vp(.02,.0245,y-.003,y+.003),MM.glowP)}
+ /* head: clamp, back spike, crystal */
+ A(S,bod([[-.036,.9,.008],[.03,.89],[.046,.93],[.05,1.0,.01],[.02,1.026,.01],[-.03,1.012,.012]],.056,.01,{bs:2}),K.gm);A(S,bod([[-.02,.885],[.022,.885],[.02,.86],[-.018,.86]],.046,.005),C_.gold);
+ A(S,bod([[-.03,1.0],[-.1,1.034,.02],[-.15,1.09],[-.112,1.0,.03],[-.034,.94]],.02,.006),K.gd);A(S,bod([[-.03,.925],[-.078,.93,.01],[-.1,.905],[-.07,.965,.02],[-.034,.965]],.014,.004),K.gd);
+ both(sx=>{A(S,bod([[.004,.925],[.026,.957],[.004,.99],[-.018,.957]],.012,.005,{x:sx*.028}),MM.glowP);A(S,bod([[.004,.915],[.034,.957],[.004,1.0],[-.026,.957]],.006,.002,{x:sx*.0275,holes:[[[.004,.926],[-.017,.957],[.004,.989],[.025,.957]]]}),C_.gold)});
+ const N=26,st=[],gl=[],top=t=>[.03+.62*t,.99+.05*Math.sin(t*PI*.8)-.2*t*t],W=t=>.135*Math.pow(1-t,.72)*(.72+.28*Math.min(1,t*6))+.002;
+ for(let i=0;i<=N;i++){const t=i/N,[u,y]=top(t),w=W(t),e=.03*t*(1-t);st.push([u,y,u+e*.55,y-w*.52,u+e,y-w]);if(i<N-1)gl.push([[u+e*.3,y-w*.36],[u+e*.3,y-w*.36-.0065*(1-t*.6)]])}
+ blade(S,st,t=>.0065*(1-.7*t),C_.purple,C_.bright);
+ A(S,bod(gl.map(g=>g[0]).concat(gl.slice().reverse().map(g=>g[1])),.0136,.0002),MM.glowP);
+ /* raised spine with three barbs */
+ const sp=[],sq=[];for(let i=0;i<=20;i++){const t=i/20*.9,[u,y]=top(t);sp.push([u,y+.007*(1-t)]);sq.push([u,y-.012*(1-t)-.002])}A(S,bod(sp.concat(sq.reverse()),.018,.004),K.gd);
+ for(const t of[.14,.3,.46]){const[u,y]=top(t);A(S,bod([[u-.022,y],[u+.02,y-.004],[u-.02,y+.034]],.011,.003),K.gd)}
  addHand(M,'knife',1,V(0,.02,0));addHand(M,'knife',-1,V(0,.23,0))};
-/* ---- Trowel (Legendary): polished pointed blade on a cranked shank, gold ferrule and bands, a brick in the other hand ---- */
+/* ---- Trowel (Legendary): polished pointed blade with a raised spine, gold fittings, turned wood grip, studded blocks in the other hand ---- */
 B.trowel=M=>{const S=M.S;
- A(S,latheY([[0,-.09],[.021,-.09],[.025,-.07],[.024,-.02],[.026,.03],[.022,.07],[.0,.07]]),MM.wood);
- for(const y of[-.07,.0])A(S,cyl(.0262,.0262,y-.006,y+.006,0,0,18),MM.gold);
- A(S,latheY([[0,.066],[.02,.066],[.016,.1],[.008,.11],[0,.11]]),MM.gold);
- H.rod(S,V(0,.105,0),V(0,.13,-.05),.007,MM.steel,8);H.rod(S,V(0,.13,-.05),V(0,.15,-.09),.007,MM.steel,8);
- const bl=new THREE.Shape();bl.moveTo(-.075,0);bl.lineTo(.075,0);bl.quadraticCurveTo(.06,.12,0,.27);bl.quadraticCurveTo(-.06,.12,-.075,0);
- const g=new THREE.ExtrudeGeometry(bl,{depth:.004,bevelEnabled:true,bevelThickness:.0012,bevelSize:.0012,bevelSegments:1});g.translate(0,.13,-.092);
- A(S,g,MM.steel);
- const gl=new THREE.Shape();gl.moveTo(-.006,0);gl.lineTo(.006,0);gl.lineTo(.0015,.23);gl.lineTo(-.0015,.23);const g2=new THREE.ShapeGeometry(gl);g2.translate(0,.135,-.0865);A(S,g2,MM.gold);
- const g3=g2.clone();g3.rotateY(Math.PI);g3.translate(0,0,-.0115);A(S,g3,MM.gold);
- /* colourful building block stack in the left hand */
- const br=new THREE.Group();M.root.add(br);M.parts.brick=br;
- A(br,rbx(.11,.034,.22,0,-.016,0,.007),MM.red);
- A(br,rbx(.11,.034,.22,0,.018,0,.007),MM.blue);
- A(br,rbx(.05,.022,.05,-.025,.042,-.05,.006),MM.yellow);A(br,rbx(.05,.022,.05,.025,.042,.05,.006),MM.green);
- const lh=H.hand('support',-1);lh.position.set(.0,-.06,.02);lh.rotation.set(.0,0,-.2);br.add(lh);M.hands.push(lh);
+ A(S,vt([[0,-.094],[.0165,-.094],[.022,-.088],[.0245,-.07],[.0215,-.035],[.0205,-.01],[.0232,.022],[.0215,.05],[.0185,.068],[0,.068]],0,0,26),C_.wood);
+ A(S,vt([[0,-.106],[.012,-.106],[.0185,-.101],[.0215,-.09],[.0215,-.084],[0,-.084]],0,0,22),C_.gold);for(const y of[-.036,-.026])A(S,vp(.018,.0228,y-.0022,y+.0022),K.dk);
+ A(S,vt([[0,.058],[.0205,.058],[.0205,.072],[.017,.078],[.014,.098],[.0165,.102],[.0165,.11],[.011,.116],[0,.116]],0,0,24),C_.gold);
+ wire(S,[[0,.108,0],[0,.13,-.006],[0,.142,-.03],[0,.146,-.06],[0,.152,-.084]],.0072,C_.steel,16);A(S,bod([[.074,.138,.004],[.092,.138],[.092,.186],[.082,.18,.006]],.03,.004),C_.gold);
+ /* blade: faces run from a raised centre line down to the rim, on both sides */
+ {const z=-.092,rim=[[0,.132],[.05,.133],[.076,.142],[.0775,.156],[.07,.196],[.056,.246],[.036,.302],[.014,.356],[0,.378]],L=[],Ln=[],T=(P,a,b,c,s)=>s>0?P.push(...a,...b,...c):P.push(...a,...c,...b);
+  for(const s of[1,-1])for(const f of[1,-1])for(let i=0;i<rim.length-1;i++){const[x0,y0]=rim[i],[x1,y1]=rim[i+1],n=(x,y,k,d)=>[s*x*k,.21+(y-.21)*(.12+k*.88),z+f*d],o=s*f;
+   const a=n(x0,y0,.8,.0024),b=n(x1,y1,.8,.0024),c=[0,Math.min(y0,.36),z+f*.0052],d=[0,Math.min(y1,.36),z+f*.0052];T(L,a,b,d,o);T(L,a,d,c,o);const e=[s*x0,y0,z+f*.0006],g=[s*x1,y1,z+f*.0006];T(Ln,e,g,b,o);T(Ln,e,b,a,o)}
+  for(const[P,m]of[[L,C_.steel],[Ln,C_.bright]]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));A(S,g,m)}
+  for(const f of[1,-1])A(S,new THREE.ExtrudeGeometry(new THREE.Shape([V(-.0055,.16,0),V(.0055,.16,0),V(.0015,.33,0),V(-.0015,.33,0)]),{depth:.002,bevelEnabled:false}).translate(0,0,z+f*.0052-.001),C_.gold)}
+ const lh=H.hand('support',-1);lh.position.set(0,-.06,.02);lh.rotation.set(0,0,-.2);const br=sidePart(M,'brick',lh);
+ const block=(w,h,d,x,y,z,m,nx,nz)=>{A(br,sec(oct(w,h,.004,y,x),-z-d/2,-z+d/2,.004),m);for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)A(br,vc(.0135,y+h/2-.002,y+h/2+.009,x+(i-(nx-1)/2)*w/nx,z+(j-(nz-1)/2)*d/nz,.002,16),m)};
+ block(.11,.034,.22,0,-.016,0,C_.red,0,0);block(.11,.034,.22,0,.0185,0,C_.blue,2,4);block(.052,.034,.108,-.0275,.053,-.0545,C_.yellow,1,2);block(.052,.034,.108,.0275,.053,.0545,C_.green,1,2);
  addHand(M,'knife',1,V(0,0,0))};
-/* ---- Grenade: chunky pineapple shell, gold spoon and a pull ring ---- */
+/* ---- shared fuse head for cans and grenades: neck, safety lever and pull ring ---- */
+function fuse(S,y,r,drop,m,ring=1){A(S,vt([[0,y-.004],[.0165,y-.004],[.0165,y+.006],[.0135,y+.01],[.0135,y+.026],[.0105,y+.031],[0,y+.031]],0,0,20),K.gm);A(S,bod([[-.016,y+.014],[.014,y+.014],[.014,y+.03,.004],[-.012,y+.033,.004]],.021,.003),K.gd);
+ A(S,bod([[.016,y+.029],[.014,y+.035,.003],[-.02,y+.036,.01],[-r-.011,y+.008,.014],[-r-.012,y-drop,.004],[-r-.0085,y-drop,.002],[-r-.0065,y+.006,.012],[-.018,y+.0305,.008]],.019,.0012),m);
+ A(S,bod([[-r-.0125,y-.012],[-r-.0125,y-drop*.8],[-r-.0118,y-drop*.8],[-r-.0118,y-.012]],.009,0),K.dk);
+ if(ring){A(S,crossG(.0024,-.016,.02,y+.02,.002,.0006,10),C_.steel);A(S,loop(.0155,.0025,.0215,y+.012,-.012,26),C_.steel)}}
+/* ---- Grenade: round body of raised blocks, yellow band, gold lever ---- */
 B.grenade=M=>{const S=M.S;
- A(S,latheY([[0,-.052],[.03,-.05],[.045,-.03],[.05,0],[.046,.03],[.032,.05],[.02,.056],[0,.056]],24),MM.green);
- for(let i=0;i<3;i++)A(S,tor(.049-Math.abs(i-1)*.004,.0035,0,-.022+i*.022,0,Math.PI/2,0,28),MM.olive);
- for(let i=0;i<6;i++){const a=i/6*Math.PI*2;A(S,bx(.004,.09,.006,Math.cos(a)*.048,0,Math.sin(a)*.048).rotateY(0),MM.olive)}
- A(S,cyl(.017,.015,.052,.082,0,0,16),MM.dsteel);
- A(S,prof([[-.01,.074],[.008,.074],[.012,.083],[-.08,.04],[-.088,-.01],[-.08,-.012],[-.072,.03]],.016,0),MM.gold);
- const pin=new THREE.Group();S.add(pin);M.parts.pin=pin;A(pin,tor(.016,.0028,.024,.075,.0,0,Math.PI/2,20),MM.steel);
+ A(S,vt([[0,-.056],[.018,-.056],[.033,-.049],[.0425,-.032],[.0455,-.006],[.0425,.022],[.034,.042],[.022,.053],[0,.055]],0,0,28),C_.dgreen);
+ const rows=[[-.034,.0405,-.42,.9],[-.0125,.0452,-.1,1],[.0105,.0445,.18,1],[.031,.038,.55,.82]];for(const[y,r,tl,w]of rows)around(S,8,()=>sec(oct(.0265*w,.0185,.005),-.004,.004,.003).rotateX(-tl).translate(0,y,r),C_.green);
+ around(S,8,()=>sec(oct(.0265,.004,.001),-.0035,.0048,.001).rotateX(.1).translate(0,-.0125,.0452),C_.yellow);
+ fuse(S,.055,.046,.062,C_.gold);
  addHand(M,'grip',1,V(0,-.005,0))};
-/* ---- Smoke grenade: grey can with a teal band and vents ---- */
+/* ---- Smoke grenade: ribbed can, teal bands, vented cap ---- */
 B.smoke=M=>{const S=M.S;
- A(S,cyl(.033,.033,-.075,.075,0,0,22),MM.grey);
- for(const y of[-.075,.075])A(S,tor(.033,.004,0,y,0,Math.PI/2,0,24),MM.dsteel);
- A(S,cyl(.0335,.0335,-.02,.02,0,0,22),MM.teal);
- for(let i=0;i<6;i++){const a=i/6*Math.PI*2;A(S,cyl(.006,.006,.077,.081,Math.cos(a)*.02,Math.sin(a)*.02,8),MM.black)}
- A(S,cyl(.014,.012,.075,.1,0,0,14),MM.dsteel);
- A(S,prof([[-.006,.094],[.01,.094],[.012,.1],[-.044,.05],[-.044,-.06],[-.036,-.06],[-.036,.046]],.014),MM.teal);
- A(S,tor(.014,.0026,.02,.095,0,0,Math.PI/2,18),MM.steel);
+ A(S,vt([[0,-.078],[.028,-.078],[.034,-.074],[.034,-.066],[.0315,-.063],[.0315,-.036],[.0335,-.033],[.0335,.034],[.0315,.037],[.0315,.056],[.034,.059],[.034,.068],[.03,.074],[0,.076]],0,0,30),C_.grey);
+ for(const[a,b]of[[-.0285,-.0205],[.021,.029]])A(S,vp(.032,.0347,a,b,0,0,.0012,30),C_.teal);for(let i=0;i<2;i++)A(S,vp(.03,.0333,-.0535+i*.009,-.0485+i*.009,0,0,.001,28),K.gd);
+ wrapDec(S,'smoke',.0335,.0003,PI/2,.0165,H.MT.decW);wrapDec(S,'smoke',.0335,.0003,-PI/2,.0165,H.MT.decW);
+ around(S,6,()=>vc(.0048,.07,.0768,.0225,0,.001,10),K.dk);around(S,6,()=>vp(.0045,.0066,.0735,.0775,.0225,0,.0008,12),C_.teal);
+ fuse(S,.076,.034,.1,C_.teal);
  addHand(M,'knife',1,V(0,-.01,0))};
-/* ---- Flashbang: perforated white can with yellow bands ---- */
-B.flash=M=>{const S=M.S;
- A(S,cyl(.03,.03,-.07,.07,0,0,22),MM.white);
- for(const y of[-.048,.048])A(S,cyl(.0305,.0305,y-.008,y+.008,0,0,22),MM.yellow);
- for(let r=0;r<2;r++)for(let i=0;i<8;i++){const a=(i+r*.5)/8*Math.PI*2;A(S,cyl(.006,.006,-.006,.006,0,0,8).rotateZ(Math.PI/2).rotateY(-a).translate(Math.cos(a)*.0285,-.012+r*.024,Math.sin(a)*.0285),MM.black)}
- A(S,cyl(.013,.012,.07,.094,0,0,14),MM.dsteel);
- A(S,prof([[-.006,.088],[.01,.088],[.012,.094],[-.04,.05],[-.04,-.06],[-.033,-.06],[-.033,.046]],.014),MM.yellow);
- A(S,tor(.014,.0026,.02,.09,0,0,Math.PI/2,18),MM.steel);
+/* ---- Flashbang: hex end caps, white tube with real vents round a bright core, yellow bands ---- */
+B.flash=M=>{const S=M.S,hex=(r)=>Array.from({length:6},(_,i)=>[r*Math.cos(i*PI/3),r*Math.sin(i*PI/3),.004]);
+ A(S,vc(.029,-.06,.062,0,0,.001,28),C_.white);for(const y of[-.075,.053])A(S,plan(hex(.0375),.017,y,.003),K.gd);for(const y of[-.05,.043])A(S,vp(.028,.0315,y,y+.007,0,0,.0012,28),C_.yellow);
+ for(let r=0;r<2;r++)around(S,6,()=>{const g=crossG(.0092,.0268,.0296,-.0145+r*.0275,0,.0004,16);return g},K.dk,r*PI/6);for(let r=0;r<2;r++)around(S,6,()=>pipe(.0085,.0114,-.0315,-.0275,0,0,.0012,18).rotateY(-PI/2).translate(0,-.0145+r*.0275,0),C_.white,r*PI/6);
+ fuse(S,.07,.033,.1,C_.yellow);
  addHand(M,'knife',1,V(0,-.01,0))};
-/* ---- Satchel: 3-bar tactical charge pack with yellow caution band, blinking LED & glowing clicker ---- */
+/* ---- Satchel: three wrapped blocks under black straps, a control box with a lit screen and coiled wires; clicker in the left hand ---- */
 B.satchel=M=>{const S=M.S;
- A(S,rbx(.054,.125,.175,.0,.0,-.09,.012),MM.olive);M.ledAt=V(0,.088,-.09);
- A(S,bx(.058,.024,.178,0,-.022,-.09),MM.yellow);
- for(const z of[-.035,-.09,-.145])A(S,bx(.056,.128,.014,0,0,z),MM.black);
- A(S,rbx(.058,.032,.064,0,.068,-.09,.007),MM.black);
- for(const[a,b]of[[V(.01,.08,-.07),V(.02,.06,-.01)],[V(-.01,.08,-.07),V(-.015,.05,-.012)]])H.rod(S,a,b,.003,a.x>0?MM.red:MM.blue,6);
+ for(let i=0;i<3;i++)A(S,sec(oct(.056,.112,.01,-.004),.008+i*.0555,.0615+i*.0555,.006),C_.olive);for(let i=0;i<3;i++)A(S,sec(oct(.0575,.026,.004,-.024),.014+i*.0555,.0555+i*.0555,.002),C_.yellow);
+ both(sx=>{dec(S,'c4',sx,.029,-.024,.09,.015,H.MT.decD);dec(S,'haz',sx,.0282,.026,.09,.011,H.MT.decO)});
+ for(const u of[.0345,.146]){A(S,sec(oct(.063,.12,.012,-.004),u-.008,u+.008,.002),K.rb);A(S,sec(oct(.026,.008,.002,.058),u-.011,u+.011,.002),C_.steel)}
+ A(S,sec(oct(.05,.026,.006,.064),.052,.128,.004),K.gd);A(S,sec(oct(.034,.004,.001,.0775),.058,.09,.001),K.dk);A(S,sec(oct(.028,.0022,.0005,.0794),.061,.087,0),MM.glowG);for(let i=0;i<3;i++)A(S,vc(.0042,.074,.0805,-.012+i*.012,-.101,.001,12),i?C_.white:C_.red);
+ M.ledAt=V(0,.082,-.118);A(S,vc(.008,.075,.0795,0,-.118,.001,14),K.gm);
+ wire(S,[[.02,.066,-.06],[.032,.076,-.045],[.03,.066,-.02],[.02,.04,-.004]],.0028,C_.red);wire(S,[[-.02,.066,-.06],[-.031,.078,-.04],[-.03,.064,-.016],[-.016,.036,-.004]],.0028,C_.blue);wire(S,[[.018,.066,-.12],[.034,.074,-.14],[.03,.05,-.166],[.012,.03,-.176]],.0028,C_.yellow);
  addHand(M,'knife',1,V(0,0,.005));
- const det=new THREE.Group();M.root.add(det);M.parts.det=det;
- A(det,rbx(.042,.115,.034,0,0,0,.008),MM.black);A(det,rbx(.045,.02,.036,0,-.03,0,.004),MM.yellow);
- A(det,cyl(.014,.014,.055,.074,0,0,14),MM.glowR);A(det,cyl(.003,.003,.055,.15,.012,.0,6),MM.dsteel);
- const dl=H.hand('knife',-1);dl.position.set(0,-.01,.0);det.add(dl);M.hands.push(dl)};
-/* ---- Freeze Ray: white pistol-grip blaster with a frosty glowing coil and a coolant tank ---- */
-B.freeze=M=>{const S=M.S;
- A(S,rbx(.034,.12,.05,0,0,.0,.012),MM.white);
- A(S,rbx(.05,.075,.26,0,.085,-.09,.02),MM.white);
- A(S,rbx(.052,.02,.24,0,.05,-.09,.008),MM.blue);
- A(S,H.tube(.032,.036,.2,.36,.09,0,22).rotateY(0),MM.dsteel);
- for(let i=0;i<5;i++)A(S,tor(.036,.006,0,.09,-.24-i*.025,0,0,22),MM.glowC);
- A(S,H.lathe([[.036,.36],[.046,.37],[.05,.4],[.03,.41],[0,.41]],22,.09),MM.white);
- A(S,H.disc(.028,0,.09,.405,false,22),MM.glowC);
- A(S,H.tube(.026,.026,-.02,.16,.155,0,18),MM.ice);
- A(S,H.tube(.015,.015,-.01,.15,.155,0,14),MM.glowC);
- A(S,H.box(.03,.012,.03,0,.18,.0),MM.dsteel);A(S,H.box(.03,.012,.03,0,.18,.14),MM.dsteel);
- A(S,prof([[.01,.045],[.06,.045],[.06,.03],[.02,-.01],[.005,-.01]],.012),MM.white);
- A(S,rbx(.008,.026,.012,0,.03,-.045,.003),MM.dsteel);
+ const dl=H.hand('knife',-1);dl.position.set(0,-.01,0);const det=sidePart(M,'det',dl);
+ A(det,bod([[-.02,-.068,.008],[.017,-.068,.008],[.02,.02,.02],[.022,.058,.008],[-.022,.058,.008],[-.023,.0,.03]],.038,.009,{bs:2}),K.bk);both(sx=>A(det,bod(rr(-.013,.011,-.05,.03,.005),.003,.001,{x:sx*.019}),K.gr));A(det,bod(rr(-.024,.024,.036,.047,.003),.041,.003),C_.yellow);
+ A(det,vp(.0115,.0165,.055,.071,-.003,0,.002,20),K.gd);A(det,vt([[0,.055],[.0105,.055],[.0105,.07],[.0075,.075],[0,.076]],-.003,0,18),MM.glowR);A(det,vc(.0026,.055,.145,.0145,.01,.0005,10),K.gm);A(det,sph(.0052,.0145,.147,.01,12,8),C_.red);
+ };
+/* ---- Freeze Ray: white shells over a dark frame, blue accents, glass coolant tank, frosty coil rings and an open emitter ---- */
+B.freeze=M=>{const S=M.S,E=MM.glowC,cyl=H.cyl;
+ A(S,bod([[.03,.062],[.026,.02,.012],[.03,-.012,.012],[.027,-.066,.012],[-.031,-.07,.012],[-.035,-.02,.03],[-.03,.03,.02],[-.052,.046,.008],[-.046,.062]],.042,.012,{bs:3}),K.bk);both(sx=>{A(S,bod([[.017,.035],[-.02,.035,.006],[-.026,-.05,.006],[.019,-.05,.006]],.004,.0015,{x:sx*.0208}),K.gr);screw(S,sx,.022,-.055,-.004,.005)});A(S,bod(rr(-.036,.031,-.078,-.064,.004),.044,.004),C_.blue);
+ A(S,bod([[.024,.052],[.094,.052],[.098,.0,.016],[.026,-.002,.008]],.014,.003,{holes:[[[.031,.045],[.086,.045],[.089,.009,.012],[.032,.006,.006]]]}),K.gd);A(S,bod([[.036,.05],[.047,.05],[.046,.03,.008],[.052,.014,.003],[.046,.012,.003],[.037,.028,.008]],.009,.002),C_.steel);
+ /* frame and shells */
+ A(S,sec(oct(.05,.06,.01,.085),-.055,.25,.005),K.gd);
+ both(sx=>{A(S,bod([[-.066,.062,.01],[.06,.056],[.09,.066],[.2,.066,.01],[.218,.088,.008],[.2,.112,.01],[.06,.112],[.03,.12,.01],[-.05,.12,.014],[-.074,.09,.014]],.016,.005,{x:sx*.024,bs:2}),C_.white);
+  A(S,bod([[-.05,.07,.004],[.052,.066],[.082,.076],[.19,.076,.004],[.198,.083,.002],[.074,.0835],[.046,.0745],[-.05,.0785,.004]],.004,.0015,{x:sx*.0315}),C_.blue);A(S,bod([[.09,.089],[.19,.089],[.186,.0945],[.086,.0945]],.003,0,{x:sx*.0315}),E);
+  for(let i=0;i<4;i++)H.slot(S,sx,.0325,.1005,-.04+i*.019,.012,.018,.004);screw(S,sx,.032,.068,-.04+.0,.004)});
+ dec(S,'freeze',-1,.032,.1035,.13,.0125,H.MT.decD);dec(S,'freeze',1,.032,.1035,.13,.0125,H.MT.decD);A(S,bod([[-.075,.07],[-.1,.076,.008],[-.1,.106,.008],[-.07,.114]],.036,.006),C_.blue);
+ /* tank in two cradles with a frosty core */
+ A(S,cyl(.014,-.03,.15,.151,0,.003,18),E);A(S,cyl(.0255,-.028,.148,.151,0,.002,26),MM.ice);for(const[a,b]of[[-.046,-.026],[.146,.166]])A(S,turn([[0,a],[.021,a],[.0285,a+.005],[.0285,b-.004],[.026,b],[0,b]],.151,0,26),K.gm);for(const u of[.02,.1]){A(S,pipe(.0255,.0295,u-.005,u+.005,.151,0,.001,26),C_.white)}for(const u of[-.036,.156])A(S,bod(rr(u-.008,u+.008,.108,.13,.002),.03,.003),K.gd);
+ wire(S,[[0,.152,-.164],[0,.158,-.19],[0,.138,-.212],[0,.112,-.222]],.0055,C_.blue);
+ /* barrel: core, coils, then a flared emitter with three prongs */
+ A(S,cyl(.021,.24,.38,.09,0,.002,20),K.gm);for(let i=0;i<4;i++){A(S,pipe(.02,.034,.246+i*.027,.257+i*.027,.09,0,.003,28),C_.white);A(S,pipe(.02,.029,.2595+i*.027,.2705+i*.027,.09,0,.003,24),E)}
+ A(S,turn([[.026,.352],[.034,.352],[.045,.374],[.048,.394],[.046,.4],[.038,.4],[.032,.384],[.024,.38]],.09,0,30),C_.white);A(S,H.disc(.034,0,.09,.386,false,24),E);A(S,pipe(.0455,.0498,.384,.392,.09,0,.001,30),C_.blue);
+ for(let i=0;i<3;i++)A(S,bod([[.362,.04],[.396,.052],[.43,.044],[.436,.036],[.4,.038]],.012,.003).rotateZ(i*PI*2/3).translate(0,.09,0),K.gd);
  M.muz=V(0,.09,-.42);
  addHand(M,'grip',1,V(0,0,0),null,V(0,.035,-.045))};
-/* ---- Medkit (Legendary): white case with a red cross, gold trim and a carry handle ---- */
-B.medkit=M=>{const S=M.S;
- A(S,rbx(.18,.13,.065,-.11,-.02,0,.016),MM.white);
- A(S,rbx(.184,.016,.069,-.11,.03,0,.007),MM.gold);
- const f=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),MM.cross);f.position.set(-.11,-.035,.0465);const aft=M.after=[f];
- const b=f.clone();b.rotation.y=Math.PI;b.position.z=-.0465;aft.push(b);
- const c=f.clone();c.scale.setScalar(.6);c.rotation.y=-Math.PI/2;c.position.set(-.2035,-.02,0);aft.push(c);
- const t=f.clone();t.scale.setScalar(.6);t.rotation.x=-Math.PI/2;t.position.set(-.065,.0595,0);const t2=t.clone();t2.position.x=-.155;aft.push(t,t2);
- for(const x of[-.196,-.024])A(S,rbx(.012,.14,.072,x,-.02,0,.004),MM.gold);
- A(S,rbx(.14,.012,.074,-.11,.048,0,.004),MM.glowG); /* glowing medical status strip */
- A(S,cyl(.016,.016,-.06,.06,0,0,14),MM.black);
- H.rod(S,V(0,.06,0),V(-.025,.06,0),.01,MM.dsteel,8);H.rod(S,V(0,-.06,0),V(-.025,-.06,0),.01,MM.dsteel,8);
- const lid=new THREE.Group();S.add(lid);M.parts.lid=lid;
+/* ---- Medkit (Legendary): hard white case, gold corners, raised red cross, latches and a padded handle ---- */
+B.medkit=M=>{const S=M.S,X=-.112,Y=-.018,at=(pts,z0,z1,c,o)=>sec(pts,-z1,-z0,c,o); /* face pieces between two depths */
+ A(S,at(oct(.178,.134,.016,Y,X),-.034,-.003,.007,{bs:2}),C_.white);A(S,at(oct(.178,.134,.016,Y,X),.003,.034,.007,{bs:2}),C_.white);A(S,at(oct(.172,.128,.014,Y,X),-.004,.004,.001),MM.glowG);
+ both(f=>{const Z=(a,b)=>f>0?[a,b]:[-b,-a],c=.0165,w=.044,cr=[[X-c,Y-w,.003],[X+c,Y-w,.003],[X+c,Y-c],[X+w,Y-c,.003],[X+w,Y+c,.003],[X+c,Y+c],[X+c,Y+w,.003],[X-c,Y+w,.003],[X-c,Y+c],[X-w,Y+c,.003],[X-w,Y-c,.003],[X-c,Y-c]];
+  A(S,at(oct(.12,.112,.018,Y,X),...Z(.031,.0365),.002),K.gm);A(S,at(oct(.112,.104,.016,Y,X),...Z(.034,.038),.0015),C_.white);A(S,at(cr,...Z(.036,.0435),.002),C_.red);
+  for(const sx of[1,-1])for(const sy of[1,-1]){const x=X+sx*.0915,y=Y+sy*.0695;A(S,at([[x,y-sy*.012],[x,y-sy*.036],[x-sx*.013,y-sy*.032],[x-sx*.032,y-sy*.013],[x-sx*.036,y],[x-sx*.012,y]].map(p=>p),...Z(.012,.0372),.003),C_.gold)}});
+ for(const y of[.022,-.058]){A(S,at(rr(X-.0965,X-.084,y-.011,y+.011,.003),-.013,.013,.003),K.gm);A(S,at(rr(X-.0985,X-.092,y-.006,y+.006,.002),-.009,.009,.002),C_.gold)}
+ for(const sx of[1,-1])A(S,at(rr(X+sx*.045-.016,X+sx*.045+.016,Y+.062,Y+.0735,.003),-.014,.014,.003),C_.gold);
+ /* handle */
+ for(const y of[.058,-.058]){A(S,crossG(.0105,-.03,.004,y,0,.002,16),K.gm);A(S,sph(.0125,.002,y,0,16,12),K.gm)}A(S,vt([[0,-.056],[.012,-.056],[.0165,-.046],[.0155,0],[.0165,.046],[.012,.056],[0,.056]],0,0,20),C_.red);for(let i=0;i<5;i++)A(S,vp(.013,.0172,-.036+i*.018-.0035,-.036+i*.018+.0035,0,0,.0015,20),K.rb);
+ for(const y of[.058,-.058])A(S,at(rr(-.034,-.016,y-.012,y+.012,.003),-.016,.016,.003),K.gd);
  addHand(M,'knife',1,V(0,0,0))};
 
 /* build, paint for Low, and register beside the guns */
 const ITEMSET={};
 function build(w){const M=newItem(w.id);B[w.id](M);
- H.bake(M.S);if(M.after)for(const o of M.after)M.S.add(o);for(const k in M.parts)if(k==='brick'||k==='det')H.bake(M.parts[k]);
+ G.finish([M.S],M.S);for(const f of M.late)f();
  if(M.ledAt){const l=new THREE.Mesh(sph(.008,0,0,0,10,8),MM.glowR);l.position.copy(M.ledAt);M.root.add(l);M.led=l}
  /* sleeves: one per hand, from the wrist back to an elbow below the screen */
  M.hands.forEach((h,i)=>{const fa=H.forearm();M.root.add(fa);M.arms.push({hand:h,fa,el:i===0?(M.elR||[.1,-.24,.12]):(M.elL||[-.1,-.24,.12])})});
@@ -235,14 +250,11 @@ try{const lo=SETTINGS.gfx==='low';G.low=!lo;G.setLow(lo)}catch(e){}
 
 /* ================= first-person poses and animation ================= */
 /* hip pose per item: position in the view [x,y,z] and turn [pitch,yaw,roll] */
-const POSE={fists:[0,-.13,-.5,0,0,0],knife:[.18,-.11,-.43,-.7,.34,-.22],chainsaw:[.25,-.3,-.6,-.05,.15,.05],katana:[.17,-.2,-.42,-.75,.25,-.55],
- scythe:[.2,-.36,-.55,-.18,.42,-.12],trowel:[.15,-.17,-.4,-.95,.2,-.3],grenade:[.16,-.17,-.38,.15,-.2,-.1],smoke:[.16,-.17,-.38,.12,-.2,-.1],
- flash:[.16,-.17,-.38,.12,-.2,-.1],satchel:[.17,-.17,-.38,.1,-.25,0],freeze:[.15,-.15,-.42,0,.04,0],medkit:[.2,-.16,-.48,.18,-.5,.1]};
-/* fists: knuckles forward, back of the hand up (the grip bar runs across, thumb inward) */
-const FQR=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0,.74,-.67),V(-1,0,0),V(0,.67,.74)));
-const FQL=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0,-.74,.67),V(1,0,0),V(0,.67,.74)));
+const POSE={fists:[0,-.13,-.5,0,0,0],knife:[.18,-.11,-.43,-.7,.34,-.22],chainsaw:[.24,-.25,-.56,.08,.34,.04],katana:[.17,-.2,-.42,-.75,.25,-.55],
+ scythe:[.2,-.36,-.55,-.18,.42,-.12],trowel:[.15,-.17,-.4,-.95,.2,-.3],grenade:[.15,-.13,-.36,.2,-.55,-.12],smoke:[.15,-.135,-.36,.16,-.5,-.14],
+ flash:[.15,-.135,-.36,.16,-.5,-.14],satchel:[.17,-.13,-.37,.16,.5,-.05],freeze:[.15,-.15,-.42,0,.04,0],medkit:[.2,-.16,-.48,.18,-.5,.1]};
 const tE=new THREE.Euler();
-const FR=[.35,.25,.1,-.35,-.25,0];
+const FR=[.5,.28,.3,-.5,-.28,-.15];
 const AN={t:9,kind:'',dur:.3,side:0,draw:9,drawD:.5,id:null,hold:0,ld:0,shake:0,rev:0};
 function startAnim(kind,dur,side){AN.t=0;AN.kind=kind;AN.dur=dur;if(side!==undefined)AN.side=side}
 const tmpV=V(0,0,0),wv=V(0,0,0),ev=V(0,0,0),UP=V(0,1,0),m4=new THREE.Matrix4();
@@ -317,7 +329,7 @@ function animate(dt,w){const M=ITEMSET[w.id];if(!M)return;const r=M.root,p=POSE[
  if(M.parts.brick){const b=M.parts.brick,cd=S.buildCd>0?1:0;b.position.set(-.33,-.06-.25*ss(Math.min(1,S.buildCd*1.5))*cd,-.06);b.rotation.set(.3,.5,-.25);b.visible=true}
  if(M.parts.det){const d=M.parts.det,pr=kind==='det'?bump(k,0,1):0;d.position.set(-.32,-.02-.02*pr,.02);d.rotation.set(.5,.3,-.2+.15*pr)}
  if(M.led)M.led.visible=((performance.now()/250|0)%2===0);
- if(M.chainMat){CHAIN_T.offset.y-=dt*(AN.rev>0?14:on&&kind==='saw'?8:.4)}
+ if(M.teeth){M.run=((M.run||0)+dt*(AN.rev>0?2.6:on&&kind==='saw'?1.7:.06))%.035;M.teeth[0].position.z=-M.run;M.teeth[1].position.z=M.run-.035}
  /* sleeves */
  r.updateMatrixWorld(true);m4.copy(r.matrix).invert();
  for(const arm of M.arms){const e=arm.el;arm.hand.userData.wrist.getWorldPosition(wv);G.space.worldToLocal(ev.copy(wv));ev.x+=e[0];ev.y+=e[1];ev.z+=e[2];ev.applyMatrix4(m4);

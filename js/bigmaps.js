@@ -96,29 +96,9 @@ function tower(x,z,c){
   for(const o of[-.55,0,.55])deco(BOXG,TRIM,x+o,6.5,z+b*1.57,.04,.8,.03,false)}
  for(const a of[-1,1]){deco(BOXG,TRIM,x+a*1.52,6.5,z,.07,.94,2.38,false);deco(BOXG,GLASSC,x+a*1.55,6.5,z,.04,.78,2.2,false);
   for(const o of[-.55,0,.55])deco(BOXG,TRIM,x+a*1.57,6.5,z+o,.03,.8,.04,false)}}
-/* parked tactical SUV / patrol car: solid climbable lower hull & cabin, wheels with steel rims, tinted glass, grille, lights & roof rack */
-function parkedCar(x,z,rotZ,c=0x2f6b8a){
- const alongZ=!!rotZ,pt=(l,w)=>alongZ?[x+w,z+l]:[x+l,z+w],sz=(l,w)=>alongZ?[w,l]:[l,w];
- const box=(l,w,y0,dl,h,dw,col,solid=false)=>{const[px,pz]=pt(l,w),[sx,sz2]=sz(dl,dw);
-  const m=solid?solidBox(px,y0,pz,sx,h,sz2,col):deco(BOXG,col,px,y0+h/2,pz,sx,h,sz2,false);return kd(m,STEEL)};
- /* main body & upper cabin (solid boxes so players get cover & can vault onto hood/roof) */
- box(0,0,.36,4.2,.68,1.92,c,true);
- box(-.22,0,1.04,2.2,.64,1.76,c,true);
- /* dark bumpers, fender trim & door seam lines */
- box(2.12,0,.44,.16,.28,1.96,0x25282c);box(-2.12,0,.44,.16,.28,1.96,0x25282c);
- for(const s of[-1,1])box(0,s*.96,.38,2.5,.12,.06,0x25282c);
- /* tinted windshield, rear glass & side windows */
- box(.89,0,1.08,.06,.52,1.56,0x263544);box(-1.33,0,1.08,.06,.5,1.52,0x263544);
- for(const s of[-1,1])box(-.22,s*.89,1.1,1.9,.46,.04,0x263544);
- /* front grille, warm headlights & crimson taillights */
- box(2.13,0,.64,.06,.26,1.1,0x1d2024);
- for(const s of[-1,1]){box(2.14,s*.72,.72,.05,.18,.34,0xfff3c4);box(-2.14,s*.74,.74,.05,.18,.32,0xd93025)}
- /* roof rack rails */
- for(const s of[-1,1])box(-.22,s*.7,1.72,1.9,.07,.07,0x2b2f34);
- /* 4 rubber tires with steel rims */
- for(const fl of[-1.32,1.32])for(const s of[-1,1]){const[wx,wz]=pt(fl,s*.92);
-  const t=kd(deco(CYL,0x16181a,wx,.36,wz,.36,.24,.36,false),STEEL);t.rotation[alongZ?'z':'x']=Math.PI/2;
-  const[rx,rz]=pt(fl,s*1.04);const r=kd(deco(CYL,0x9aa2aa,rx,.36,rz,.21,.05,.21,false),STEEL);r.rotation[alongZ?'z':'x']=Math.PI/2}}
+/* parked patrol car: two solid boxes (hull and cabin, so players can vault onto the bonnet and roof); the car you see is built in props.js */
+function parkedCar(x,z,rotZ,c=0x2f6b8a){const sz=(l,w)=>rotZ?[w,l]:[l,w],[a,d]=sz(4.2,1.92),[e,f]=sz(2.2,1.76);
+ const s=[solidBox(x,.36,z,a,.68,d,c),rotZ?solidBox(x,1.04,z-.22,e,.64,f,c):solidBox(x-.22,1.04,z,e,.64,f,c)];placeCar(x,z,rotZ,c,s)}
 /* sandbag wall: a solid row with bags drawn on top */
 function sandbags(x,z,len,alongZ,c=0xa89a78){solidBox(x,0,z,alongZ?1:len,1.05,alongZ?len:1,c);const n=Math.max(2,Math.round(len/.7));
  for(let i=0;i<n;i++){const t=(i+.5)/n-.5,ox=alongZ?0:t*len,oz=alongZ?t*len:0;deco(SPH,c,x+ox,1.08,z+oz,alongZ?.42:.38,.14,alongZ?.38:.42,false)}}
