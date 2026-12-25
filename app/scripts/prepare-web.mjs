@@ -1,7 +1,7 @@
 /* Sarhad Siege · packs the whole game into a folder for the apps (Android .apk, Windows .exe, Linux .deb).
    Usage: node app/scripts/prepare-web.mjs <out folder> <platform: android|windows|linux> [version]
    - takes the game files from the repository root (the same files the website uses)
-   - puts three.js and the fonts inside the app, so the game loads nothing from any website
+   - puts three.js inside the app (the fonts are already part of the game, in fonts/), so the game loads nothing from any website
    - turns off the website's service worker (the app already has every file)
    - adds js/appinfo.js (platform + version) and, on Android, js/appupdate.js (the "Update available" popup)
    - runs build.mjs (the scrambled, site-locked build). Inside the apps the game runs at https://localhost
@@ -39,15 +39,6 @@ html = html.replace(THREE_CDN, '<script src="js/vendor/three.min.js"></script>')
 const require = createRequire(path.join(APP, 'package.json'));
 fs.copyFileSync(require.resolve('three/build/three.min.js'), path.join(SRC, 'js/vendor/three.min.js'));
 
-// fonts inside the app
-const FONT_IMPORT = /@import url\('https:\/\/fonts\.googleapis\.com[^']*'\);?/;
-const styleFile = path.join(SRC, 'css/style.css');
-const style = fs.readFileSync(styleFile, 'utf8');
-if (!FONT_IMPORT.test(style)) throw new Error('font @import not found in css/style.css; update app/scripts/prepare-web.mjs');
-fs.writeFileSync(styleFile, style.replace(FONT_IMPORT, ''));
-fs.cpSync(path.join(APP, 'fonts'), path.join(SRC, 'fonts'), { recursive: true });
-fs.renameSync(path.join(SRC, 'fonts/fonts.css'), path.join(SRC, 'css/fonts.css'));
-html = html.replace('<link rel="stylesheet" href="css/style.css">', '<link rel="stylesheet" href="css/fonts.css">\n<link rel="stylesheet" href="css/style.css">');
 html = html.replace(/<link rel="manifest"[^>]*>\n?/, '');
 
 // app info + update popup (game scripts must be plain <script src> tags before main.js, see build.mjs)

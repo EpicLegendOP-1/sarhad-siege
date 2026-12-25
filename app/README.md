@@ -5,7 +5,7 @@ leaderboard, Duels) and to GitHub to check for a new version. Inside the phone t
 which the host lock in `build.mjs` allows.
 
 - `scripts/prepare-web.mjs` packs the game (also used by `desktop/` for Windows and Linux): runs the protected build,
-  puts three.js and the fonts (`fonts/`) inside, removes the service worker, adds `js/appinfo.js`.
+  puts three.js inside, removes the service worker, adds `js/appinfo.js`.
 - `scripts/appupdate.js` is the "Update available" popup: it compares the app version with the newest GitHub Release
   and offers the new `SarhadSiege.apk`.
 

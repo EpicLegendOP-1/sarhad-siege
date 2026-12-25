@@ -26,9 +26,9 @@
  const BACK=new Set(['aBack','lbBack','sBack','adBack','dBack','ctlBack','oMenu','pQuit','bOut','dCancel','invNo','edCancel']);
  const GO=new Set(['bPlay','pRes','oNext','dFind','invYes','dpReady']);
  const isMenu=()=>MODE.cur!=='play';
- document.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||!isMenu())return;const b=e.target.closest&&e.target.closest('.btn,#lbTabs button,.onl,select,label.chk');if(!b||b.disabled||(e.relatedTarget&&b.contains(e.relatedTarget)))return;const t=now();if(t-lastHover<45)return;lastHover=t;play('hover')},true);
+ document.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||!isMenu())return;const b=e.target.closest&&e.target.closest('button,label.chk');if(!b||b.disabled||(e.relatedTarget&&b.contains(e.relatedTarget)))return;const t=now();if(t-lastHover<45)return;lastHover=t;play('hover')},true);
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,a.btn');if(!b||b.disabled)return;if(!AC){try{initAudio()}catch(_){}}
-  if(b.closest('#lbTabs'))return play('tab');if(b.closest('#tc'))return;play(BACK.has(b.id)||/^(back|cancel)$/i.test(b.textContent.trim())?'back':GO.has(b.id)?'go':'click')},true);
+  if(b.closest('.tabs,.seg,.dmodes'))return play('tab');if(b.closest('#tc'))return;play(BACK.has(b.id)||/^(back|cancel)$/i.test(b.textContent.trim())?'back':GO.has(b.id)?'go':'click')},true);
  document.addEventListener('change',e=>{const t=e.target;if(t.matches('label.chk input'))play('toggle',t.checked);else if(t.tagName==='SELECT')play('tab')},true);
  // slider fill + soft ticks
  function fill(r){const p=(r.value-r.min)/(r.max-r.min)*100;r.style.setProperty('--p',p+'%')}
@@ -37,17 +37,12 @@
 
  // ---------- screen entrances ----------
  let cur='';const QUIET=new Set(['intro','load','hud']);
- const _show=show;show=function(id){_show(id);const el=$(id);const col=el&&el.querySelector(':scope>.col');
-  if(col){let i=0;for(const c of col.children)c.style.setProperty('--i',Math.min(i++,14))}
-  if(id==='set'||id==='ctl')requestAnimationFrame(fillAll);
+ const _show=show;show=function(id){_show(id);const el=$(id);if(id==='set'||id==='ctl'){syncSegs();requestAnimationFrame(fillAll)}
   if(id!==cur&&!QUIET.has(id)&&cur&&!QUIET.has(cur))play('whoosh');cur=id};
- $('bPlay').classList.add('idle');
 
  // cash counters: bump, and a register sound when money is spent
- const cashN=el=>{const m=/\$(\d+)/.exec(el.textContent);return m?+m[1]:null};
+ const cashN=el=>{const m=/\$(\d+)/.exec(el.textContent.replace(/,/g,''));return m?+m[1]:null};
  for(const id of['aCash','mCash']){const el=$(id);let prev=null;new MutationObserver(()=>{const v=cashN(el);if(v!==null&&prev!==null&&v!==prev){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');if(v<prev&&id==='aCash')play('buy')}prev=v}).observe(el,{childList:true,characterData:true,subtree:true})}
- // map name on the menu slides in each time it changes
- {const m=$('mapName');new MutationObserver(()=>{m.classList.remove('swap');void m.offsetWidth;m.classList.add('swap')}).observe(m,{childList:true})}
 
  // ---------- HUD ----------
  const re=(el,c)=>{el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
@@ -61,6 +56,9 @@
   $('hAm').classList.toggle('low',cap>2&&a.mag<=Math.max(1,Math.ceil(cap*.25)));
   if(w.id!==lastW){lastW=w.id;re($('hWep'),'swap');lastMag=null}
   if(lastMag!==null&&a.mag<lastMag)re($('hAmmo'),'tick');lastMag=a.mag};
+ // the four things you carry, above the ammo: rebuilt only when the loadout changes, lit up when you swap
+ let sSig='';setInterval(()=>{if(MODE.cur!=='play'||SETTINGS.touch||!window.GUNUI)return;const keys=['pri','sec','mel','utl'],sig=keys.map(k=>loadout[k]).join()+P.cur+keys.map(k=>BINDS[k]).join();if(sig===sSig)return;sSig=sig;
+  $('hSlots').innerHTML=keys.map(k=>W(loadout[k])?'<span'+(P.cur===k?' class="on"':'')+'><img alt="" src="'+GUNUI.icon(loadout[k])+'"><b>'+(BINDS[k]?esc(keyName(BINDS[k])):'')+'</b></span>':'').join('')},100);
  const _msg=bigMsg;bigMsg=function(t,s){_msg(t,s);re($('msg'),'pop')};
  const _hm=hitmark;hitmark=function(h,k){_hm(h,k);re($('hm'),'pop')};
  let lastWave='';const _top=hudTop;hudTop=function(){_top();const w=$('hWave').textContent.split(' · ')[0];if(w!==lastWave){if(lastWave)re($('hWave'),'pulse');lastWave=w}};

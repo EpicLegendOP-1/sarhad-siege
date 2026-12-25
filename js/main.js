@@ -33,13 +33,23 @@ async function boot(){
  await AUTH.init();setLoad(.75,AUTH.online?'Database connected':'Ready');
  await AUTH.restore();setLoad(1,'Ready');initDone=true;setTimeout(maybeFinishIntro,250);
 }
-$('intro').addEventListener('click',()=>{initAudio();introSkip=true;$('studio').classList.remove('on');$('logo').classList.add('show','open');$('iload').classList.add('show');maybeFinishIntro()});
-setTimeout(()=>$('studio').classList.add('on'),150);
-setTimeout(()=>{if(introSkip)return;$('studio').classList.remove('on')},1500);
-setTimeout(()=>{if(introSkip)return;$('logo').classList.add('show');$('iload').classList.add('show')},2000);
-setTimeout(()=>{if(introSkip)return;$('logo').classList.add('open');$('intro').classList.add('shake');SFX.intro()},2800);
-setTimeout(()=>$('logo').classList.add('glint'),3700);
-setTimeout(()=>{animDone=true;maybeFinishIntro()},5200);
+/* Each step waits for the one before it, so a slow start delays the intro but can't cut it off half way */
+const introWait=ms=>new Promise(r=>setTimeout(r,ms));
+function introPair(){ /* where the two S stand while they are the short "SS" logo */
+ const L=$('logo'),mid=L.offsetWidth/2,w=L.querySelector('.s').offsetWidth*1.5;
+ L.querySelectorAll('.s').forEach((s,i)=>s.style.setProperty('--dx',Math.round(mid+(i?.5:-.5)*w-(s.offsetLeft-L.offsetLeft+s.offsetWidth/2))+'px'));
+}
+async function introPlay(){
+ const L=$('logo');await introWait(150);
+ await Promise.race([document.fonts?document.fonts.load('80px Lalezar').catch(()=>{}):0,introWait(1500)]);
+ if(introSkip)return;$('studio').classList.add('on');await introWait(1350);
+ if(introSkip)return;$('studio').classList.remove('on');await introWait(500);
+ if(introSkip)return;L.classList.add('now');introPair();void L.offsetWidth;L.classList.remove('now');L.classList.add('show');$('iload').classList.add('show');await introWait(800);
+ if(introSkip)return;L.classList.add('open');$('intro').classList.add('shake');SFX.intro();await introWait(2000);
+ animDone=true;maybeFinishIntro();
+}
+$('intro').addEventListener('click',()=>{initAudio();if(introSkip)return;$('studio').classList.remove('on');$('logo').classList.add('now','show','open');$('iload').classList.add('show');introSkip=true;maybeFinishIntro()});
+introPlay();
 boot();loop();
 /* installable app: register the service worker (only on the real website, not inside other pages) */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window)navigator.serviceWorker.register('/sw.js').catch(()=>{});

@@ -191,7 +191,7 @@ const canWear=S=>!!S&&(!S.owner||(AUTH.kind==='online'&&String(AUTH.name||'').to
 const SK={list:LIST,by:BY,mat:skinMat,atlas,dress,canWear,
  mine(){const s=AUTH.save&&AUTH.save.skin;if(canWear(BY[s]))return s;try{const l=localStorage.getItem('ss_skin');if(canWear(BY[l]))return l}catch(e){}return 'recruit'},
  set(id){if(!canWear(BY[id]))return;try{localStorage.setItem('ss_skin',id)}catch(e){}if(AUTH.save&&AUTH.key){AUTH.save.skin=id;AUTH.persist()}}};
-window.SKINS=SK;
+window.SKINS=SK;SK.face=id=>{const S=BY[id]||BY.recruit;return S._img||(S._img=flat(S))};
 /* the rival in a duel wears the skin they picked */
 const _mk=DUEL.makeRival.bind(DUEL);
 DUEL.makeRival=function(p){const e=_mk(p),o=p||this.opp;try{const id=o&&o.skin,S=BY[id];
@@ -224,13 +224,18 @@ function flat(S){/* a front view drawing for the cards */const a=atlas(S),c=docu
 function makePreview(){const g=new THREE.Group(),fake={g,body:new THREE.Group(),legs:[],arms:[],preview:1};g.add(fake.body);
  for(const x of[-.15,.15]){const p=new THREE.Group();p.position.set(x,.85,0);fake.body.add(p);fake.legs.push(p)}
  for(const x of[-.42,.42]){const p=new THREE.Group();p.position.set(x,1.55,0);fake.body.add(p);fake.arms.push(p)}
- fake.arms[0].rotation.z=-.08;fake.arms[1].rotation.z=.08;return fake}
+ fake.arms[0].rotation.z=-.08;fake.arms[1].rotation.z=.08;
+ /* round stand under the fighter, lobby only */
+ fake.pad=new THREE.Group();for(const[r,h,y,c]of[[.86,.1,-.06,0xffc21f],[.78,.12,-.045,0xef3e2e]]){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,40),new THREE.MeshLambertMaterial({color:c}));m.position.y=y;fake.pad.add(m)}g.add(fake.pad);return fake}
 /* the preview rides along with the menu camera, standing to the right of the list */
-function placePreview(){if(!prev)return;const narrow=innerWidth<760,wide=camera.aspect;
+function placePreview(){if(!prev)return;if(inLobby()){prev.g.position.set(.12,-.5,-2.6);prev.g.scale.setScalar(.56);return}const narrow=innerWidth<760,wide=camera.aspect;
  prev.g.position.set(narrow?0:Math.min(1.05,.42*wide),narrow?.02:-.66,-2.6);prev.g.scale.setScalar(narrow?.4:.64)}
+/* main menu: your fighter stands in the middle of the lobby (not on upright phones, where the buttons need the room) */
+const inLobby=()=>MODE.cur==='menu'&&$('menu').classList.contains('on')&&!document.body.classList.contains('vnarrow');
+{const _sh=show;show=function(id){_sh(id);if(id==='menu'&&inLobby()){if(!prev)prev=makePreview();if(prev.g.parent!==camera)camera.add(prev.g);showPrev(SK.mine());placePreview()}}}
 function openSkins(){initAudio&&initAudio();sel=SK.mine();render();MODE.cur='skins';show('skins');
  if(!prev){prev=makePreview();}camera.add(prev.g);showPrev(sel)}
-function showPrev(id){if(!prev)return;if(prevSkin!==id){prevSkin=id;dress(prev,id)}}
+function showPrev(id){if(!prev)return;if(prevSkin!==id){prevSkin=id;dress(prev,id);for(const m of prev.pad.children)m.visible=true}}
 function render(){const mine=SK.mine();
  $('skList').innerHTML=LIST.map(S=>'<button class="skc'+(S.id===sel?' sel':'')+(S.id===mine?' on':'')+(S.owner?' excl':'')+(canWear(S)?'':' locked')+'" data-s="'+S.id+'"><img alt="" src="'+(S._img||(S._img=flat(S)))+'"><b>'+esc(S.name)+'</b><small>'+esc(S.info)+'</small>'+(S.id===mine?'<i>Wearing</i>':S.owner?'<i class="ex">'+(canWear(S)?'Yours only':'Locked')+'</i>':'')+'</button>').join('');
  const S=BY[sel],ok=canWear(S);$('skName').textContent=S.name;$('skInfo').textContent=S.owner?S.info+' · only '+S.owner+' can wear it':S.info;
@@ -241,6 +246,6 @@ $('skWear').onclick=()=>{SK.set(sel);SFX.click();render()};
 $('skBack').onclick=()=>{SFX.click();closeSkins()};
 $('bSkin').onclick=()=>{SFX.click();openSkins()};
 /* spin the preview and keep it in front of the menu camera */
-let spin=0;(function tick(){requestAnimationFrame(tick);if(!prev||!prev.g.parent)return;if(MODE.cur!=='skins'){camera.remove(prev.g);return}
- spin+=.012;placePreview();prev.g.rotation.set(.12,spin,0);const sw=Math.sin(spin*3)*.25;prev.legs[0].rotation.x=sw;prev.legs[1].rotation.x=-sw;prev.arms[0].rotation.x=-sw*.8;prev.arms[1].rotation.x=sw*.8})();
+let spin=0;(function tick(){requestAnimationFrame(tick);if(!prev||!prev.g.parent)return;const lob=inLobby();if(MODE.cur!=='skins'&&!lob){camera.remove(prev.g);return}
+ spin+=.012;placePreview();prev.pad.visible=lob;prev.g.rotation.set(.12,lob?.1+Math.sin(spin*.7)*.3:spin,0);if(lob){const b=Math.sin(spin*2)*.05;prev.legs[0].rotation.x=prev.legs[1].rotation.x=0;prev.arms[0].rotation.x=b;prev.arms[1].rotation.x=-b;return}const sw=Math.sin(spin*3)*.25;prev.legs[0].rotation.x=sw;prev.legs[1].rotation.x=-sw;prev.arms[0].rotation.x=-sw*.8;prev.arms[1].rotation.x=sw*.8})();
 })();

@@ -620,7 +620,7 @@ const DUEL={
  renderLoadout(){
   const s=AUTH.save||{owned:['ar','pistol','fists','grenade'],cash:0},U=window.GUNUI,ico=id=>U?U.icon(id):'';
   const slot=this.pickSlot||'pri',pk=this.picked||{};
-  $('dpCash').textContent='Cash $'+(s.cash||0);
+  $('dpCash').textContent=money(s.cash);
   for(const k of PICK_SLOTS){const b=$('dpSlot_'+k),im=$('dpImg_'+k);if(!b)continue;b.classList.toggle('on',slot===k);b.classList.toggle('got',!!pk[k]);
    if(pk[k]){im.src=ico(loadout[k]);im.hidden=false}else im.hidden=true}
 
@@ -634,7 +634,7 @@ const DUEL={
   }).join('');
   html+=locked.map(w=>{
    const can=(s.cash||0)>=w.price;
-   return '<button type="button" class="dptile lk'+(can?' can':'')+'" data-buy="'+w.id+'"><span class="dplk">'+lkSvg+'$'+w.price+'</span><img alt="" src="'+ico(w.id)+'"><span class="dpnm">'+esc(w.name)+'</span></button>';
+   return '<button type="button" class="dptile lk'+(can?' can':'')+'" data-buy="'+w.id+'"><span class="dplk">'+lkSvg+money(w.price)+'</span><img alt="" src="'+ico(w.id)+'"><span class="dpnm">'+esc(w.name)+'</span></button>';
   }).join('');
   $('dpGrid').innerHTML=html;
 
@@ -788,7 +788,7 @@ const DUEL={
    msg=why==='left'?o+' left the duel. You win '+sc+'.':(won?'You beat '+o+' '+sc+'.':o+' won '+this.their+' to '+this.my+'.')+' Duel results show on the Duels tab of the leaderboard.';
    res='<div class="dres">'+chip(AUTH.name,MY_DEV(),'me')+'<b>'+this.my+'</b><span>-</span><b>'+this.their+'</b>'+chip(o,this.opp?this.opp.dev:'pc','op')+'</div>';
   }
-  this.later(()=>{this.teardown();endScreen(won?'Victory':'Defeat',msg,'Duel again',false);$('oDuel').innerHTML=res;$('oDuel').hidden=false;$('over').classList.toggle('dwin',won);$('over').classList.toggle('dlose',!won);DUEL.lastEnded=true},why==='left'?200:400);
+  this.later(()=>{this.teardown();endScreen(won?'Victory':'Defeat',msg,'Duel again',false);$('oDuel').innerHTML=res;$('oDuel').hidden=false;$('oStats').hidden=true;$('over').classList.remove('won','lost');$('over').classList.toggle('dwin',won);$('over').classList.toggle('dlose',!won);DUEL.lastEnded=true},why==='left'?200:400);
  },
  /* 2v2 / 3v3 / 1v1v1: once I am out, the camera follows a teammate who is still alive (or anyone still alive) until the round ends */
  spectate(dt){const alive=this.players.filter(p=>p.uid!==AUTH.uid&&p.alive&&!p.left&&p.rival&&p.rival.g.visible);if(!alive.length)return;
@@ -845,7 +845,7 @@ const DUEL={
   const e=makeEnemy('rival',0,0);e.remote=true;e.ally=ally;e.uid=o?o.uid:'';e.team=p?p.team:1;e._p=p||null;
   e.hp=e.max=150;e.T=Object.assign({},ETYPE.rival,{name:o?o.name:'Rival'});
   e.gun=gunIn(e.arms[1],.7);e.arms[1].rotation.x=-1.45;e.arms[0].rotation.x=-1.2;e.arms[0].rotation.z=-.45;
-  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='600 32px Inter,sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.8)';
+  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='600 32px Rubik,sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.8)';
   const label=(ally?'[ALLY] ':'')+(o?o.name:'Rival');
   x.strokeText(label,128,44);x.fillStyle=ally?'#58d4ff':(p&&this.mCfg().ffa&&this.sideClass(p)==='p3'?'#d8a6ff':'#ffd27a');x.fillText(label,128,44);
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));tag.scale.set(1.7,.42,1);tag.position.y=2.45;tag.renderOrder=5;e.g.add(tag);
@@ -1045,7 +1045,7 @@ AI.rival=(e,dt)=>DUEL.updRival(e,dt);
 /* buyAmmo is allowed in duels so players can refill gun ammo and utility charges */
 {const _ds=droneStrike;droneStrike=function(){if(MATCH.mode==='duel'){feed('Drone Strike is off in duels');return}_ds()}}
 {const _us=updateStrike;updateStrike=function(dt){_us(dt);if(MATCH.mode==='duel'){$('hStrike').style.display='none';$('tStrike').style.display='none'}}}
-{const _rp=renderPauseInfo;renderPauseInfo=function(){$('pAmmo').hidden=false;if(MATCH.mode!=='duel')return _rp();const lbl=DUEL.isMulti()?DUEL.mCfg().label:'Duel vs '+(DUEL.opp?DUEL.opp.name:'Rival');$('pInfo').textContent=lbl+' · '+DUEL.my+' - '+DUEL.their+' · Cash $'+cashAvail()+' · match continues while paused';$('pAmmo').textContent='Buy ammo & utility · $'+AMMO_REFILL;$('pAmmo').disabled=cashAvail()<AMMO_REFILL}}
+{const _rp=renderPauseInfo;renderPauseInfo=function(){$('pAmmo').hidden=false;if(MATCH.mode!=='duel')return _rp();const lbl=DUEL.isMulti()?DUEL.mCfg().label:'Duel vs '+(DUEL.opp?DUEL.opp.name:'Rival');$('pInfo').textContent=lbl+', '+DUEL.my+' to '+DUEL.their+'. The match goes on while this is open.';$('pAmmo').textContent='Buy ammo and utility for '+money(AMMO_REFILL);$('pAmmo').disabled=cashAvail()<AMMO_REFILL}}
 {const _q=MATCH.quit.bind(MATCH);MATCH.quit=function(){if(this.mode==='duel'||DUEL.active){DUEL.quit();return}_q()}}
 /* keep me in place (and hold fire) during the countdown and while I am down */
 {const _upd=updatePlayer;updatePlayer=function(dt){if(DUEL.active&&(DUEL.state!=='fight'||DUEL.dead)){mouseL=false;TOUCH.fire=false}_upd(dt);const L=DUEL.lockAt;if(DUEL.active&&L){P.pos.x=L[0];P.pos.z=L[1];P.vel.set(0,0,0);rig.position.x=L[0];rig.position.z=L[1]}
@@ -1107,7 +1107,7 @@ const ONLINE={ch:null,uid:null,st:'',list:[],inv:null,invT:null,out:null,
   L.sort((a,b)=>(a.uid===this.uid?-1:b.uid===this.uid?1:a.name.localeCompare(b.name)));this.list=L;this.render()},
  label:{menu:'In the menus',play:'Playing waves',duel:'In a duel',search:'Looking for a duel'},
  render(){
-  const n=this.list.length,el=$('mOnline');el.hidden=!n;el.textContent=n===1?'Only you are online right now':n+' players online · see who and challenge them';
+  const n=this.list.length,el=$('mOnline');el.hidden=!n;el.textContent=n===1?'1 online':n+' online';
   $('dOnTag').textContent='Online now ('+n+')';
   const hostingMulti=!!(DUEL.mode==='code'&&DUEL.room&&DUEL.me&&DUEL.me.host&&DUEL.isMulti()&&!DUEL.active&&!DUEL.voting);
   const busy=hostingMulti?false:!!(DUEL.lobby||DUEL.room||DUEL.active);
