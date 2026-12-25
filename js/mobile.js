@@ -41,6 +41,7 @@ function touchText(s){if(!s||!isTouchUI())return s;
  const click=id=>{const el=$(id);if(el&&!el.hidden&&!el.disabled){el.click();return true}return false};
  window.__onAndroidBack=function(){
   try{
+   if(CHAT.open){CHAT.close();return true}
    if(!pop.hidden){pop.hidden=true;return true}
    if(document.body.classList.contains('hudedit')){click('edCancel');return true}
    if(!$('inv').hidden){click('invNo');return true}

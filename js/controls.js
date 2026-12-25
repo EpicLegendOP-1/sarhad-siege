@@ -1,5 +1,5 @@
 /* Sarhad Siege · Controls screen (change keys) and HUD layout editor (move and resize the HUD and touch buttons). */
-const BIND_LABELS=[['fwd','Move forward'],['back','Move back'],['left','Move left'],['right','Move right'],['jump','Jump'],['crouch','Slide / crouch'],['sprint','Sprint (hold)'],['sprintToggle','Sprint on/off'],['reload','Reload'],['inspect','Inspect weapon'],['pri','Primary weapon'],['sec','Secondary weapon'],['mel','Melee'],['utl','Utility'],['qmel','Quick melee'],['qutl','Quick utility'],['swap','Swap weapon'],['strike','Drone strike'],['ammo','Buy spare ammo'],['pause','Pause']];
+const BIND_LABELS=[['fwd','Move forward'],['back','Move back'],['left','Move left'],['right','Move right'],['jump','Jump'],['crouch','Slide / crouch'],['sprint','Sprint (hold)'],['sprintToggle','Sprint on/off'],['reload','Reload'],['inspect','Inspect weapon'],['pri','Primary weapon'],['sec','Secondary weapon'],['mel','Melee'],['utl','Utility'],['qmel','Quick melee'],['qutl','Quick utility'],['swap','Swap weapon'],['strike','Drone strike'],['ammo','Buy spare ammo'],['chat','Chat (Duels)'],['pause','Pause']];
 const CTL={wait:null,
  open(){this.wait=null;this.render();$('ctlMsg').textContent='';show('ctl')},
  render(){$('ctlList').innerHTML=BIND_LABELS.map(([a,n])=>'<div class="w"><b>'+n+'</b><div class="act"><button class="btn sm'+(this.wait===a?' wait':'')+'" data-bind="'+a+'">'+(this.wait===a?'Press a key…':esc(keyName(BINDS[a])))+'</button></div></div>').join('')},
@@ -15,7 +15,7 @@ $('ctlBack').onclick=()=>{CTL.wait=null;renderSettings();show('set')};
 $('sCtl').onclick=()=>CTL.open();
 
 /* ---------- HUD layout ---------- */
-const LAYOUT_IDS=['hHp','hAm','hCash','hTop','tFire','tJump','tSlide','tAim','tRel','tSwap','tMel','tUtl','tAlt','tStrike','tPause'];
+const LAYOUT_IDS=['hHp','hAm','hCash','hTop','tFire','tJump','tSlide','tAim','tRel','tSwap','tMel','tUtl','tAlt','tStrike','tPause','tChat'];
 function applyLayout(L){L=L||SETTINGS.layout||{};
  for(const id of LAYOUT_IDS){const el=$(id),v=L[id];if(!el)continue;
   if(v){Object.assign(el.style,{left:(v.x*100)+'%',top:(v.y*100)+'%',right:'auto',bottom:'auto',marginTop:'0',transform:'translate(-50%,-50%) scale('+v.s+')'})}

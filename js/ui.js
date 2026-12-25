@@ -68,7 +68,7 @@ function renderLobbyArt(){const s=AUTH.save,U=window.GUNUI,skin=window.SKINS?SKI
 $('mLoad').addEventListener('click',e=>{const b=e.target.closest('.lslot');if(!b)return;$('bArm').click();const t=document.querySelector('#wTabs [data-wt="'+b.dataset.slot+'"]');if(t)t.click()});
 /* key hints on the loading screen and the pause menu */
 function renderKeys(){const k=(t,...a)=>'<span>'+a.map(x=>'<kbd>'+esc(x)+'</kbd>').join('')+t+'</span>',b=a=>BINDS[a]?keyName(BINDS[a]):'none';
- const h=SETTINGS.touch?'<span>Left side of the screen moves, right side looks around.</span>':k('Move',b('fwd'),b('left'),b('back'),b('right'))+k('Sprint',b('sprint'))+k('Slide',b('crouch'))+k('Jump',b('jump'))+k('Reload',b('reload'))+k('Weapons',b('pri'),b('sec'),b('mel'),b('utl'))+k('Quick melee',b('qmel'))+k('Quick utility',b('qutl'))+k('Drone strike',b('strike'))+k('Buy ammo',b('ammo'))+k('Aim or skill','Right click');
+ const h=SETTINGS.touch?'<span>Left side of the screen moves, right side looks around.</span>':k('Move',b('fwd'),b('left'),b('back'),b('right'))+k('Sprint',b('sprint'))+k('Slide',b('crouch'))+k('Jump',b('jump'))+k('Reload',b('reload'))+k('Weapons',b('pri'),b('sec'),b('mel'),b('utl'))+k('Quick melee',b('qmel'))+k('Quick utility',b('qutl'))+k('Drone strike',b('strike'))+k('Buy ammo',b('ammo'))+k('Chat in Duels',b('chat'))+k('Aim or skill','Right click');
  $('mCtl').innerHTML=h;$('pKeys').innerHTML=h}
 function renderArmory(){
  const s=AUTH.save;$('aCash').textContent='Cash $'+s.cash;

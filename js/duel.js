@@ -344,6 +344,7 @@ const DUEL={
    case'f':this.remoteShot(m,p);break;
    case'p':this.remoteProj(m);break;
    case'h':this.inHit(m,p);break;
+   case'c':CHAT.recv(m,this.isMulti()?p:this.opp);break;
    case'k':if(m.r===this.round&&this.state==='fight'){if(this.isMulti())this.onMultiKill(p,m);else this.roundOver(true,!!m.hd)}break;
    case'q':if(this.isMulti()){if(p)this.peerLeft(p.uid)}else this.oppLeft();break;
   }},
@@ -824,7 +825,7 @@ const DUEL={
  beacon(){if(!this.active||this.reported||!this.id||this.state==='done')return;this.reported=true;this.tx({t:'q'},true);if(this.isMulti())return;
   try{const tok=AUTH._session&&AUTH._session.access_token||this._tok;if(!tok)return;
    fetch(SUPABASE_URL+'/rest/v1/rpc/record_duel',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({p_duel:this.id,p_result:'loss',p_my:this.my,p_their:this.their})})}catch(e){}},
- teardown(){this.active=false;clearInterval(this.sendIv);this.sendIv=null;for(const t of this.timers)clearTimeout(t);this.timers=[];
+ teardown(){this.active=false;CHAT.close(true);clearInterval(this.sendIv);this.sendIv=null;for(const t of this.timers)clearTimeout(t);this.timers=[];
   if(this.net&&this.net.pc)try{this.net.pc.close()}catch(e){}if(this.net&&this.net.peers)for(const k in this.net.peers)this.meshClose(k);this.net=null;this._esig=[];this.closeRoom();this.leaveLobby();
   for(const k in this.rivals){const r=this.rivals[k];if(r){r.alive=false;scene.remove(r.g);const i=ENEMIES.indexOf(r);if(i>=0)ENEMIES.splice(i,1)}}
   this.rivals={};this.players=[];this.accs={};this.dead=false;this.lastAttacker=null;this.expectedUids=null;this.roomSeen=false;this.earlyVotes={};this.invited=new Set();
@@ -835,7 +836,7 @@ const DUEL={
   const db=$('dbar');if(db){db.classList.remove('ffa');db.dataset.who=''}
   document.body.classList.remove('induel','dswap');this.menuOpen=false;this.canSwap=false;this.pickMode=null;this.voting=false;this.myReady=false;this.oppReadySeq=0;this.drawNext=false;this.lgSent=false;MATCH.mode='waves';if(MATCH.state==='duel')MATCH.state='done';this.opp=null;this.rs=null;this.lockAt=null;$('boss').innerHTML='';bossSig=''},
  closeRoom(){if(this.room){const c=this.room;this.room=null;try{c.untrack()}catch(e){}AUTH.sb.removeChannel(c)}},
- cleanup(){for(const t of this.timers)clearTimeout(t);this.timers=[];if(this.net&&this.net.peers)for(const k in this.net.peers)this.meshClose(k);this._esig=[];this.closeRoom();this.leaveLobby();this.opp=null;this.players=[];this.rivals={};this.expectedUids=null;this.roomSeen=false;this.earlyVotes={};this.invited=new Set();this.net=null;this.id=null},
+ cleanup(){CHAT.clear();for(const t of this.timers)clearTimeout(t);this.timers=[];if(this.net&&this.net.peers)for(const k in this.net.peers)this.meshClose(k);this._esig=[];this.closeRoom();this.leaveLobby();this.opp=null;this.players=[];this.rivals={};this.expectedUids=null;this.roomSeen=false;this.earlyVotes={};this.invited=new Set();this.net=null;this.id=null},
  cancel(keepMsg){this.cleanup();this.searching(false);$('dRoom').textContent='';if(!keepMsg)this.status('')},
  later(f,ms){const t=setTimeout(()=>{this.timers=this.timers.filter(x=>x!==t);f()},ms);this.timers.push(t);return t},
 
